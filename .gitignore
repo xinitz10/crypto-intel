@@ -14,7 +14,7 @@ dist/
 build/
 *.egg-info/
 # data never goes to git
-data/
+/data/
 *.parquet
 *.duckdb
 mlruns/
