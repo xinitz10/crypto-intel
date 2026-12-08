@@ -192,4 +192,4 @@ def test_cli_strategy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "Comparação com os benchmarks" in out
     assert "M1 (esta estratégia)" in out
     assert "Registro de experimentos: tentativa nº 2 de 'm1-trend'" in out  # the failure counted
-    assert "Exposição média:" in out
+    assert "Parte do capital investida, em média:" in out

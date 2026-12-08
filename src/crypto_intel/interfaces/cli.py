@@ -8,6 +8,7 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import cast
 
 import polars as pl
 import typer
@@ -1163,7 +1164,9 @@ def backtest_strategy(
     start: str = typer.Option("2023-01", help="Primeiro mês, formato AAAA-MM"),
     end: str = typer.Option("2026-11", help="Último mês (inclusive), formato AAAA-MM"),
     interval: BarInterval = BarInterval.D1,
-    capital: str = typer.Option("4000", help="Capital da subcarteira em USDT"),
+    capital: str = typer.Option(
+        "4000", help="Capital em USDT (padrão: subcarteira média, 40% de R$ 10 mil)"
+    ),
 ) -> None:
     """Roda uma estratégia pela cadeia completa (sinal, tamanho, risco, ordens, simulador)."""
     if name != "m1":
@@ -1212,7 +1215,10 @@ def backtest_strategy(
     tr = trade_metrics(result.trades, average_equity=avg_equity, years=years)
     btc = HistoricalBarSource([instrument_id(EXCHANGE, "BTCUSDT")], interval, t0, t1)
     relative = _relative_lines(curve, _close_points(btc), "BTCUSDT")
-    exposure = f"Exposição média: {pt(result.average_exposure * 100, 1)}% do capital em ativos"
+    exposure = (
+        f"Parte do capital investida, em média: {pt(result.average_exposure * 100, 1)}%"
+        " (o resto fica parado em USDT)"
+    )
     typer.echo(f"Estratégia {strategy.strategy_id} v{strategy.version} em {', '.join(pairs)}")
     typer.echo(f"Capital: {pt(float(Decimal(capital)))} USDT -> {pt(curve[-1].equity)} USDT")
     for block in (
@@ -1242,6 +1248,10 @@ def backtest_strategy(
     typer.echo(
         "A M1 fica pouco exposta por causa do risco de 0,25% por operação: compare Sharpe e"
         " queda, não o valor final (veja docs/strategy_cards/M1_trend.md)."
+    )
+    typer.echo(
+        f"Os benchmarks aqui usam velas de {interval.value}, por isso a queda máxima pode diferir"
+        " um pouco da do comando ci backtest benchmarks (que usa velas de 1h)."
     )
     fingerprints = Fingerprints(
         config_hash=config_hash(project),
@@ -1409,6 +1419,17 @@ def backtest_leakage(
     typer.echo("Nenhum vazamento: o futuro não altera nenhuma decisão do passado.")
 
 
+def _registry_assets(params: object) -> str:
+    """Which pairs a registry entry used, shortened to fit the table."""
+    if not isinstance(params, dict):
+        return ""
+    found = cast("dict[str, object]", params)
+    value = found.get("par") or found.get("pares") or ""
+    if not value and found.get("benchmark"):
+        value = "BTC,ETH" if "eth" in str(found["benchmark"]) else "BTCUSDT"
+    return str(value).replace("USDT", "") if "," in str(value) else str(value)
+
+
 @research_app.command("registry")
 def research_registry(
     last: int = typer.Option(20, help="Quantas execuções mostrar (as mais recentes)"),
@@ -1424,17 +1445,17 @@ def research_registry(
         typer.echo("Registro vazio: rode um backtest (ex.: ci backtest metrics).")
         return
     typer.echo(
-        f"{'Quando (UTC)':<17} {'Estratégia':<18} {'Par':<9} {'Situação':<10} "
+        f"{'Quando (UTC)':<17} {'Estratégia':<23} {'Ativos':<16} {'Situação':<10} "
         f"{'CAGR':>7} {'Sharpe':>7} {'Queda':>7}  run id"
     )
     shown = list(zip(entries, repeats(entries), strict=True))[-last:]
     for e, repeated in shown:
         params = e["params"]
-        pair = str(params.get("par", "")) if isinstance(params, dict) else ""  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
+        pair = _registry_assets(params)
         cagr, sharpe, dd = (registry_metric(e, k) for k in ("cagr", "sharpe", "max_drawdown"))
         typer.echo(
-            f"{str(e['recorded_at'])[:16].replace('T', ' '):<17} {e['strategy']!s:<18} "
-            f"{pair:<9} {str(e['status']) + (' (rep.)' if repeated else ''):<10} "
+            f"{str(e['recorded_at'])[:16].replace('T', ' '):<17} {e['strategy']!s:<23} "
+            f"{pair:<16} {str(e['status']) + (' (rep.)' if repeated else ''):<10} "
             f"{'-' if cagr is None else pt(cagr * 100, 1) + '%':>7} "
             f"{'-' if sharpe is None else pt(sharpe):>7} "
             f"{'-' if dd is None else pt(dd * 100, 1) + '%':>7}  {e['run_id'] or '-'}"
