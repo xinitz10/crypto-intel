@@ -16,10 +16,20 @@ from crypto_intel.backtest.event_loop import EventLoop
 from crypto_intel.core.clock import SimulatedClock, SystemClock
 from crypto_intel.core.config import config_hash, load_config
 from crypto_intel.core.costs import CostModel, cost_to_risk, load_fee_schedule
-from crypto_intel.core.events import Bar, Direction, Event, Fill, OrderSide, Signal, SleeveId
+from crypto_intel.core.events import (
+    Bar,
+    Direction,
+    Event,
+    Fill,
+    OrderSide,
+    Signal,
+    SleeveId,
+    TargetPosition,
+)
 from crypto_intel.core.ledger import Ledger
 from crypto_intel.core.logging import bind_correlation_id, configure_logging, get_logger
 from crypto_intel.core.market import BarInterval, instrument_id
+from crypto_intel.core.symbol_rules import SymbolRules
 from crypto_intel.data.connectors.binance_market import BinanceMarketClient
 from crypto_intel.data.connectors.binance_vision import BinanceVisionClient
 from crypto_intel.data.connectors.binance_vision_listing import BinanceVisionLister
@@ -64,6 +74,7 @@ from crypto_intel.data.universe import (
     suggest_renames,
 )
 from crypto_intel.portfolio.sizing import SizingConfig, SizingError, size_signal
+from crypto_intel.risk.engine import RiskEngine, RiskLimits, RiskState
 
 app = typer.Typer(help="crypto-intel: inteligência de mercado e trading quantitativo.")
 config_app = typer.Typer(help="Configuração do projeto.")
@@ -729,6 +740,27 @@ def backtest_sim_demo(
         raise typer.Exit(code=2)
 
 
+def _risk_verdict(
+    limits: RiskLimits, target: TargetPosition, price: Decimal, cash: Decimal, rules: SymbolRules
+) -> None:
+    state = RiskState(
+        price=price,
+        current_qty=Decimal(0),
+        sleeve_equity=cash,
+        sleeve_equity_day_start=cash,
+        scope_equity=cash,
+        scope_peak_equity=cash,
+    )
+    engine = RiskEngine(limits, CostModel(load_fee_schedule(DEFAULT_FEES)))
+    decision = engine.evaluate(target, state, rules)
+    if decision.approved:
+        typer.echo(f"Controle de risco: APROVADO ({decision.adjusted_qty} {rules.symbol})")
+        return
+    reasons = "; ".join(f"{c.name}: {c.detail}" for c in decision.checks if not c.passed)
+    typer.echo(f"Controle de risco: RECUSADO ({reasons})")
+    raise typer.Exit(code=2)
+
+
 @backtest_app.command("size")
 def backtest_size(
     symbol: str = typer.Option("BTCUSDT", help="Par"),
@@ -809,10 +841,9 @@ def backtest_size(
             f"(custo/risco {pt(float(ratio))}; limite {pt(float(max_ratio))})"
         )
         if ratio > max_ratio:
-            typer.echo(
-                "ACIMA DO LIMITE: os custos comeriam a vantagem; o controle de risco "
-                "recusaria esta operação (stop perto demais ou posição pequena demais)"
-            )
+            typer.echo("ACIMA DO LIMITE: os custos comeriam a vantagem")
     minimum = rules[symbol].min_notional
     if notional < minimum:
         typer.echo(f"ATENÇÃO: abaixo do valor mínimo de ordem da Binance ({minimum:g} USDT)")
+    limits = RiskLimits.from_project(project, max_asset_fraction=Decimal(max_asset))
+    _risk_verdict(limits, result.target, price, Decimal(equity), rules[symbol])
