@@ -74,7 +74,12 @@ def trade_lines(t: TradeMetrics) -> list[str]:
         f"Resultado médio por trade, sobre o valor investido nele: {pct(t.expectancy_pct, 2)}"
         f" ({in_r})",
         f"Tempo médio em posição: {span(t.avg_holding)}",
-        f"Parte do lucro vinda dos 5 melhores trades: {pct(t.top5_share)}",
+        "Parte do lucro vinda dos 5 melhores trades: "
+        + (
+            "mais que todo o lucro (os outros trades, somados, deram prejuízo)"
+            if t.top5_share is not None and t.top5_share > 1
+            else pct(t.top5_share)
+        ),
         f"Taxas pagas: {num(t.total_costs)} USDT"
         f" ({pct(t.costs_share_of_gross)} do resultado antes das taxas)",
         f"Giro (turnover): {ratio(t.turnover_per_year)} vezes o patrimônio por ano",

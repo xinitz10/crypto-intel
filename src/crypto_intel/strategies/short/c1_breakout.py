@@ -159,5 +159,11 @@ class C1Breakout:
             horizon=timedelta(hours=4 * self.params.max_bars),
             valid_until=bar.available_time + timedelta(hours=5),
             invalidation_price=Decimal(repr(round(st.stop, 8))) if long else None,
-            rationale={"atr": atr, "vol": vol, "entry": float(entered), "stop": st.stop},
+            rationale={
+                "atr": atr,
+                "vol": vol,
+                "entry": float(entered),
+                "stop": st.stop,
+                "resize": float(entered),  # size once at entry; the trailing stop only exits
+            },
         )

@@ -145,8 +145,25 @@ def run(src: HistoricalBarSource, root: Path) -> Trace:
 
 
 def test_full_chain_trades(tmp_path: Path) -> None:
-    trace = run(setup_c1(tmp_path), tmp_path)
+    source = setup_c1(tmp_path)
+    trace = run(source, tmp_path)
     assert len(trace.fills) >= 2  # in and out
+    project = load_config(ROOT / "configs" / "base.yaml")
+    res = run_strategy(
+        C1Breakout(),
+        source=source,
+        rules=latest_symbol_rules(tmp_path),
+        costs=CostModel(load_fee_schedule(ROOT / "configs" / "fees" / "binance.yaml")),
+        sizing=SizingConfig.from_project(project),
+        limits=RiskLimits.from_project(project),
+        capital=Decimal(4000),
+    )
+    # sized once at entry: one buy and one sell per trade, no adjustments in between
+    assert len(res.fills) == 2 * len(res.trades)
+    for t in res.trades:
+        assert t.risk_amount is not None and t.risk_amount > 0
+        # R is measured against the risk planned for that entry (0,25% of 4000 = 10)
+        assert t.risk_amount == pytest.approx(10, rel=0.3)
 
 
 @pytest.mark.parametrize("cuts", [3])
