@@ -197,6 +197,12 @@ uv run ci backtest leakage
 ```
 Troca os preços depois de alguns pontos de corte por preços inventados e confere que nada do que foi decidido antes de cada corte mudou. Deve terminar com "Nenhum vazamento".
 
+Estratégia M1 (seguir tendência) com dados reais:
+```bash
+uv run ci backtest strategy --strategy m1 --symbols BTCUSDT,ETHUSDT --start 2023-01 --end 2026-11
+```
+Precisa das velas diárias (1d) de BTC e ETH baixadas (`uv run ci data download BTCUSDT --interval 1d --start 2022-06 --end 2026-11` e o mesmo para ETHUSDT; começar antes de 2023 dá os 120 dias de aquecimento). Mostra os mesmos números do `ci backtest metrics`, quanto tempo a estratégia ficou comprada e uma comparação com os três benchmarks. Para testar só a M1 no anti-vazamento: `uv run ci backtest leakage --cases m1`.
+
 Registro de experimentos:
 ```bash
 uv run ci research registry
@@ -272,6 +278,9 @@ Mostra as taxas em uso, um exemplo de custo/risco e compara o custo estimado com
 | Registro de experimentos / tentativas | Caderno que anota todo teste feito, inclusive os ruins. Quanto mais tentativas, mais fácil achar um bom resultado por sorte; por isso o número de tentativas entra na correção estatística (Deflated Sharpe). |
 | Benchmark | Uma referência simples para comparar. Se uma estratégia complicada não ganha de "comprar BTC e esquecer", não vale o risco nem o trabalho. |
 | Vazamento (look-ahead) | Quando uma simulação usa, sem querer, uma informação que só existiria depois (ex.: o preço de fechamento do dia para decidir no meio do dia). Faz o resultado parecer ótimo no teste e falhar na vida real. |
+| Seguir tendência | Comprar o que vem subindo e sair quando a subida acaba. Ganha nas grandes altas e perde um pouco em mercados que andam de lado. |
+| ATR | "Average True Range": o tamanho médio do movimento de um dia. Serve para pôr a saída de proteção a uma distância proporcional à agitação do mercado. |
+| Whipsaw (serrote) | Quando o preço sobe e desce sem direção e a estratégia compra e vende várias vezes seguidas, perdendo um pouco (e pagando custo) em cada vez. É o principal risco de seguir tendência. |
 | DCA | Aportar um valor fixo em datas fixas (ex.: todo mês), sem tentar acertar o melhor momento. |
 | Rebalancear | Voltar a carteira para as proporções combinadas (ex.: 50/50), vendendo o que subiu demais e comprando o que ficou para trás. |
 | Ordem a mercado / limitada | A mercado executa na hora, pelo melhor preço disponível (paga spread e slippage). Limitada fica esperando no livro até alguém aceitar o seu preço; pode nunca executar. |

@@ -350,7 +350,8 @@ HINTS = {
     "Idem em 1%": "Igual à linha de cima, olhando só o 1% de piores dias.",
     "Assimetria": "Assimetria negativa = quedas raras e grandes. Curtose alta = dias extremos "
     "mais comuns que o normal. Tail ratio acima de 1 = dias extremos bons maiores que os ruins.",
-    "Tempo posicionado": "Parte do tempo com dinheiro aplicado no ativo.",
+    "Tempo com alguma posição": "Parte do tempo com algum dinheiro aplicado em ativos "
+    "(mesmo que pouco).",
     "Beta": "Beta: quanto o resultado anda quando a referência anda 1%. "
     "Correlação: o quanto andam juntos (1 = sempre).",
     "Retorno ponderado": "XIRR: retorno ao ano que considera quando e quanto foi aportado.",

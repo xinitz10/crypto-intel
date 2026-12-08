@@ -175,3 +175,9 @@ Demonstração: `ci backtest benchmarks` mostra os três lado a lado.
 |---|---|---|
 | F2.14 anti-vazamento | ✅ | `backtest/leakage.py`: roda o mesmo backtest duas vezes, uma com os preços reais e outra com os preços depois de um ponto de corte trocados por um caminho aleatório; toda ordem decidida, execução e ponto do patrimônio até o corte têm de ser idênticos, e o resultado depois do corte tem de mudar (senão o teste não prova nada). Olha só o que sai do backtest, então pega vazamento em qualquer parte (dados, estratégia, tamanho, risco, simulador). Testes: os três benchmarks passam em 4 cortes; uma estratégia "trapaceira" que olha o último preço do período é pega; uma execução que ignora os dados é marcada como teste inválido |
 Demonstração: `ci backtest leakage` testa a demonstração e os três benchmarks com dados reais. Toda estratégia nova (M1, C1, L2) entra nesse teste.
+
+### Entrega 12 — estratégia M1, seguir tendência (2026-12-08)
+| Tarefa | Status | Evidência |
+|---|---|---|
+| F2.16 M1 | ✅ (aguarda rodada com dados reais) | Ficha escrita antes de qualquer teste: `docs/strategy_cards/M1_trend.md` (regras, parâmetros fixos, critérios de abandono). `strategies/medium/m1_trend.py`: velas diárias de BTC e ETH; fica comprada quando a média dos sinais de tendência de 20, 60 e 120 dias é positiva; saída de proteção em fechamento − 3×ATR(20). `backtest/strategy_runner.py` liga a cadeia inteira: sinal → tamanho (vol alvo, faixa de 25%) → risco (veto) → ordem → simulador → razão contábil. Testes com preços sintéticos: compra na alta e zera na queda, todo trade respeita o risco por operação, passa no teste anti-vazamento |
+Demonstração: `ci backtest strategy --strategy m1` (relatório HTML, registro de experimentos e comparação com os três benchmarks); `ci backtest leakage --cases m1`.

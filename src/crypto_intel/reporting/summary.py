@@ -52,7 +52,7 @@ def equity_lines(m: EquityMetrics) -> list[str]:
         f"Idem em 1% dos dias (VaR 99%): {pct(m.var99)}; CVaR 99%: {pct(m.cvar99)}",
         f"Assimetria: {ratio(m.skew)}   Curtose em excesso: {ratio(m.excess_kurtosis)}"
         f"   Tail ratio: {ratio(m.tail_ratio)}",
-        f"Tempo posicionado (exposição): {pct(m.exposure)}",
+        f"Tempo com alguma posição: {pct(m.exposure)}",
     ]
 
 

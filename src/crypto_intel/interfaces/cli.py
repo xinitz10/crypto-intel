@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import cast
 
 import polars as pl
 import typer
@@ -21,7 +22,13 @@ from crypto_intel.backtest.benchmarks import (
 )
 from crypto_intel.backtest.demo import DemoTrade, run_buy_and_hold
 from crypto_intel.backtest.event_loop import EventLoop
-from crypto_intel.backtest.leakage import Trace, check_no_lookahead, spread_cutoffs
+from crypto_intel.backtest.leakage import (
+    LeakResult,
+    Trace,
+    check_no_lookahead,
+    spread_cutoffs,
+)
+from crypto_intel.backtest.strategy_runner import run_strategy
 from crypto_intel.core.clock import SimulatedClock, SystemClock
 from crypto_intel.core.config import config_hash, load_config
 from crypto_intel.core.costs import CostModel, cost_to_risk, load_fee_schedule
@@ -108,6 +115,7 @@ from crypto_intel.reporting.registry import record as record_run
 from crypto_intel.reporting.registry import verify as verify_registry
 from crypto_intel.reporting.summary import equity_lines, monthly_table, trade_lines
 from crypto_intel.risk.engine import RiskEngine, RiskLimits, RiskState
+from crypto_intel.strategies.medium.m1_trend import M1Trend
 
 app = typer.Typer(help="crypto-intel: inteligência de mercado e trading quantitativo.")
 config_app = typer.Typer(help="Configuração do projeto.")
@@ -1126,12 +1134,202 @@ def _save_benchmark(
     )
 
 
+def _benchmark_rows(
+    rules: Mapping[str, SymbolRules],
+    costs: CostModel,
+    capital: Decimal,
+    interval: BarInterval,
+    t0: datetime,
+    t1: datetime,
+) -> None:
+    for bench in Benchmark:
+        bsrc = HistoricalBarSource(list(instruments_for(bench, EXCHANGE)), interval, t0, t1)
+        try:
+            bres = run_benchmark(bench, source=bsrc, rules=rules, costs=costs, capital=capital)
+        except (MissingDataError, ValueError):
+            typer.echo(f"{bench.label:<38} sem dados")
+            continue
+        beq = equity_metrics(bres.curve)
+        typer.echo(
+            f"{bench.label:<38}{pt(beq.cagr * 100, 1) + '%':>9}"
+            f"{'n/d' if beq.sharpe is None else pt(beq.sharpe):>8}"
+            f"{pt(beq.max_drawdown.depth * 100, 1) + '%':>8}{'~98%':>11}"
+        )
+
+
+@backtest_app.command("strategy")
+def backtest_strategy(
+    name: str = typer.Option("m1", "--strategy", help="Estratégia (por enquanto: m1)"),
+    symbols: str = typer.Option("BTCUSDT,ETHUSDT", help="Pares separados por vírgula"),
+    start: str = typer.Option("2023-01", help="Primeiro mês, formato AAAA-MM"),
+    end: str = typer.Option("2026-11", help="Último mês (inclusive), formato AAAA-MM"),
+    interval: BarInterval = BarInterval.D1,
+    capital: str = typer.Option(
+        "4000", help="Capital em USDT (padrão: subcarteira média, 40% de R$ 10 mil)"
+    ),
+) -> None:
+    """Roda uma estratégia pela cadeia completa (sinal, tamanho, risco, ordens, simulador)."""
+    if name != "m1":
+        typer.echo(f"ERRO: estratégia desconhecida '{name}'. Disponível: m1")
+        raise typer.Exit(code=1)
+    first = _parse_month(start)
+    last = _parse_month(end)
+    t0 = datetime(first.year, first.month, 1, tzinfo=UTC)
+    t1 = datetime(last.year + last.month // 12, last.month % 12 + 1, 1, tzinfo=UTC)
+    pairs = [p.strip().upper() for p in symbols.split(",") if p.strip()]
+    rules = latest_symbol_rules()
+    costs = CostModel(load_fee_schedule(DEFAULT_FEES))
+    project = load_config(DEFAULT_CONFIG)
+    source = HistoricalBarSource([instrument_id(EXCHANGE, p) for p in pairs], interval, t0, t1)
+    strategy = M1Trend()
+    params = {
+        "estratégia": f"{strategy.strategy_id} v{strategy.version}",
+        "pares": ",".join(pairs),
+        "intervalo": interval.value,
+        "início": start,
+        "fim": end,
+        "capital (USDT)": capital,
+    }
+    try:
+        result = run_strategy(
+            strategy,
+            source=source,
+            rules=rules,
+            costs=costs,
+            sizing=SizingConfig.from_project(project),
+            limits=RiskLimits.from_project(project),
+            capital=Decimal(capital),
+        )
+    except (MissingDataError, ValueError) as exc:
+        record_run(
+            Entry(SystemClock().now(), strategy.strategy_id, params, "falhou", error=str(exc)),
+            data_dir() / "research",
+        )
+        typer.echo(f"ERRO: {exc}.")
+        typer.echo(f"Rode antes: ci universe check e ci universe bars --interval {interval.value}")
+        raise typer.Exit(code=1) from exc
+    curve = result.curve
+    eq = equity_metrics(curve)
+    years = years_between(curve[0].time, curve[-1].time)
+    avg_equity = sum(p.equity for p in curve) / len(curve)
+    tr = trade_metrics(result.trades, average_equity=avg_equity, years=years)
+    btc = HistoricalBarSource([instrument_id(EXCHANGE, "BTCUSDT")], interval, t0, t1)
+    relative = _relative_lines(curve, _close_points(btc), "BTCUSDT")
+    exposure = (
+        f"Parte do capital investida, em média: {pt(result.average_exposure * 100, 1)}%"
+        " (o resto fica parado em USDT)"
+    )
+    typer.echo(f"Estratégia {strategy.strategy_id} v{strategy.version} em {', '.join(pairs)}")
+    typer.echo(f"Capital: {pt(float(Decimal(capital)))} USDT -> {pt(curve[-1].equity)} USDT")
+    for block in (
+        [*equity_lines(eq), exposure, *relative],
+        trade_lines(tr),
+        [
+            f"Sinais: {len(result.signals)}   Ordens: {len(result.intents)}"
+            f"   Execuções: {len(result.fills)}",
+            f"Recusas do controle de risco: {len(result.vetoes)}"
+            f"   Ordens recusadas pela corretora simulada: {len(result.rejections)}",
+            f"Execuções no candle da decisão: {result.same_bar_fills} (tem de ser 0)",
+        ],
+    ):
+        typer.echo("")
+        for line in block:
+            typer.echo(line)
+    typer.echo("")
+    typer.echo("Comparação com os benchmarks no mesmo período (mesmo capital, mesmo intervalo):")
+    typer.echo(f"{'':<38}{'Ao ano':>9}{'Sharpe':>8}{'Queda':>8}{'Exposição':>11}")
+    typer.echo(
+        f"{'M1 (esta estratégia)':<38}{pt(eq.cagr * 100, 1) + '%':>9}"
+        f"{'n/d' if eq.sharpe is None else pt(eq.sharpe):>8}"
+        f"{pt(eq.max_drawdown.depth * 100, 1) + '%':>8}"
+        f"{pt(result.average_exposure * 100, 1) + '%':>11}"
+    )
+    _benchmark_rows(rules, costs, Decimal(capital), interval, t0, t1)
+    typer.echo(
+        "A M1 fica pouco exposta por causa do risco de 0,25% por operação: compare Sharpe e"
+        " queda, não o valor final (veja docs/strategy_cards/M1_trend.md)."
+    )
+    typer.echo(
+        f"Os benchmarks aqui usam velas de {interval.value}, por isso a queda máxima pode diferir"
+        " um pouco da do comando ci backtest benchmarks (que usa velas de 1h)."
+    )
+    fingerprints = Fingerprints(
+        config_hash=config_hash(project),
+        data_hash=data_hash(_bars_bytes(source)),
+        commit=git_commit(Path.cwd()),
+        log_hash=result.log_hash,
+    )
+    now = SystemClock().now()
+    page = write_report(
+        Report(
+            title=f"Estratégia {strategy.strategy_id} v{strategy.version}: {', '.join(pairs)}",
+            headline=_headline(float(Decimal(capital)), curve[-1].equity),
+            params=params,
+            curve=curve,
+            equity=eq,
+            trades=tr,
+            fingerprints=fingerprints,
+            generated_at=now,
+            extra_lines=[exposure, *relative],
+        ),
+        data_dir() / "reports" / "backtests",
+    )
+    trials = record_run(
+        Entry(
+            recorded_at=now,
+            strategy=strategy.strategy_id,
+            params=params,
+            status="ok",
+            run_id=fingerprints.run_id(params),
+            fingerprints=dict(fingerprints.__dict__),
+            metrics={
+                "total_return": eq.total_return,
+                "cagr": eq.cagr,
+                "sharpe": eq.sharpe,
+                "max_drawdown": eq.max_drawdown.depth,
+                "trades": tr.count,
+            },
+            report=str(page),
+        ),
+        data_dir() / "research",
+    )
+    typer.echo("")
+    typer.echo(f"Relatório: {page}")
+    typer.echo(f"Registro de experimentos: tentativa nº {trials} de '{strategy.strategy_id}'")
+    if result.same_bar_fills or result.ledger.reconcile():
+        raise typer.Exit(code=2)
+
+
+def _leak_verdicts(results: list[LeakResult]) -> tuple[list[str], int]:
+    """One line per cutoff, plus how many checks failed."""
+    lines: list[str] = []
+    failures = 0
+    for r in results:
+        if r.ok:
+            verdict = "OK"
+        elif not r.same_past:
+            verdict = f"FALHOU: VAZAMENTO ({r.detail})"
+        else:
+            verdict = "inconclusivo (os preços trocados não mudaram nada depois do corte)"
+        lines.append(f"  corte em {r.cutoff:%Y-%m-%d %H:%M}: {verdict}")
+        failures += 0 if r.same_past else 1
+    if not any(r.future_changed for r in results):
+        lines.append("  nenhum corte mudou o resultado depois dele: teste sem valor neste caso")
+        failures += 1
+    return lines, failures
+
+
 @backtest_app.command("leakage")
 def backtest_leakage(
     start: str = typer.Option("2023-01", help="Primeiro mês, formato AAAA-MM"),
     end: str = typer.Option("2026-11", help="Último mês (inclusive), formato AAAA-MM"),
     interval: BarInterval = BarInterval.H1,
     cutoffs: int = typer.Option(5, help="Quantos pontos de corte testar"),
+    only: str = typer.Option(
+        "",
+        "--cases",
+        help="Só estes casos, separados por vírgula: demo, bh-btc, dca-btc, 5050-btc-eth, m1",
+    ),
 ) -> None:
     """Teste anti-vazamento: bagunça os preços do futuro e confere que o passado não muda."""
     first = _parse_month(start)
@@ -1154,10 +1352,43 @@ def backtest_leakage(
 
         return run
 
-    cases: list[tuple[str, list[str], Callable[[HistoricalBarSource], Trace]]] = [
-        ("Demonstração comprar e vender", [instrument_id(EXCHANGE, "BTCUSDT")], demo),
-        *((b.label, list(instruments_for(b, EXCHANGE)), bench_runner(b)) for b in Benchmark),
+    project = load_config(DEFAULT_CONFIG)
+
+    def m1(src: HistoricalBarSource) -> Trace:
+        res = run_strategy(
+            M1Trend(),
+            source=src,
+            rules=rules,
+            costs=costs,
+            sizing=SizingConfig.from_project(project),
+            limits=RiskLimits.from_project(project),
+            capital=capital,
+        )
+        return Trace(res.intents, res.fills, res.curve)
+
+    btc = [instrument_id(EXCHANGE, "BTCUSDT")]
+    all_cases: list[
+        tuple[str, str, list[str], BarInterval, Callable[[HistoricalBarSource], Trace]]
+    ] = [
+        ("demo", "Demonstração comprar e vender", btc, interval, demo),
+        *(
+            (b.value, b.label, list(instruments_for(b, EXCHANGE)), interval, bench_runner(b))
+            for b in Benchmark
+        ),
+        (
+            "m1",
+            "Estratégia M1: seguir tendência (velas diárias)",
+            [instrument_id(EXCHANGE, s) for s in ("BTCUSDT", "ETHUSDT")],
+            BarInterval.D1,
+            m1,
+        ),
     ]
+    wanted = {w.strip() for w in only.split(",") if w.strip()}
+    unknown = wanted - {c[0] for c in all_cases}
+    if unknown:
+        typer.echo(f"ERRO: caso desconhecido: {', '.join(sorted(unknown))}")
+        raise typer.Exit(code=1)
+    cases = [c[1:] for c in all_cases if not wanted or c[0] in wanted]
     typer.echo(
         f"Para cada caso: {cutoffs} pontos de corte igualmente espaçados no período; depois de"
         " cada um os preços viram um caminho aleatório (sorteio fixo: o teste sempre dá o"
@@ -1169,32 +1400,34 @@ def backtest_leakage(
     )
     typer.echo("")
     failures = 0
-    for label, instruments, run in cases:
-        source = HistoricalBarSource(instruments, interval, t0, t1)
+    for label, instruments, case_interval, run in cases:
+        source = HistoricalBarSource(instruments, case_interval, t0, t1)
         typer.echo(f"{label} (rodando...)")
         try:
             results = check_no_lookahead(run, source, spread_cutoffs(source, cutoffs))
         except (MissingDataError, ValueError) as exc:
             typer.echo(f"ERRO em '{label}': {exc}")
             raise typer.Exit(code=1) from exc
-        for r in results:
-            verdict = "OK" if r.ok else "FALHOU"
-            why = (
-                ""
-                if r.ok
-                else (
-                    f" ({r.detail})"
-                    if not r.same_past
-                    else " (o embaralhamento não mudou nada depois do corte: teste inválido)"
-                )
-            )
-            typer.echo(f"  corte em {r.cutoff:%Y-%m-%d %H:%M}: {verdict}{why}")
-            failures += 0 if r.ok else 1
+        lines, bad = _leak_verdicts(results)
+        for line in lines:
+            typer.echo(line)
+        failures += bad
     typer.echo("")
     if failures:
-        typer.echo(f"VAZAMENTO OU TESTE INVÁLIDO em {failures} corte(s).")
+        typer.echo(f"PROBLEMA em {failures} verificação(ões): veja acima.")
         raise typer.Exit(code=2)
     typer.echo("Nenhum vazamento: o futuro não altera nenhuma decisão do passado.")
+
+
+def _registry_assets(params: object) -> str:
+    """Which pairs a registry entry used, shortened to fit the table."""
+    if not isinstance(params, dict):
+        return ""
+    found = cast("dict[str, object]", params)
+    value = found.get("par") or found.get("pares") or ""
+    if not value and found.get("benchmark"):
+        value = "BTC,ETH" if "eth" in str(found["benchmark"]) else "BTCUSDT"
+    return str(value).replace("USDT", "") if "," in str(value) else str(value)
 
 
 @research_app.command("registry")
@@ -1212,17 +1445,17 @@ def research_registry(
         typer.echo("Registro vazio: rode um backtest (ex.: ci backtest metrics).")
         return
     typer.echo(
-        f"{'Quando (UTC)':<17} {'Estratégia':<18} {'Par':<9} {'Situação':<10} "
+        f"{'Quando (UTC)':<17} {'Estratégia':<23} {'Ativos':<16} {'Situação':<10} "
         f"{'CAGR':>7} {'Sharpe':>7} {'Queda':>7}  run id"
     )
     shown = list(zip(entries, repeats(entries), strict=True))[-last:]
     for e, repeated in shown:
         params = e["params"]
-        pair = str(params.get("par", "")) if isinstance(params, dict) else ""  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
+        pair = _registry_assets(params)
         cagr, sharpe, dd = (registry_metric(e, k) for k in ("cagr", "sharpe", "max_drawdown"))
         typer.echo(
-            f"{str(e['recorded_at'])[:16].replace('T', ' '):<17} {e['strategy']!s:<18} "
-            f"{pair:<9} {str(e['status']) + (' (rep.)' if repeated else ''):<10} "
+            f"{str(e['recorded_at'])[:16].replace('T', ' '):<17} {e['strategy']!s:<23} "
+            f"{pair:<16} {str(e['status']) + (' (rep.)' if repeated else ''):<10} "
             f"{'-' if cagr is None else pt(cagr * 100, 1) + '%':>7} "
             f"{'-' if sharpe is None else pt(sharpe):>7} "
             f"{'-' if dd is None else pt(dd * 100, 1) + '%':>7}  {e['run_id'] or '-'}"

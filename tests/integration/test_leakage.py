@@ -25,6 +25,8 @@ from crypto_intel.data.sources import HistoricalBarSource
 from crypto_intel.interfaces import cli
 from crypto_intel.reporting.metrics import EquityPoint
 from tests.integration.test_benchmarks import END, FEES, START, setup_data
+from tests.integration.test_m1 import path as m1_path
+from tests.integration.test_m1 import write as m1_write
 
 H1 = BarInterval.H1
 
@@ -123,11 +125,17 @@ def test_spread_cutoffs(tmp_path: Path) -> None:
         spread_cutoffs(src, 10_000)
 
 
+def m1_data(root: Path) -> None:
+    m1_write(root, "BTCUSDT", m1_path(40_000, 0.01))
+    m1_write(root, "ETHUSDT", m1_path(2_000, 0.015))
+
+
 def test_cli_leakage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CI_DATA_DIR", str(tmp_path))
     monkeypatch.chdir(Path(__file__).resolve().parents[2])
     runner = CliRunner()
     args = ["backtest", "leakage", "--start", "2026-10", "--end", "2026-11", "--cutoffs", "2"]
+    args += ["--cases", "demo,bh-btc,dca-btc,5050-btc-eth"]
     missing = runner.invoke(cli.app, args)
     assert missing.exit_code == 1
     setup_data(tmp_path)
@@ -135,3 +143,24 @@ def test_cli_leakage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert result.exit_code == 0, result.output
     assert result.output.count(": OK") == 8  # 4 cases x 2 cutoffs
     assert "Nenhum vazamento" in result.output
+    assert runner.invoke(cli.app, [*args[:-1], "nada"]).exit_code == 1
+    # M1 needs daily candles over a longer period
+    m1_data(tmp_path)
+    m1 = runner.invoke(
+        cli.app,
+        [
+            "backtest",
+            "leakage",
+            "--start",
+            "2024-01",
+            "--end",
+            "2025-04",
+            "--cutoffs",
+            "3",
+            "--cases",
+            "m1",
+        ],
+    )
+    assert m1.exit_code == 0, m1.output
+    assert "Estratégia M1" in m1.output
+    assert "VAZAMENTO" not in m1.output
