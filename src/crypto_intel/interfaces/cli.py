@@ -16,7 +16,7 @@ from crypto_intel.backtest.event_loop import EventLoop
 from crypto_intel.core.clock import SimulatedClock, SystemClock
 from crypto_intel.core.config import config_hash, load_config
 from crypto_intel.core.costs import CostModel, cost_to_risk, load_fee_schedule
-from crypto_intel.core.events import Bar, Event, Fill, OrderSide, SleeveId
+from crypto_intel.core.events import Bar, Direction, Event, Fill, OrderSide, Signal, SleeveId
 from crypto_intel.core.ledger import Ledger
 from crypto_intel.core.logging import bind_correlation_id, configure_logging, get_logger
 from crypto_intel.core.market import BarInterval, instrument_id
@@ -63,6 +63,7 @@ from crypto_intel.data.universe import (
     load_universe_config,
     suggest_renames,
 )
+from crypto_intel.portfolio.sizing import SizingConfig, SizingError, size_signal
 
 app = typer.Typer(help="crypto-intel: inteligência de mercado e trading quantitativo.")
 config_app = typer.Typer(help="Configuração do projeto.")
@@ -726,3 +727,92 @@ def backtest_sim_demo(
     typer.echo("Duas rodadas idênticas e contas fecham: " + ("sim" if ok else "NÃO"))
     if not ok:
         raise typer.Exit(code=2)
+
+
+@backtest_app.command("size")
+def backtest_size(
+    symbol: str = typer.Option("BTCUSDT", help="Par"),
+    equity: str = typer.Option("700", help="Capital da subcarteira em USDT"),
+    stop_pct: str = typer.Option("5", help="Distância do stop abaixo do preço, em %"),
+    max_asset: str = typer.Option("0.30", help="Máximo da subcarteira num ativo (0.30 = 30%)"),
+    config: Path = DEFAULT_CONFIG,
+) -> None:
+    """Mostra o tamanho de posição calculado pelo risco, com o último preço guardado."""
+    inst = instrument_id(EXCHANGE, symbol)
+    bars = load_bars(inst, BarInterval.D1)
+    rules = latest_symbol_rules()
+    if bars.is_empty() or symbol not in rules:
+        typer.echo(
+            f"ERRO: sem candles diários ou regras de {symbol}. Rode antes: ci universe check"
+        )
+        raise typer.Exit(code=1)
+    last = bars.row(-1, named=True)
+    price = Decimal(repr(last["close"]))
+    stop = price * (1 - Decimal(stop_pct) / 100)
+    when: datetime = last["available_time"]
+    project = load_config(config)
+    cfg = SizingConfig.from_project(project, max_asset_fraction=Decimal(max_asset))
+    max_ratio = Decimal(str(project.capital.custo_maximo_por_trade_em_R))
+    sig = Signal(
+        event_id="demo",
+        event_time=when,
+        available_time=when,
+        sleeve=SleeveId.MEDIUM,
+        strategy_id="demo",
+        strategy_version="0",
+        instrument=inst,
+        direction=Direction.LONG,
+        strength=1.0,
+        confidence=1.0,
+        horizon=timedelta(days=1),
+        valid_until=when + timedelta(days=1),
+        invalidation_price=stop,
+    )
+    try:
+        result = size_signal(
+            sig,
+            sleeve=SleeveId.MEDIUM,
+            cfg=cfg,
+            price=price,
+            equity=Decimal(equity),
+            step_size=rules[symbol].step_size,
+        )
+    except SizingError as exc:
+        typer.echo(f"ERRO: {exc}")
+        raise typer.Exit(code=1) from exc
+    qty = result.target.target_qty
+    notional = qty * price
+    costs = CostModel(load_fee_schedule(DEFAULT_FEES)).round_trip(symbol, notional).total
+    risk = result.money_at_risk
+    labels = {
+        "risk": "pelo risco por operação",
+        "cap": "pelo máximo por ativo",
+        "vol": "pela volatilidade",
+    }
+    exponent = rules[symbol].tick_size.normalize().as_tuple().exponent
+    places = max(2, -exponent if isinstance(exponent, int) else 2)
+    day = f"{last['open_time']:%Y-%m-%d}"
+    typer.echo(f"Preço ({day}): {pt(float(price), places)}  stop: {pt(float(stop), places)}")
+    cash = Decimal(equity)
+    budget = cfg.risk_per_trade * cash
+    typer.echo(
+        f"Risco por operação (configs/base.yaml): {pt(float(cfg.risk_per_trade) * 100)}% "
+        f"de {pt(float(cash))} USDT = {pt(float(budget))} USDT"
+    )
+    limit = labels.get(result.binding, result.binding)
+    typer.echo(f"Quantidade: {qty} ({pt(float(notional))} USDT), limitada {limit}")
+    typer.echo(f"Perda se o stop for atingido: {pt(float(risk))} USDT")
+    if risk > 0:
+        ratio = cost_to_risk(costs, risk)
+        typer.echo(
+            f"Custo estimado ida e volta: {pt(float(costs))} USDT "
+            f"(custo/risco {pt(float(ratio))}; limite {pt(float(max_ratio))})"
+        )
+        if ratio > max_ratio:
+            typer.echo(
+                "ACIMA DO LIMITE: os custos comeriam a vantagem; o controle de risco "
+                "recusaria esta operação (stop perto demais ou posição pequena demais)"
+            )
+    minimum = rules[symbol].min_notional
+    if notional < minimum:
+        typer.echo(f"ATENÇÃO: abaixo do valor mínimo de ordem da Binance ({minimum:g} USDT)")

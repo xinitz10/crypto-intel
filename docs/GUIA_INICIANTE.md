@@ -173,6 +173,12 @@ uv run ci backtest sim-demo
 ```
 Deve mostrar a compra decidida no fechamento de um candle e executada no candle seguinte, e terminar com "Execuções no próprio candle da decisão: 0" e "Duas rodadas idênticas e contas fecham: sim". Precisa das regras dos pares guardadas (`ci universe check`).
 
+Tamanho de posição pelo risco:
+```bash
+uv run ci backtest size --symbol BTCUSDT --equity 700 --stop-pct 5
+```
+Com o último preço guardado, mostra quanto comprar para que, se o stop for atingido, a perda seja 0,25% do capital da subcarteira.
+
 Modelo de custos:
 ```bash
 uv run ci backtest costs
@@ -224,6 +230,7 @@ Mostra as taxas em uso, um exemplo de custo/risco e compara o custo estimado com
 | Custo/risco | Quanto a operação custa (ida e volta) dividido por quanto você perderia se o stop fosse atingido. Acima de 0,20 a operação é recusada: os custos comeriam a vantagem. |
 | Ordem a mercado / limitada | A mercado executa na hora, pelo melhor preço disponível (paga spread e slippage). Limitada fica esperando no livro até alguém aceitar o seu preço; pode nunca executar. |
 | Tick | O menor passo de preço permitido no par (no BTCUSDT, 0,01 USDT). |
+| Stop | Preço abaixo da compra em que a operação é encerrada para limitar a perda. O tamanho da posição é calculado a partir dele. |
 | Sleeve | Uma "subcarteira" com capital, limites e resultado próprios (longo, médio, curto). |
 
 ---

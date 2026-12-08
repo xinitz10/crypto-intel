@@ -77,3 +77,35 @@ def test_cli_sim_demo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         cli.app, ["backtest", "sim-demo", "--start", "2025-01", "--end", "2025-02"]
     )
     assert missing.exit_code == 1
+
+
+def test_cli_size(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CI_DATA_DIR", str(tmp_path))
+    monkeypatch.chdir(Path(__file__).resolve().parents[2])
+    runner = CliRunner()
+    assert runner.invoke(cli.app, ["backtest", "size"]).exit_code == 1
+    setup_data(tmp_path)
+    day = datetime(2026, 11, 30, tzinfo=UTC)
+    row = [ms(day), "100000", "100000", "100000", "100000", "1", ms(day) + 86_399_999, "1", 1]
+    bars = normalize_klines(
+        raw_klines_frame([[*row, "0", "0", "0"]]),
+        source="test",
+        instrument_id="BINANCE:BTCUSDT",
+        interval=BarInterval.D1,
+        ingest_time=day,
+    )
+    merge_bars(tmp_path, "BINANCE:BTCUSDT", BarInterval.D1, bars)
+    result = runner.invoke(cli.app, ["backtest", "size", "--equity", "4000", "--stop-pct", "5"])
+    assert result.exit_code == 0, result.output
+    # 0.25% x 4000 = 10 USDT at risk; stop 5,000 below 100,000 -> 0.002 BTC (200 USDT)
+    assert "= 10,00 USDT" in result.output
+    assert "Quantidade: 0.002000 (200,00 USDT), limitada pelo risco por operação" in result.output
+    assert "Perda se o stop for atingido: 10,00 USDT" in result.output
+    assert "custo/risco" in result.output
+    tiny = runner.invoke(cli.app, ["backtest", "size", "--equity", "100", "--stop-pct", "20"])
+    assert "ATENÇÃO: abaixo do valor mínimo" in tiny.output
+    near = runner.invoke(cli.app, ["backtest", "size", "--equity", "4000", "--stop-pct", "0.2"])
+    assert "ACIMA DO LIMITE" in near.output
+    assert "ACIMA DO LIMITE" not in result.output
+    bad = runner.invoke(cli.app, ["backtest", "size", "--stop-pct", "0"])
+    assert bad.exit_code == 1
