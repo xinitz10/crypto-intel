@@ -96,7 +96,7 @@ Conclusão prática: estratégias em barras de 5m–15m com stops apertados quas
 ### 4.2 `data/` — ingestão, qualidade, armazenamento, universo
 
 - **Conectores:** `BinanceSpotConnector` e `BinanceUsdmPublicConnector` via CCXT ✔ (4.5.96, 04/12/2026, Python ≥ 3.10) para REST/WS; `BinanceVisionDownloader` para histórico em massa (klines spot e USD-M, `fundingRate` mensal, `metrics` diário com OI e long/short ratio a cada 5 min desde 2020-09 ✔, `aggTrades`, `bookDepth`, `bookTicker`).
-  Observação verificada: o arquivo `metrics` de 01/12/2026 tem lacunas (00:00 → 00:45), então reparo de gaps e marcação de faltantes são obrigatórios.
+  Observação verificada: os arquivos diários `metrics` vêm com as linhas fora de ordem cronológica; o normalizador ordena e a detecção de lacunas roda depois da ordenação.
 - **Histórico curto na API:** OI statistics, long/short ratio, taker volume e basis da API USD-M guardam só 30 dias ✔. Como `data.binance.vision/metrics` cobre OI e long/short desde 2020, a gravação contínua própria complementa (basis, taker volume, latência real de disponibilidade) e não é a única fonte.
 - **Camadas:** `raw/` (bytes como recebidos, imutável, particionado por `source/dataset/date`) → `normalized/` (schema tipado, UTC, `available_time`) → `features/`.
 - **Regra de `available_time` por fonte (configurável):** barra de exchange = `close_time + ε` (ε padrão 2 s); arquivos diários de data.binance.vision = horário de publicação observado (não o fim do dia); métricas on-chain/macro = data de publicação, com vintages quando revisadas.

@@ -40,8 +40,19 @@
 Resultado real (BTCUSDT 1h, 2023-01 a 2026-10): 33.599 candles, 1 lacuna verdadeira (2023-03-24 13:00 UTC, parada da Binance spot), ~4 MB no total.
 Observação: o arquivo mensal de 2026-11 ainda não estava publicado em 2026-12-08 → próxima entrega inclui arquivos diários.
 
+Verificado no PC do Fellipe em 2026-12-08: mesmo resultado (33.599 candles, 1 lacuna).
+
+### Entrega 2 — mês corrente, funding e open interest (2026-12-08)
+| Item | Status | Evidência real |
+|---|---|---|
+| Candles do mês corrente via arquivos diários | ✅ | BTCUSDT 1h até 2026-12-07 23:00 (34.487 candles); 2026-11 e 2026-12 montados com diários |
+| Funding USD-M (mensal) | ✅ | 7.578 registros, 2020-01 a 2026-11, 0 lacunas |
+| Métricas USD-M 5 min (OI, long/short) | ✅ | 413.435 registros, 2023-01 a 2026-12-06, em 70 s |
+| Problemas reais de qualidade encontrados | 📋 | 4 lacunas (maior: 2024-02-16 13:30 → 2024-02-17, 125 pontos); 354 registros de OI inválidos (0E-8) e campos vazios → gravados como nulo |
+
+Mudança de layout do raw: agora `raw/binance_vision/<mercado>/<monthly|daily>/<dataset>/...`. A pasta antiga `raw/binance_vision/spot/klines` (entrega 1) ficou órfã e pode ser ignorada.
+
 ### Próximas entregas da Fase 1
-2. Arquivos diários (mês corrente) + funding e métricas de OI/long-short (USD-M).
 3. Universo point-in-time (exchangeInfo) e filtros.
-4. Relatório de qualidade.
+4. Relatório de qualidade (inclui os problemas acima).
 5. WebSockets, reparo de gaps e gravação contínua.

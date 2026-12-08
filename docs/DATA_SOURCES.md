@@ -8,11 +8,16 @@ Legenda: ✔ verificado nesta data (link/observação) · ⚠ a verificar na doc
 | Fonte | Dados | Histórico | Limites | Termos/custo | Status |
 |---|---|---|---|---|---|
 | data.binance.vision (spot) | klines, aggTrades, trades (mensal/diário) | desde a listagem | download S3 | gratuito | ✔ listagem do bucket: `data/spot/monthly/{aggTrades,klines,trades}` |
-| data.binance.vision (USD-M) | klines, mark/index/premium klines, fundingRate (mensal), metrics (OI, long/short, taker ratio a cada 5 min), bookDepth, bookTicker, aggTrades, trades | fundingRate desde 2020-01; metrics desde 2020-09-01 | download S3 | gratuito | ✔ listagem + arquivo `BTCUSDT-metrics-2026-12-01` lido; **tem lacunas** (00:00 → 00:45) |
+| data.binance.vision (USD-M) | klines, mark/index/premium klines, fundingRate (mensal), metrics (OI, long/short, taker ratio a cada 5 min), bookDepth, bookTicker, aggTrades, trades | fundingRate desde 2020-01; metrics desde 2020-09-01 | download S3 | gratuito | ✔ listagem + arquivos `BTCUSDT-metrics-2026-12-01/02` lidos: dia completo (288 linhas de 5 min), mas **linhas fora de ordem** dentro do arquivo (a v0 deste documento interpretou isso como lacuna, erradamente) |
 | API REST/WS Binance spot | klines, ticker, depth, exchangeInfo, ordens | klines completos | limites por peso (headers) | gratuito | ⚠ limites de peso lidos em tempo real de `exchangeInfo.rateLimits` (F1.09); filtros por símbolo em F1.05 |
 | Taxas spot Binance | maker/taker | — | — | — | ✔ Regular: 0,100%/0,100%; com BNB 0,075%/0,075% — <https://www.binance.com/en/fee/trading> → `configs/fees/binance.yaml` |
 | API Binance USD-M (pública) | OI statistics, long/short, taker volume, basis | **só 30 dias** ✔ | weight 0 nesses endpoints ✔ | gratuito | ✔ <https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Open-Interest-Statistics> |
 | CCXT | abstração REST/WS | — | — | MIT, gratuito | ✔ 4.5.96 (04/12/2026) |
+
+### Qualidade observada (BTCUSDT, 2023-01 a 2026-12)
+- `metrics` diário: linhas fora de ordem; 4 lacunas (maior em 2024-02-16, ~10h); registros com OI `0E-8` e razões vazias `""` (ex.: 2023-08-09 02:35) → normalizados como nulo.
+- Interpretação das colunas de `metrics` (⚠ nossa leitura, alinhada aos endpoints de estatística de futuros): `count_toptrader_long_short_ratio` = razão de contas top traders; `sum_toptrader_long_short_ratio` = razão de posições top traders; `count_long_short_ratio` = razão global de contas; `sum_taker_long_short_vol_ratio` = razão de volume taker compra/venda.
+- Arquivos mensais de klines podem demorar mais de uma semana para sair (2026-11 ainda ausente em 2026-12-08); os diários cobrem o intervalo.
 
 ## 2. Fase 5 (gratuitas)
 

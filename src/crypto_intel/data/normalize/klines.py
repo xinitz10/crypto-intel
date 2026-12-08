@@ -10,7 +10,6 @@ Binance changed spot kline timestamps from milliseconds to microseconds starting
 from __future__ import annotations
 
 import io
-import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -18,9 +17,9 @@ import polars as pl
 
 from crypto_intel.core.clock import ensure_utc
 from crypto_intel.core.market import BarInterval
+from crypto_intel.data.normalize.common import epoch_to_utc, read_zip_csv_bytes
 
 DEFAULT_AVAILABILITY_LATENCY = timedelta(seconds=2)
-MICROSECONDS_THRESHOLD = 10**14  # ms epoch ~1.7e12; µs epoch ~1.7e15
 
 RAW_COLUMNS = [
     "open_time",
@@ -63,11 +62,7 @@ class BarValidationError(ValueError):
 
 def read_kline_zip(path: Path) -> pl.DataFrame:
     """Read the single CSV inside a Binance kline ZIP (with or without a header row)."""
-    with zipfile.ZipFile(path) as zf:
-        names = [n for n in zf.namelist() if n.endswith(".csv")]
-        if len(names) != 1:
-            raise ValueError(f"expected exactly one CSV in {path}, found {names}")
-        content = zf.read(names[0])
+    content = read_zip_csv_bytes(path)
     has_header = content[:9].decode("ascii", errors="ignore").startswith("open_time")
     return pl.read_csv(
         io.BytesIO(content),
@@ -75,12 +70,6 @@ def read_kline_zip(path: Path) -> pl.DataFrame:
         new_columns=RAW_COLUMNS,
         schema_overrides={"open_time": pl.Int64, "close_time": pl.Int64, "trades": pl.Int64},
     )
-
-
-def _to_utc_datetime(column: str) -> pl.Expr:
-    col = pl.col(column)
-    micros = pl.when(col >= MICROSECONDS_THRESHOLD).then(col).otherwise(col * 1000)
-    return micros.cast(pl.Datetime("us")).dt.replace_time_zone("UTC")
 
 
 def normalize_klines(
@@ -98,9 +87,9 @@ def normalize_klines(
         pl.lit(source).alias("source"),
         pl.lit(instrument_id).alias("instrument_id"),
         pl.lit(interval.value).alias("interval"),
-        _to_utc_datetime("open_time").alias("open_time"),
-        (_to_utc_datetime("open_time") + interval.duration).alias("event_time"),
-        (_to_utc_datetime("open_time") + interval.duration + latency).alias("available_time"),
+        epoch_to_utc("open_time").alias("open_time"),
+        (epoch_to_utc("open_time") + interval.duration).alias("event_time"),
+        (epoch_to_utc("open_time") + interval.duration + latency).alias("available_time"),
         pl.lit(ingest_time).cast(pl.Datetime("us", "UTC")).alias("ingest_time"),
         *[
             pl.col(c).cast(pl.Float64)

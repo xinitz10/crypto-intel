@@ -10,20 +10,52 @@ from crypto_intel.data.connectors.binance_vision import (
     ArchiveNotFoundError,
     BinanceVisionClient,
     ChecksumMismatchError,
-    KlineArchive,
+    Dataset,
+    Period,
+    VisionArchive,
+    days_in_month,
+    kline_archive,
     months_between,
     parse_checksum,
 )
 
-DEC = KlineArchive(MarketType.SPOT, "BTCUSDT", BarInterval.H1, date(2024, 12, 1))
+DEC = kline_archive("BTCUSDT", BarInterval.H1, date(2024, 12, 1))
 
 MakeClient = Callable[..., BinanceVisionClient]
 
 
 def test_archive_paths_match_binance_layout() -> None:
     assert DEC.remote_path == "data/spot/monthly/klines/BTCUSDT/1h/BTCUSDT-1h-2024-12.zip"
-    usdm = KlineArchive(MarketType.USDM_FUTURES, "BTCUSDT", BarInterval.H1, date(2024, 12, 1))
-    assert usdm.remote_path.startswith("data/futures/um/monthly/klines/")
+    daily = kline_archive("BTCUSDT", BarInterval.H1, date(2026, 12, 5), Period.DAILY)
+    assert daily.remote_path == "data/spot/daily/klines/BTCUSDT/1h/BTCUSDT-1h-2026-12-05.zip"
+    funding = VisionArchive(
+        MarketType.USDM_FUTURES, Dataset.FUNDING_RATE, Period.MONTHLY, "BTCUSDT", date(2026, 10, 1)
+    )
+    assert funding.remote_path == (
+        "data/futures/um/monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-2026-10.zip"
+    )
+    metrics = VisionArchive(
+        MarketType.USDM_FUTURES, Dataset.METRICS, Period.DAILY, "BTCUSDT", date(2026, 12, 1)
+    )
+    assert metrics.remote_path == (
+        "data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-01.zip"
+    )
+
+
+def test_archive_rejects_inconsistent_definitions() -> None:
+    with pytest.raises(ValueError, match="interval"):
+        VisionArchive(MarketType.SPOT, Dataset.KLINES, Period.MONTHLY, "BTCUSDT", date(2024, 1, 1))
+    with pytest.raises(ValueError, match="first day"):
+        kline_archive("BTCUSDT", BarInterval.H1, date(2024, 1, 15))
+
+
+def test_days_in_month() -> None:
+    assert len(days_in_month(date(2024, 2, 1))) == 29
+    assert days_in_month(date(2026, 12, 1), until=date(2026, 12, 3)) == [
+        date(2026, 12, 1),
+        date(2026, 12, 2),
+        date(2026, 12, 3),
+    ]
 
 
 def test_months_between_wraps_year() -> None:
@@ -48,7 +80,12 @@ def test_download_verifies_and_stores(make_vision_client: MakeClient, tmp_path: 
     assert first.downloaded is True
     assert first.path.exists()
     assert (tmp_path / "raw" / "binance_vision" / "manifest.json").exists()
-    second = client.download(DEC, tmp_path)
+    offline = BinanceVisionClient(
+        client=httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(500))),
+        backoff_seconds=0,
+        max_retries=0,
+    )
+    second = offline.download(DEC, tmp_path)  # stored raw file: no network needed
     assert second.downloaded is False
     assert second.sha256 == first.sha256
 
@@ -62,7 +99,7 @@ def test_checksum_mismatch_stores_nothing(make_vision_client: MakeClient, tmp_pa
 
 
 def test_missing_archive_raises(make_vision_client: MakeClient, tmp_path: Path) -> None:
-    missing = KlineArchive(MarketType.SPOT, "BTCUSDT", BarInterval.H1, date(2030, 1, 1))
+    missing = kline_archive("BTCUSDT", BarInterval.H1, date(2030, 1, 1))
     with pytest.raises(ArchiveNotFoundError):
         make_vision_client().download(missing, tmp_path)
 

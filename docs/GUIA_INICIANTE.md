@@ -119,6 +119,14 @@ Para desligar: `docker compose down` (os dados ficam guardados).
 uv run ci data download BTCUSDT --interval 1h --start 2023-01 --end 2026-10
 uv run ci data summary BTCUSDT --interval 1h
 ```
+Também dá para baixar dados dos contratos futuros (usados só para análise, nunca para operar):
+```bash
+uv run ci data funding BTCUSDT --start 2020-01 --end 2026-12
+uv run ci data metrics BTCUSDT --start 2023-01 --end 2026-12
+uv run ci data summary BTCUSDT --dataset funding
+uv run ci data summary BTCUSDT --dataset metrics
+```
+
 O primeiro comando baixa os candles do arquivo gratuito da Binance, confere a "impressão digital" (checksum) de cada arquivo e guarda tudo na pasta `data/` (que nunca vai para o GitHub). Rodar de novo não baixa nada repetido.
 
 ## Parte 3 — Glossário rápido
@@ -140,6 +148,8 @@ O primeiro comando baixa os candles do arquivo gratuito da Binance, confere a "i
 | Candle (barra) | Resumo do preço num intervalo: abertura, máxima, mínima, fechamento e volume. Um candle de 1h resume uma hora. |
 | Checksum | "Impressão digital" de um arquivo. Se um byte mudar, ela muda; serve para garantir que o download veio inteiro e correto. |
 | Lacuna (gap) | Período em que falta candle, por exemplo quando a exchange parou. |
+| Funding | Taxa paga periodicamente (a cada 8h no BTC) entre quem está comprado e quem está vendido nos contratos perpétuos. Funding alto e positivo indica muita gente apostando na alta com alavancagem. |
+| Open interest (OI) | Total de contratos futuros em aberto. OI subindo rápido indica mais alavancagem no mercado. |
 | Sleeve | Uma "subcarteira" com capital, limites e resultado próprios (longo, médio, curto). |
 
 ---
