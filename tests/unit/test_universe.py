@@ -10,6 +10,7 @@ from crypto_intel.data.universe import (
     check_renames,
     classify_candidates,
     lineage_map,
+    live_check,
     load_universe_config,
     select_universe,
     split_symbol,
@@ -227,3 +228,23 @@ def test_real_config_renames_are_unique(repo_root: Path) -> None:
     olds = [r.old for r in cfg.renames]
     assert len(olds) == len(set(olds))
     assert {"MATIC", "FTM", "RNDR", "MKR"} <= set(olds)
+
+
+def test_live_check_fails_closed() -> None:
+    cfg = make_cfg()
+    ok = live_check(
+        "BTCUSDT", tradable=True, spread_bps=0.01, depth_usdt_1pct=1e7, error=None, cfg=cfg
+    )
+    assert ok.passes
+    unknown = live_check(
+        "XUSDT", tradable=None, spread_bps=None, depth_usdt_1pct=None, error=None, cfg=cfg
+    )
+    assert unknown.reasons == ("sem regras do par na Binance", "sem medição de liquidez")
+    thin = live_check(
+        "YUSDT", tradable=True, spread_bps=25.0, depth_usdt_1pct=1_000.0, error=None, cfg=cfg
+    )
+    assert len(thin.reasons) == 2
+    broken = live_check(
+        "ZUSDT", tradable=False, spread_bps=None, depth_usdt_1pct=None, error="Empty", cfg=cfg
+    )
+    assert not broken.passes

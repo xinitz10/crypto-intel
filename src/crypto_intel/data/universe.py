@@ -63,6 +63,8 @@ class UniverseConfig(BaseModel):
     exclude_derivative_tokens: tuple[str, ...]
     leveraged_token_suffixes: tuple[str, ...]
     renames: tuple[Rename, ...] = ()
+    max_spread_bps: float = Field(default=10.0, gt=0)
+    min_depth_usdt_1pct: float = Field(default=50_000.0, ge=0)
 
     @property
     def history_start_date(self) -> date:
@@ -316,3 +318,44 @@ def build_universe_history(
 ) -> pl.DataFrame:
     frames = [select_universe(daily_bars, t, cfg) for t in rebalance_times]
     return pl.concat(frames) if frames else pl.DataFrame(schema=UNIVERSE_SCHEMA)
+
+
+@dataclass(frozen=True)
+class LiveCheck:
+    symbol: str
+    spread_bps: float | None
+    depth_usdt_1pct: float | None
+    reasons: tuple[str, ...]
+
+    @property
+    def passes(self) -> bool:
+        return not self.reasons
+
+
+def live_check(
+    symbol: str,
+    *,
+    tradable: bool | None,
+    spread_bps: float | None,
+    depth_usdt_1pct: float | None,
+    error: str | None,
+    cfg: UniverseConfig,
+) -> LiveCheck:
+    """Live filters on top of the point-in-time selection (fail closed: unknown = reject)."""
+    reasons: list[str] = []
+    if tradable is None:
+        reasons.append("sem regras do par na Binance")
+    elif not tradable:
+        reasons.append("par não está negociando no spot")
+    if error:
+        reasons.append(f"livro de ofertas indisponível ({error})")
+    elif spread_bps is None or depth_usdt_1pct is None:
+        reasons.append("sem medição de liquidez")
+    else:
+        if spread_bps > cfg.max_spread_bps:
+            reasons.append(f"spread {spread_bps:.1f} bps > {cfg.max_spread_bps:g}")
+        if depth_usdt_1pct < cfg.min_depth_usdt_1pct:
+            reasons.append(
+                f"profundidade ±1% {depth_usdt_1pct:,.0f} < {cfg.min_depth_usdt_1pct:,.0f} USDT"
+            )
+    return LiveCheck(symbol, spread_bps, depth_usdt_1pct, tuple(reasons))

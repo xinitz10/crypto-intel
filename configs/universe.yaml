@@ -11,6 +11,9 @@ continuity_break_days: 7       # um buraco maior que isso reinicia a "idade" (ex
 max_staleness_days: 2          # último candle precisa ser recente (ativo ainda negociado)
 rebalance: monthly             # universo recalculado no 1º dia de cada mês, 00:00 UTC
 history_start: "2022-06"       # início do download de candles diários para os candidatos
+# Filtros ao vivo (só existem dados de livro de ofertas a partir de agora; sem histórico grátis)
+max_spread_bps: 10             # spread máximo: 10 bps = 0,10% entre melhor compra e melhor venda
+min_depth_usdt_1pct: 50000     # mínimo de USDT esperando no livro a até 1% do preço, em cada lado
 
 # Exclusões (por ativo base). Motivos ficam registrados no relatório.
 exclude_stablecoins: [USDC, FDUSD, TUSD, BUSD, USDP, PAX, DAI, PYUSD, USDE, USD1, RLUSD, BFUSD, XUSD, USDS, AEUR, EUR, EURI, SUSD, UST, USTC, GUSD, LUSD, FRAX, U]

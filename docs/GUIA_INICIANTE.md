@@ -136,7 +136,9 @@ uv run ci universe show
 uv run ci universe show --month 2024-06
 uv run ci universe show --exclusions
 uv run ci universe renames
+uv run ci universe check
 ```
+O `check` consulta a Binance **ao vivo** (só dados públicos, sem chave e sem ordens): lê as regras de cada par e o livro de ofertas das moedas do universo, e mostra quais passam nos filtros de spread e profundidade.
 O `build` lista todos os pares em USDT que já existiram na Binance (inclusive os que saíram), baixa os candles diários de cada um e escolhe, mês a mês, até 15 ativos. **Na primeira vez leva de 20 a 40 minutos** e ocupa uns 350 MB; depois só baixa o que falta. Se aparecer `ERRO: ... O universo NÃO foi salvo`, rode de novo; se repetir, me mande a mensagem.
 
 ## Parte 3 — Glossário rápido
@@ -163,6 +165,10 @@ O `build` lista todos os pares em USDT que já existiram na Binance (inclusive o
 | Universo | A lista de ativos que o sistema pode negociar num certo mês (até 15). É refeita todo dia 1º, usando só dados que já existiam naquele momento. |
 | Volume diário mediano (ADV) | Quanto dinheiro (em USDT) o ativo negocia num dia típico. Usamos a mediana dos últimos 30 dias, que ignora dias de pico isolados. Ativo com pouco volume custa mais caro para comprar e vender. |
 | Troca de nome (migração) | Quando um token vira outro, como MATIC→POL. O sistema junta o histórico dos dois para a "idade" do ativo não recomeçar do zero. Cada troca é conferida com os preços: o novo abre exatamente onde o antigo fechou. |
+| Spread | Diferença entre o melhor preço de compra e o melhor de venda. É um custo pago a cada operação, além da taxa. |
+| bps (ponto-base) | 1 bps = 0,01%. Um spread de 10 bps é 0,10% do preço. |
+| Profundidade (±1%) | Quanto dinheiro está esperando no livro de ofertas até 1% acima ou abaixo do preço atual. Livro raso faz uma ordem maior "andar" o preço contra você. |
+| Regras do par (exchangeInfo) | Limites da Binance para cada par: passo de preço, tamanho mínimo e passo da quantidade e valor mínimo da ordem (ex.: 5 USDT no BTCUSDT). Ordem fora das regras é recusada. |
 | Deslistado | Par que a Binance parou de negociar. Continua no histórico de propósito. |
 | Viés de sobrevivência | Erro de testar uma estratégia só com as moedas que existem hoje: as que quebraram somem do teste e o resultado parece melhor do que seria. Por isso guardamos os deslistados. |
 | Point-in-time | Cada decisão usa só o que já era conhecido naquele instante. Evita "espiar o futuro" no backtest. |

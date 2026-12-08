@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 import polars as pl
@@ -13,8 +14,10 @@ from crypto_intel.core.clock import SystemClock
 from crypto_intel.core.config import config_hash, load_config
 from crypto_intel.core.logging import bind_correlation_id, configure_logging, get_logger
 from crypto_intel.core.market import BarInterval, instrument_id
+from crypto_intel.data.connectors.binance_market import BinanceMarketClient
 from crypto_intel.data.connectors.binance_vision import BinanceVisionClient
 from crypto_intel.data.connectors.binance_vision_listing import BinanceVisionLister
+from crypto_intel.data.ingest.binance_market import snapshot_liquidity, snapshot_symbol_rules
 from crypto_intel.data.ingest.binance_vision import (
     EXCHANGE,
     DatasetSummary,
@@ -40,6 +43,7 @@ from crypto_intel.data.storage import data_dir
 from crypto_intel.data.universe import (
     RenameCheck,
     check_renames,
+    live_check,
     load_universe_config,
     suggest_renames,
 )
@@ -332,3 +336,49 @@ def _stored_daily_symbols() -> list[str]:
     return sorted(
         p.name.split("_", 1)[1] for p in folder.iterdir() if (p / BarInterval.D1.value).exists()
     )
+
+
+@universe_app.command("check")
+def universe_check(config: Path = DEFAULT_UNIVERSE_CONFIG) -> None:
+    """Confere AO VIVO o universo mais recente: regras de cada par, spread e profundidade."""
+    _setup("universe_check", "ALL")
+    cfg = load_universe_config(config)
+    history = load_universe_history()
+    if history.is_empty():
+        typer.echo("Nenhum universo guardado. Rode antes: ci universe build")
+        raise typer.Exit(code=1)
+    latest = history.filter(pl.col("rebalance_time") == pl.col("rebalance_time").max())
+    when = latest.item(0, "rebalance_time")
+    symbols = [str(i).split(":", 1)[1] for i in latest.sort("rank")["instrument_id"]]
+    client = BinanceMarketClient()
+    clock = SystemClock()
+    rules = {r.symbol: r for r in snapshot_symbol_rules(client, clock)}
+    liquidity = snapshot_liquidity(
+        client, clock, symbols, min_depth_usdt=Decimal(str(cfg.min_depth_usdt_1pct))
+    )
+    typer.echo(f"Universo de {when:%Y-%m} conferido ao vivo ({len(rules)} pares lidos na Binance)")
+    typer.echo(f"{'Ativo':<12} {'Spread':>9} {'Profund. ±1%':>16} {'Ordem mín.':>11}  Resultado")
+    approved = 0
+    for symbol in symbols:
+        rule = rules.get(symbol)
+        result = liquidity[symbol]
+        snap = result.snapshot
+        check = live_check(
+            symbol,
+            tradable=rule.tradable if rule else None,
+            spread_bps=float(snap.spread_bps) if snap else None,
+            depth_usdt_1pct=float(snap.depth_1pct) if snap else None,
+            error=result.error,
+            cfg=cfg,
+        )
+        approved += check.passes
+        spread = f"{snap.spread_bps:.2f} bps" if snap else "-"
+        depth = f"{snap.depth_1pct:,.0f}" if snap else "-"
+        if snap and snap.truncated:
+            depth = f">={depth}"
+        minimum = f"{rule.min_notional:g} {rule.quote_asset}" if rule else "-"
+        verdict = "aprovado" if check.passes else "REPROVADO: " + "; ".join(check.reasons)
+        typer.echo(f"{symbol:<12} {spread:>9} {depth:>16} {minimum:>11}  {verdict}")
+    typer.echo(f"Aprovados: {approved} de {len(symbols)}")
+    if approved < len(symbols):
+        raise typer.Exit(code=2)
