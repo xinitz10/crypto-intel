@@ -139,6 +139,17 @@ def test_cli_metrics(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         in out
     )
     assert "Queda máxima do preço no período: 0,0%" in out
+    assert "Relatório: " in out
+    pages = list((tmp_path / "reports" / "backtests").glob("*.html"))
+    assert len(pages) == 1
+    html = pages[0].read_text(encoding="utf-8")
+    assert "Impressão digital" in html
+    assert "Dados (data_hash)" in html
+    # same data, config and code -> same run id
+    again = runner.invoke(cli.app, args)
+    assert again.output.splitlines()[-1] == out.splitlines()[-1]
+    quiet = runner.invoke(cli.app, [*args, "--no-report"])
+    assert "Relatório" not in quiet.output
     other = runner.invoke(cli.app, [*args, "--benchmark", "ETHUSDT"])
     assert other.exit_code == 1
     assert "Rode antes" in other.output

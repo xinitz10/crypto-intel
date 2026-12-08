@@ -183,7 +183,7 @@ Métricas de desempenho (exemplo: comprar BTC no início e vender no fim):
 ```bash
 uv run ci backtest metrics --symbol BTCUSDT --start 2023-01 --end 2026-11
 ```
-Mostra retorno, risco (quedas, volatilidade, VaR), números por trade e uma tabela de retorno por mês. No fim há uma conferência feita direto dos preços, sem o simulador, para você comparar.
+Mostra retorno, risco (quedas, volatilidade, VaR), números por trade e uma tabela de retorno por mês. No fim há uma conferência feita direto dos preços, sem o simulador, para você comparar. Também grava um relatório em HTML; o caminho aparece no fim da saída. Para abrir no navegador, rode no terminal `explorer.exe data/reports/backtests` e dê dois cliques no arquivo `.html` mais recente.
 
 Modelo de custos:
 ```bash

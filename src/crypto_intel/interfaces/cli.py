@@ -75,6 +75,13 @@ from crypto_intel.data.universe import (
     suggest_renames,
 )
 from crypto_intel.portfolio.sizing import SizingConfig, SizingError, size_signal
+from crypto_intel.reporting.html_report import (
+    Fingerprints,
+    Report,
+    data_hash,
+    git_commit,
+    write_report,
+)
 from crypto_intel.reporting.metrics import (
     EquityPoint,
     beta_correlation,
@@ -772,25 +779,50 @@ def _price_drawdown(points: list[EquityPoint]) -> float:
 
 def _independent_check(
     trades: list[DemoTrade], prices: list[EquityPoint], tick_size: Decimal
-) -> None:
-    typer.echo("Conferência independente (direto dos preços, sem o simulador):")
+) -> list[str]:
+    lines: list[str] = []
     opens = [t.bar_open for t in trades if t.bar_open is not None]
     if len(opens) == 2:
         exponent = tick_size.normalize().as_tuple().exponent
         decimals = max(2, -exponent if isinstance(exponent, int) else 2)
         move = float(opens[1] / opens[0]) - 1
-        typer.echo(
-            f"  Abertura do candle da compra {pt(float(opens[0]), decimals)} ->"
+        lines.append(
+            f"Abertura do candle da compra {pt(float(opens[0]), decimals)} ->"
             f" abertura do candle da venda {pt(float(opens[1]), decimals)}: {pt(move * 100, 1)}%"
         )
-        typer.echo(
-            f"  Esperado: retorno total perto de 98% disso ({pt(0.98 * move * 100, 1)}%),"
+        lines.append(
+            f"Esperado: retorno total perto de 98% disso ({pt(0.98 * move * 100, 1)}%),"
             " um pouco menos por causa das taxas e do slippage."
         )
-    typer.echo(
-        f"  Queda máxima do preço no período: {pt(_price_drawdown(prices) * 100, 1)}%"
+    lines.append(
+        f"Queda máxima do preço no período: {pt(_price_drawdown(prices) * 100, 1)}%"
         " (a da estratégia deve ficar um pouco abaixo: 2% fica em caixa)."
     )
+    return lines
+
+
+def _relative_lines(
+    curve: list[EquityPoint], bench_prices: list[EquityPoint], benchmark: str
+) -> list[str]:
+    mine = daily_points(curve)
+    ref = {p.time: p for p in daily_points(bench_prices)}
+    common = [p for p in mine if p.time in ref]
+    beta, corr = beta_correlation(
+        period_returns(common), period_returns([ref[p.time] for p in common])
+    )
+    money_weighted = xirr(investor_cashflows(curve))
+    beta_txt = "n/d" if beta is None else pt(beta)
+    corr_txt = "n/d" if corr is None else pt(corr)
+    xirr_txt = "n/d" if money_weighted is None else f"{pt(money_weighted * 100, 1)}%"
+    return [
+        f"Beta ao {benchmark}: {beta_txt}   Correlação: {corr_txt}",
+        f"Retorno ponderado pelo dinheiro (XIRR): {xirr_txt}",
+    ]
+
+
+def _bars_bytes(*sources: HistoricalBarSource) -> bytes:
+    cols = ["instrument_id", "open_time", "open", "high", "low", "close", "volume"]
+    return b"".join(src.frame().select(cols).write_csv().encode() for src in sources)
 
 
 @backtest_app.command("metrics")
@@ -801,6 +833,7 @@ def backtest_metrics(
     interval: BarInterval = BarInterval.H1,
     capital: str = typer.Option("1000", help="Capital em USDT"),
     benchmark: str = typer.Option("BTCUSDT", help="Par de referência para beta e correlação"),
+    report: bool = typer.Option(True, help="Gravar o relatório HTML em data/reports/backtests"),
 ) -> None:
     """Métricas de desempenho (SPEC 10.3) do backtest mínimo: comprar no início e vender no fim."""
     first = _parse_month(start)
@@ -826,33 +859,57 @@ def backtest_metrics(
     years = years_between(curve[0].time, curve[-1].time)
     avg_equity = sum(p.equity for p in curve) / len(curve)
     tr = trade_metrics(result.round_trips(), average_equity=avg_equity, years=years)
-    mine = daily_points(curve)
-    ref = {p.time: p for p in daily_points(bench_prices)}
-    common = [p for p in mine if p.time in ref]
-    beta, corr = beta_correlation(
-        period_returns(common), period_returns([ref[p.time] for p in common])
-    )
-    money_weighted = xirr(investor_cashflows(curve))
+    relative = _relative_lines(curve, bench_prices, benchmark)
+    checks = _independent_check(result.trades, prices, rules[symbol].tick_size)
+    title = f"Comprar {symbol} no início e vender no fim ({interval.value})"
 
-    typer.echo(f"Estratégia: comprar {symbol} no início e vender no fim ({interval.value})")
+    typer.echo(f"Estratégia: {title[0].lower()}{title[1:]}")
     typer.echo(f"Capital: {pt(float(Decimal(capital)))} USDT -> {pt(curve[-1].equity)} USDT")
+    for block in (
+        [*equity_lines(eq), *relative],
+        trade_lines(tr),
+        ["Retorno por mês (%):", *monthly_table(monthly_returns(curve))],
+        ["Conferência independente (direto dos preços, sem o simulador):"]
+        + [f"  {line}" for line in checks],
+    ):
+        typer.echo("")
+        for line in block:
+            typer.echo(line)
+    if not report:
+        return
+    fingerprints = Fingerprints(
+        config_hash=config_hash(load_config(DEFAULT_CONFIG)),
+        data_hash=data_hash(_bars_bytes(source, bench)),
+        commit=git_commit(Path.cwd()),
+        log_hash=result.log_hash,
+    )
+    params = {
+        "estratégia": "comprar e segurar (demonstração)",
+        "par": symbol,
+        "intervalo": interval.value,
+        "início": start,
+        "fim": end,
+        "capital (USDT)": capital,
+        "referência": benchmark,
+        "taxas": str(DEFAULT_FEES),
+    }
+    page = write_report(
+        Report(
+            title=title,
+            params=params,
+            curve=curve,
+            equity=eq,
+            trades=tr,
+            fingerprints=fingerprints,
+            generated_at=SystemClock().now(),
+            extra_lines=relative,
+            checks=checks,
+        ),
+        data_dir() / "reports" / "backtests",
+    )
     typer.echo("")
-    for line in equity_lines(eq):
-        typer.echo(line)
-    beta_txt = "n/d" if beta is None else pt(beta)
-    corr_txt = "n/d" if corr is None else pt(corr)
-    typer.echo(f"Beta ao {benchmark}: {beta_txt}   Correlação: {corr_txt}")
-    xirr_txt = "n/d" if money_weighted is None else f"{pt(money_weighted * 100, 1)}%"
-    typer.echo(f"Retorno ponderado pelo dinheiro (XIRR): {xirr_txt}")
-    typer.echo("")
-    for line in trade_lines(tr):
-        typer.echo(line)
-    typer.echo("")
-    typer.echo("Retorno por mês (%):")
-    for line in monthly_table(monthly_returns(curve)):
-        typer.echo(line)
-    typer.echo("")
-    _independent_check(result.trades, prices, rules[symbol].tick_size)
+    typer.echo(f"Relatório: {page}")
+    typer.echo(f"Execução (run id): {fingerprints.run_id(params)}  commit {fingerprints.commit}")
 
 
 RISK_CHECK_LABELS = {

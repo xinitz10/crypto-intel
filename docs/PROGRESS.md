@@ -151,3 +151,9 @@ Demonstração: `ci backtest sim-demo` liga tudo (candles → relógio → ordem
 |---|---|---|
 | F2.10 métricas | ✅ | `reporting/metrics.py`: TWR (aportes e saques não contam como retorno), CAGR, XIRR, volatilidade, Sharpe, Sortino, Calmar, queda máxima e maior tempo abaixo do pico, Ulcer Index, VaR/CVaR 95 e 99 (históricos), assimetria, curtose, tail ratio, exposição, retorno por mês, Sharpe rolante, beta e correlação; por trade: taxa de acerto, payoff, profit factor, expectativa em % e em R, tempo médio, concentração nos 5 maiores, taxas como % do resultado bruto, giro. Convenção: estatísticas de retorno em dias UTC, 365 dias por ano, taxa livre de risco zero; quedas usam todos os candles. 21 testes com valores calculados à mão + Hypothesis (TWR = variação do patrimônio sem aportes; queda entre 0 e 100%) |
 Demonstração: `ci backtest metrics` (o simulador agora guarda a curva de patrimônio a cada candle) com conferência independente direto dos preços. Ainda faltam, para a entrega do relatório (F2.11): heatmap em gráfico e correlação entre estratégias (precisa de mais de uma estratégia).
+
+### Entrega 8 — relatório HTML (2026-12-08)
+| Tarefa | Status | Evidência |
+|---|---|---|
+| F2.11 relatório por execução | ✅ | `reporting/html_report.py`: um arquivo HTML que abre sem internet, com gráfico do patrimônio e das quedas (valores ao passar o mouse), mapa de retorno por mês, todas as métricas, conferência independente, parâmetros e a impressão digital da execução (hash da configuração, hash dos dados usados, commit do código, hash do registro de eventos). Junto vai um `.json` com os números. Mesmos dados, configuração, código e parâmetros ⇒ mesmo `run id` (teste) |
+`ci backtest metrics` grava o relatório em `data/reports/backtests/` (use `--no-report` para não gravar).
