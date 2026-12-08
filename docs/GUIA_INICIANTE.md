@@ -161,6 +161,12 @@ uv run ci backtest replay
 ```
 Passa os candles de 1h de BTC e ETH (2023-01 a 2026-11) pelo relógio do simulador, duas vezes. Deve terminar com "Entregues antes da hora: 0" e "Rodadas idênticas: sim". Leva menos de um minuto.
 
+Contabilidade, exemplo simples:
+```bash
+uv run ci backtest ledger-demo
+```
+Compra BTC com 1.000 USDT no primeiro dia de 2023-01 e vende no último dia de 2026-11, pagando 0,1% de taxa em cada operação. Mostra caixa final, taxas e resultado; deve terminar com "Contas fecham ...: sim".
+
 ## Parte 3 — Glossário rápido
 
 | Termo | Explicação curta |
@@ -200,6 +206,8 @@ Passa os candles de 1h de BTC e ETH (2023-01 a 2026-11) pelo relógio do simulad
 | Evento | Cada "mensagem" que circula no sistema: um candle que fechou, um sinal de uma estratégia, uma ordem, uma execução. Cada uma diz quando aconteceu e a partir de quando podia ser conhecida. |
 | Determinístico | Rodar duas vezes com os mesmos dados dá exatamente o mesmo resultado. Sem isso não dá para confiar em comparação entre estratégias. |
 | Impressão digital (hash) | Um código curto calculado a partir de uma sequência inteira; se um único evento mudar de lugar, o código muda. |
+| Custo médio | Quanto, em média, você pagou por cada unidade que ainda tem, já somando as taxas da compra. O lucro de uma venda é o preço de venda menos esse custo. |
+| Realizado / não realizado | Realizado é o lucro (ou prejuízo) de vendas já feitas. Não realizado é o que você ganharia ou perderia se vendesse agora o que ainda tem. |
 | Sleeve | Uma "subcarteira" com capital, limites e resultado próprios (longo, médio, curto). |
 
 ---

@@ -110,3 +110,33 @@ def test_cli_backtest_replay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     )
     assert missing.exit_code == 1
     assert "XYZUSDT" in missing.output
+
+
+def test_cli_ledger_demo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CI_DATA_DIR", str(tmp_path))
+    rows: list[list[object]] = []
+    start = datetime(2026, 10, 1, tzinfo=UTC)
+    for i, c in enumerate(["50000", "60000"]):
+        t = start + timedelta(days=30 * i)
+        end = ms(t + timedelta(days=1)) - 1
+        rows.append([ms(t), c, c, c, c, "2.5", end, "250.0", 7, "1", "100", "0"])
+    bars = normalize_klines(
+        raw_klines_frame(rows),
+        source="test",
+        instrument_id="BINANCE:BTCUSDT",
+        interval=BarInterval.D1,
+        ingest_time=start,
+    )
+    merge_bars(tmp_path, "BINANCE:BTCUSDT", BarInterval.D1, bars)
+    result = CliRunner().invoke(
+        cli.app, ["backtest", "ledger-demo", "--start", "2026-10", "--end", "2026-11"]
+    )
+    assert result.exit_code == 0, result.output
+    # 1000 / (50000 * 1.001) = 0.01998 BTC; buy 999 + fee 0,999; sell 1.198,80 - fee 1,1988
+    assert "Compra: 0.01998 BTCUSDT a 50.000,00 em 2026-10-01" in result.output
+    assert "Caixa final:       1.197,60 USDT" in result.output
+    assert "Taxas pagas:       2,20 USDT" in result.output
+    assert "Resultado:         197,60 USDT" in result.output
+    assert "Contas fecham (caixa - capital = resultado; diário confere): sim" in result.output
+    missing = CliRunner().invoke(cli.app, ["backtest", "ledger-demo", "--symbol", "XYZUSDT"])
+    assert missing.exit_code == 1

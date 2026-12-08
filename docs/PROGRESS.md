@@ -112,3 +112,9 @@ Critérios de aceite cumpridos: mais de 3 anos de candles diários e de 1h para 
 | F2.02 `EventLoop` determinístico | ✅ | `backtest/event_loop.py`: fila por `(available_time, prioridade, seq)`; `log_hash()` igual em rodadas iguais (teste) |
 | F2.03 dados históricos point-in-time | ✅ | `data/sources.py` (`HistoricalBarSource`); teste de propriedade (Hypothesis): nenhum evento entregue antes do `available_time`; fonte fora de ordem ou evento no passado ⇒ erro (falha fechada) |
 Demonstração: `ci backtest replay` reproduz os candles guardados duas vezes e compara as impressões digitais.
+
+### Entrega 2 — contabilidade por sleeve (2026-12-08)
+| Tarefa | Status | Evidência |
+|---|---|---|
+| F2.04 `Ledger` em Decimal por sleeve | ✅ | `core/ledger.py`: caixa, saldos, custo médio (taxa de compra entra no custo), resultado realizado, taxas em USDT, no próprio ativo ou em BNB; nada fica negativo (fill recusado não muda nada); diário de movimentos com `reconcile()`; trade repetido é ignorado. Cenários feitos à mão batem centavo a centavo; teste de propriedade (Hypothesis, 150 sequências aleatórias): `patrimônio - aportes = realizado + não realizado`, exato |
+Demonstração: `ci backtest ledger-demo` (compra e venda de BTC com dados reais e taxa de 0,1%).
