@@ -157,3 +157,9 @@ Demonstração: `ci backtest metrics` (o simulador agora guarda a curva de patri
 |---|---|---|
 | F2.11 relatório por execução | ✅ | `reporting/html_report.py`: um arquivo HTML que abre sem internet, com gráfico do patrimônio e das quedas (valores ao passar o mouse), mapa de retorno por mês, todas as métricas, conferência independente, parâmetros e a impressão digital da execução (hash da configuração, hash dos dados usados, commit do código, hash do registro de eventos). Junto vai um `.json` com os números. Mesmos dados, configuração, código e parâmetros ⇒ mesmo `run id` (teste) |
 `ci backtest metrics` grava o relatório em `data/reports/backtests/<run id>.html` (rodar de novo a mesma coisa substitui o arquivo; `--no-report` para não gravar). Cada linha de métrica tem uma explicação ao passar o mouse.
+
+### Entrega 9 — registro de experimentos (2026-12-08)
+| Tarefa | Status | Evidência |
+|---|---|---|
+| F2.12 registro de experimentos | ✅ | `reporting/registry.py`: toda execução entra em `data/research/registry.jsonl` (inclusive as que falham), com parâmetros, impressão digital, métricas principais e caminho do relatório; cópia em Parquet para análise. O arquivo só cresce: cada linha guarda o hash da anterior, e apagar, editar ou reordenar uma linha é detectado (o sistema se recusa a gravar num registro adulterado). Conta as tentativas distintas por estratégia (mesma estratégia + parâmetros + dados = mesma tentativa), número que o Deflated Sharpe vai usar |
+`ci backtest metrics` registra cada execução; `ci research registry` lista e confere o registro.
