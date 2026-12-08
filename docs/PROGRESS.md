@@ -25,7 +25,7 @@
 | F0.23 moeda de caixa + isolamento do capital | ⚠ parcial | caixa em USDT decidido; subconta pendente |
 
 ## Próximos passos
-1. Concluir F0.20–F0.23 e fechar a Fase 0 com aprovação.
+1. Fase 0 continua **aberta** por decisão do Fellipe (painel, 2026-12-08): só fecha quando F0.21 (validar COMPLIANCE com contador) e F0.23 (criar a subconta) estiverem concluídas. A Fase 1 segue normalmente em paralelo.
 
 ## Fase 1 — Dados de mercado (em andamento)
 
