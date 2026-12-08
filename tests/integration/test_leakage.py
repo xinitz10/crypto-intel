@@ -9,6 +9,7 @@ import polars as pl
 import pytest
 from typer.testing import CliRunner
 
+from crypto_intel.backtest import leakage
 from crypto_intel.backtest.benchmarks import Benchmark, instruments_for, run_benchmark
 from crypto_intel.backtest.leakage import (
     FrameBarSource,
@@ -87,7 +88,7 @@ def test_a_leaky_strategy_is_caught(tmp_path: Path) -> None:
     results = check_no_lookahead(cheater, src, spread_cutoffs(src, 2))
     assert not any(r.ok for r in results)
     assert all(not r.same_past for r in results)
-    assert results[0].detail.startswith("ponto do patrimônio nº")
+    assert results[0].detail.startswith("ponto do patrimônio nº 2 diferente (2026-10-01 02:00)")
 
 
 def test_a_run_that_ignores_the_data_is_an_invalid_test(tmp_path: Path) -> None:
@@ -101,6 +102,15 @@ def test_a_run_that_ignores_the_data_is_an_invalid_test(tmp_path: Path) -> None:
     assert result.same_past
     assert not result.future_changed
     assert not result.ok
+
+
+def test_difference_names_the_time() -> None:
+    assert leakage._first_difference([1], [2], "x") == "x nº 1 diferente"  # pyright: ignore[reportPrivateUsage]
+    order = '{"available_time":"2026-10-01T05:00:02Z"}'
+    assert leakage._first_difference([order], ["{}"], "ordem") == (  # pyright: ignore[reportPrivateUsage]
+        "ordem nº 1 diferente (2026-10-01 05:00)"
+    )
+    assert leakage._first_difference([1], [1, 2], "x") == "x: 1 contra 2"  # pyright: ignore[reportPrivateUsage]
 
 
 def test_spread_cutoffs(tmp_path: Path) -> None:

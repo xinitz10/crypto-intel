@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import math
 import random
+import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -26,6 +27,7 @@ from crypto_intel.data.sources import HistoricalBarSource
 from crypto_intel.reporting.metrics import EquityPoint
 
 PRICE_COLUMNS = ("open", "high", "low", "close")
+_TIME = re.compile(r'"available_time":"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})')
 
 
 @dataclass(frozen=True)
@@ -98,10 +100,19 @@ def scramble_after(table: pl.DataFrame, cutoff: datetime, seed: int) -> pl.DataF
     return scaled.drop("_f", "_v")
 
 
+def _when(item: object) -> str:
+    if isinstance(item, tuple) and item and isinstance(item[0], datetime):
+        return f" ({item[0]:%Y-%m-%d %H:%M})"
+    if isinstance(item, str):
+        found = _TIME.search(item)
+        return f" ({found.group(1).replace('T', ' ')})" if found else ""
+    return ""
+
+
 def _first_difference(a: Sequence[object], b: Sequence[object], what: str) -> str:
     for n, (x, y) in enumerate(zip(a, b, strict=False)):
         if x != y:
-            return f"{what} nº {n + 1} diferente"
+            return f"{what} nº {n + 1} diferente{_when(x)}"
     return f"{what}: {len(a)} contra {len(b)}" if len(a) != len(b) else ""
 
 

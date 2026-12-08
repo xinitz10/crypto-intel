@@ -1159,20 +1159,24 @@ def backtest_leakage(
         *((b.label, list(instruments_for(b, EXCHANGE)), bench_runner(b)) for b in Benchmark),
     ]
     typer.echo(
-        f"Para cada caso: {cutoffs} pontos de corte; depois de cada um os preços viram"
-        " números aleatórios."
+        f"Para cada caso: {cutoffs} pontos de corte igualmente espaçados no período; depois de"
+        " cada um os preços viram um caminho aleatório (sorteio fixo: o teste sempre dá o"
+        " mesmo resultado)."
     )
-    typer.echo("O que foi decidido e executado ANTES do corte tem de continuar idêntico.")
+    typer.echo(
+        "OK = tudo o que foi decidido e executado ANTES do corte ficou idêntico, e o"
+        " resultado DEPOIS do corte mudou (prova de que os preços trocados foram usados)."
+    )
     typer.echo("")
     failures = 0
     for label, instruments, run in cases:
         source = HistoricalBarSource(instruments, interval, t0, t1)
+        typer.echo(f"{label} (rodando...)")
         try:
             results = check_no_lookahead(run, source, spread_cutoffs(source, cutoffs))
         except (MissingDataError, ValueError) as exc:
             typer.echo(f"ERRO em '{label}': {exc}")
             raise typer.Exit(code=1) from exc
-        typer.echo(label)
         for r in results:
             verdict = "OK" if r.ok else "FALHOU"
             why = (
