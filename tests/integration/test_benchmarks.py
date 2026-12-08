@@ -191,4 +191,10 @@ def test_cli_benchmarks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
     assert "NÃO" not in out
     listing = runner.invoke(cli.app, ["research", "registry"])
     assert "Tentativas distintas de 'benchmark-dca-btc': 1" in listing.output
-    assert len(list((tmp_path / "reports" / "backtests").glob("*.html"))) == 3
+    pages = list((tmp_path / "reports" / "backtests").glob("*.html"))
+    assert len(pages) == 3
+    dca = next(p for p in pages if "Aportes mensais" in p.read_text(encoding="utf-8"))
+    text = dca.read_text(encoding="utf-8")
+    assert "Você colocou 10.000,00 USDT e terminou com" in text
+    assert 'class="ref"' in text  # dashed line with the money deposited so far
+    assert "1 execução," in out

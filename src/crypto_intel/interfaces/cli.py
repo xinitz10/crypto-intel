@@ -917,6 +917,7 @@ def backtest_metrics(
         write_report(
             Report(
                 title=title,
+                headline=_headline(float(Decimal(capital)), curve[-1].equity),
                 params=params,
                 curve=curve,
                 equity=eq,
@@ -1023,6 +1024,14 @@ def backtest_benchmarks(
     typer.echo("Ao ano = retorno ponderado pelo tempo (TWR), sem efeito dos aportes.")
     typer.echo("XIRR = retorno do seu dinheiro, considerando quando cada aporte entrou.")
     typer.echo("Giro = vezes por ano que o patrimônio foi negociado. Taxas em USDT.")
+    typer.echo(
+        "No DCA, volatilidade, Sharpe e queda também usam o TWR (desempenho de cada dólar"
+        " enquanto aplicado); o quanto o SEU dinheiro rendeu está no XIRR e no valor final."
+    )
+    typer.echo(
+        "Os benchmarks não vendem no fim (valem pelo último fechamento); por isso o"
+        " 'ci backtest metrics', que vende, termina um pouco abaixo."
+    )
     typer.echo("")
     typer.echo("Conferências:")
     ok = True
@@ -1032,13 +1041,26 @@ def backtest_benchmarks(
         ok = ok and same_bar == 0 and balanced and not result.rejections
         extra = f"; {result.rebalances} rebalanceamentos" if bench is Benchmark.FIFTY_FIFTY else ""
         typer.echo(
-            f"  {bench.label}: {len(result.fills)} execuções, {len(result.rejections)} recusadas,"
+            f"  {bench.label}: {_plural(len(result.fills), 'execução', 'execuções')},"
+            f" {_plural(len(result.rejections), 'recusada', 'recusadas')},"
             f" {same_bar} no candle da decisão, contas {'fecham' if balanced else 'NÃO fecham'}"
             f"{extra}"
         )
     typer.echo(f"  Relatórios em {data_dir() / 'reports' / 'backtests'}")
     if not ok:
         raise typer.Exit(code=2)
+
+
+def _plural(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
+
+
+def _headline(deposited: float, final: float) -> str:
+    change = final / deposited - 1 if deposited else 0.0
+    return (
+        f"Você colocou {pt(deposited)} USDT e terminou com {pt(final)} USDT"
+        f" ({'+' if change >= 0 else ''}{pt(change * 100, 1)}%)."
+    )
 
 
 def _turnover(result: BenchmarkResult) -> float:
@@ -1064,6 +1086,7 @@ def _save_benchmark(
     page = write_report(
         Report(
             title=f"Benchmark: {bench.label}",
+            headline=_headline(float(result.deposited), result.curve[-1].equity),
             params=params,
             curve=result.curve,
             equity=eq,
