@@ -114,3 +114,24 @@ def test_cli_size(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "ACIMA DO LIMITE" not in result.output
     bad = runner.invoke(cli.app, ["backtest", "size", "--stop-pct", "0"])
     assert bad.exit_code == 1
+
+
+def test_cli_metrics(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CI_DATA_DIR", str(tmp_path))
+    monkeypatch.chdir(Path(__file__).resolve().parents[2])
+    runner = CliRunner()
+    args = ["backtest", "metrics", "--start", "2026-11", "--end", "2026-11"]
+    assert runner.invoke(cli.app, args).exit_code == 1  # no exchange rules yet
+    setup_data(tmp_path)
+    result = runner.invoke(cli.app, args)
+    assert result.exit_code == 0, result.output
+    out = result.output
+    assert "Período: 2026-11-01 a 2026-12-01 (29 dias)" in out
+    assert "Beta ao BTCUSDT: " in out
+    assert "Trades fechados: 1   Taxa de acerto: 100,0%" in out
+    assert "Retorno por mês (%):" in out
+    assert "Preço de BTCUSDT: 90.001,0000 -> 90.720,0000 (0,8%)" in out
+    assert "queda máxima do preço 0,0%" in out
+    other = runner.invoke(cli.app, [*args, "--benchmark", "ETHUSDT"])
+    assert other.exit_code == 1
+    assert "Rode antes" in other.output

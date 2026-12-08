@@ -179,6 +179,12 @@ uv run ci backtest size --symbol BTCUSDT --equity 700 --stop-pct 5
 ```
 Com o último preço guardado, mostra quanto comprar para que, se o stop for atingido, a perda seja 0,25% do capital da subcarteira.
 
+Métricas de desempenho (exemplo: comprar BTC no início e vender no fim):
+```bash
+uv run ci backtest metrics --symbol BTCUSDT --start 2023-01 --end 2026-11
+```
+Mostra retorno, risco (quedas, volatilidade, VaR), números por trade e uma tabela de retorno por mês. No fim há uma conferência feita direto dos preços, sem o simulador, para você comparar.
+
 Modelo de custos:
 ```bash
 uv run ci backtest costs
@@ -228,6 +234,23 @@ Mostra as taxas em uso, um exemplo de custo/risco e compara o custo estimado com
 | Realizado / não realizado | Realizado é o lucro (ou prejuízo) de vendas já feitas. Não realizado é o que você ganharia ou perderia se vendesse agora o que ainda tem. |
 | Slippage | Quanto o preço anda contra você enquanto a sua ordem é executada. Ordem pequena num livro fundo quase não tem; ordem grande num livro raso tem bastante. |
 | Custo/risco | Quanto a operação custa (ida e volta) dividido por quanto você perderia se o stop fosse atingido. Acima de 0,20 a operação é recusada: os custos comeriam a vantagem. |
+| CAGR | Retorno médio por ano, já com juros compostos. 21% em 2 anos dá CAGR de 10%. |
+| TWR | Retorno ponderado pelo tempo: tira o efeito de aportes e saques. Se você aporta 100 e o patrimônio sobe 100, o TWR é zero. |
+| XIRR | Retorno ponderado pelo dinheiro: leva em conta quando e quanto você aportou. Sem aportes no meio, fica igual ao CAGR. |
+| Volatilidade | O quanto o retorno oscila de um dia para o outro, expresso ao ano. Maior = mais sobe e desce. |
+| Sharpe | Retorno médio dividido pela volatilidade (ao ano). Mede retorno por unidade de oscilação; acima de 1 é bom, comparado sempre com os benchmarks. |
+| Sortino | Como o Sharpe, mas só conta as oscilações para baixo (as que doem). |
+| Calmar | CAGR dividido pela queda máxima. Quanto se ganha por ano para cada 1% de queda máxima. |
+| Ulcer Index | Mede quão fundas e quão longas foram as quedas, juntas. Menor = menos sofrimento. |
+| VaR / CVaR | VaR 95%: a perda diária que só é superada em 5% dos dias. CVaR 95%: a perda média nesses 5% piores dias. |
+| Assimetria / curtose | Formato da distribuição dos retornos. Assimetria negativa = quedas raras e grandes; curtose alta = dias extremos mais frequentes que o normal. |
+| Tail ratio | Tamanho dos bons dias extremos dividido pelo dos maus dias extremos. Acima de 1 é favorável. |
+| Exposição | Fração do tempo com posição aberta. |
+| Taxa de acerto / payoff | Taxa de acerto: % de trades com lucro. Payoff: ganho médio dividido pela perda média. Uma estratégia pode acertar pouco e ganhar se o payoff for alto. |
+| Profit factor | Soma dos ganhos dividida pela soma das perdas. Acima de 1 = lucrou no total. |
+| Expectativa / R | Resultado médio por trade. Em R: em múltiplos do valor arriscado até o stop (1 R = o que você perde se o stop for atingido). |
+| Giro (turnover) | Quantas vezes o patrimônio foi comprado e vendido por ano. Mais giro = mais custo. |
+| Beta / correlação | Beta: quanto a estratégia costuma se mover quando o BTC move 1%. Correlação: o quanto andam juntos (1 = sempre juntos, 0 = sem relação). |
 | Ordem a mercado / limitada | A mercado executa na hora, pelo melhor preço disponível (paga spread e slippage). Limitada fica esperando no livro até alguém aceitar o seu preço; pode nunca executar. |
 | Tick | O menor passo de preço permitido no par (no BTCUSDT, 0,01 USDT). |
 | Stop | Preço abaixo da compra em que a operação é encerrada para limitar a perda. O tamanho da posição é calculado a partir dele. |
