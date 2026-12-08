@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -20,6 +21,7 @@ from crypto_intel.backtest.benchmarks import (
 )
 from crypto_intel.backtest.demo import DemoTrade, run_buy_and_hold
 from crypto_intel.backtest.event_loop import EventLoop
+from crypto_intel.backtest.leakage import Trace, check_no_lookahead, spread_cutoffs
 from crypto_intel.core.clock import SimulatedClock, SystemClock
 from crypto_intel.core.config import config_hash, load_config
 from crypto_intel.core.costs import CostModel, cost_to_risk, load_fee_schedule
@@ -1122,6 +1124,73 @@ def _save_benchmark(
         ),
         data_dir() / "research",
     )
+
+
+@backtest_app.command("leakage")
+def backtest_leakage(
+    start: str = typer.Option("2023-01", help="Primeiro mês, formato AAAA-MM"),
+    end: str = typer.Option("2026-11", help="Último mês (inclusive), formato AAAA-MM"),
+    interval: BarInterval = BarInterval.H1,
+    cutoffs: int = typer.Option(5, help="Quantos pontos de corte testar"),
+) -> None:
+    """Teste anti-vazamento: bagunça os preços do futuro e confere que o passado não muda."""
+    first = _parse_month(start)
+    last = _parse_month(end)
+    t0 = datetime(first.year, first.month, 1, tzinfo=UTC)
+    t1 = datetime(last.year + last.month // 12, last.month % 12 + 1, 1, tzinfo=UTC)
+    rules = latest_symbol_rules()
+    costs = CostModel(load_fee_schedule(DEFAULT_FEES))
+    capital = Decimal(1000)
+
+    def demo(src: HistoricalBarSource) -> Trace:
+        res = run_buy_and_hold(source=src, rules=rules, costs=costs, capital=capital)
+        fills = [f for t in res.trades for f in t.fills]
+        return Trace([], fills, res.equity_curve)
+
+    def bench_runner(bench: Benchmark) -> Callable[[HistoricalBarSource], Trace]:
+        def run(src: HistoricalBarSource) -> Trace:
+            res = run_benchmark(bench, source=src, rules=rules, costs=costs, capital=capital)
+            return Trace(res.intents, res.fills, res.curve)
+
+        return run
+
+    cases: list[tuple[str, list[str], Callable[[HistoricalBarSource], Trace]]] = [
+        ("Demonstração comprar e vender", [instrument_id(EXCHANGE, "BTCUSDT")], demo),
+        *((b.label, list(instruments_for(b, EXCHANGE)), bench_runner(b)) for b in Benchmark),
+    ]
+    typer.echo(
+        f"Para cada caso: {cutoffs} pontos de corte; depois de cada um os preços viram"
+        " números aleatórios."
+    )
+    typer.echo("O que foi decidido e executado ANTES do corte tem de continuar idêntico.")
+    typer.echo("")
+    failures = 0
+    for label, instruments, run in cases:
+        source = HistoricalBarSource(instruments, interval, t0, t1)
+        try:
+            results = check_no_lookahead(run, source, spread_cutoffs(source, cutoffs))
+        except (MissingDataError, ValueError) as exc:
+            typer.echo(f"ERRO em '{label}': {exc}")
+            raise typer.Exit(code=1) from exc
+        typer.echo(label)
+        for r in results:
+            verdict = "OK" if r.ok else "FALHOU"
+            why = (
+                ""
+                if r.ok
+                else (
+                    f" ({r.detail})"
+                    if not r.same_past
+                    else " (o embaralhamento não mudou nada depois do corte: teste inválido)"
+                )
+            )
+            typer.echo(f"  corte em {r.cutoff:%Y-%m-%d %H:%M}: {verdict}{why}")
+            failures += 0 if r.ok else 1
+    typer.echo("")
+    if failures:
+        typer.echo(f"VAZAMENTO OU TESTE INVÁLIDO em {failures} corte(s).")
+        raise typer.Exit(code=2)
+    typer.echo("Nenhum vazamento: o futuro não altera nenhuma decisão do passado.")
 
 
 @research_app.command("registry")

@@ -169,3 +169,9 @@ Demonstração: `ci backtest metrics` (o simulador agora guarda a curva de patri
 |---|---|---|
 | F2.13 benchmarks | ✅ | `backtest/benchmarks.py`: comprar e segurar BTC, aportes mensais iguais em BTC (DCA) e 50/50 BTC/ETH rebalanceado todo mês, pelo mesmo simulador das estratégias (mesmas taxas, slippage e filtros da Binance). Decisão quando todos os candles do horário fecharam, execução na abertura seguinte; no rebalanceamento as compras só saem depois que as vendas foram contabilizadas. DCA mede TWR (sem efeito dos aportes) e XIRR (retorno do dinheiro). Cada benchmark gera relatório HTML e entra no registro de experimentos. Testes com preços sintéticos conferidos à mão |
 Demonstração: `ci backtest benchmarks` mostra os três lado a lado.
+
+### Entrega 11 — teste anti-vazamento (2026-12-08)
+| Tarefa | Status | Evidência |
+|---|---|---|
+| F2.14 anti-vazamento | ✅ | `backtest/leakage.py`: roda o mesmo backtest duas vezes, uma com os preços reais e outra com os preços depois de um ponto de corte trocados por um caminho aleatório; toda ordem decidida, execução e ponto do patrimônio até o corte têm de ser idênticos, e o resultado depois do corte tem de mudar (senão o teste não prova nada). Olha só o que sai do backtest, então pega vazamento em qualquer parte (dados, estratégia, tamanho, risco, simulador). Testes: os três benchmarks passam em 4 cortes; uma estratégia "trapaceira" que olha o último preço do período é pega; uma execução que ignora os dados é marcada como teste inválido |
+Demonstração: `ci backtest leakage` testa a demonstração e os três benchmarks com dados reais. Toda estratégia nova (M1, C1, L2) entra nesse teste.
