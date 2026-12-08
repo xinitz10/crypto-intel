@@ -7,10 +7,13 @@ import pytest
 from crypto_intel.data.universe import (
     UniverseConfig,
     build_universe_history,
+    check_renames,
     classify_candidates,
+    lineage_map,
     load_universe_config,
     select_universe,
     split_symbol,
+    suggest_renames,
 )
 
 DAY = timedelta(days=1)
@@ -153,3 +156,74 @@ def test_delisted_asset_leaves_universe() -> None:
 def test_config_rejects_unknown_keys() -> None:
     with pytest.raises(ValueError, match="extra"):
         make_cfg(unexpected=1)
+
+
+def priced(symbol: str, start: datetime, days: int, price: float, volume: float) -> pl.DataFrame:
+    return daily(symbol, start, days, volume).with_columns(
+        pl.lit(price).alias("open"), pl.lit(price).alias("close")
+    )
+
+
+RENAME = {"old": "OLD", "new": "NEW", "ratio": 100, "evidence": "teste"}
+
+
+def test_rename_keeps_history_and_reports_current_symbol() -> None:
+    first = datetime(2024, 1, 1, tzinfo=UTC)
+    old = priced("OLDUSDT", first, 100, 5.0, 1e9)
+    new = priced("NEWUSDT", first + 103 * DAY, 30, 0.05, 1e9)  # 3-day pause, 1 OLD = 100 NEW
+    bars = pl.concat([old, new])
+    at = first + 134 * DAY
+    cfg = make_cfg(renames=[RENAME])
+    universe = select_universe(bars, at, cfg)
+    # history counts from the OLD listing; the tradable symbol today is NEW
+    assert universe["instrument_id"].to_list() == ["BINANCE:NEWUSDT"]
+    assert universe["history_days"].item() == 134
+    # without the rename NEW is only ~31 days old and is rejected
+    assert select_universe(bars, at, make_cfg()).is_empty()
+    # before the migration the universe names the symbol that was trading then
+    before = select_universe(bars, first + 90 * DAY, cfg)
+    assert before["instrument_id"].to_list() == ["BINANCE:OLDUSDT"]
+
+
+def test_check_renames_against_data() -> None:
+    first = datetime(2024, 1, 1, tzinfo=UTC)
+    bars = pl.concat(
+        [
+            priced("OLDUSDT", first, 100, 5.0, 1e9),
+            priced("NEWUSDT", first + 103 * DAY, 30, 0.05, 1e9),
+        ]
+    )
+    good = check_renames(bars, make_cfg(renames=[RENAME]))
+    assert [c.ok for c in good] == [True]
+    wrong_ratio = check_renames(bars, make_cfg(renames=[{**RENAME, "ratio": 1}]))
+    assert [c.ok for c in wrong_ratio] == [False]
+    missing = check_renames(bars, make_cfg(renames=[{**RENAME, "new": "NOPE"}]))
+    assert [c.ok for c in missing] == [False]
+
+
+def test_suggest_renames_finds_unconfigured_migration() -> None:
+    first = datetime(2024, 1, 1, tzinfo=UTC)
+    bars = pl.concat(
+        [
+            priced("OLDUSDT", first, 100, 5.0, 1e9),
+            priced("NEWUSDT", first + 103 * DAY, 30, 0.05, 1e9),
+            priced("RANDUSDT", first + 102 * DAY, 30, 0.0371, 1e9),  # unrelated listing
+            priced("BTCUSDT", first, 133, 50_000.0, 1e9),
+        ]
+    )
+    found = suggest_renames(bars, make_cfg())
+    assert [(s.old, s.new) for s in found] == [("OLD", "NEW")]
+    assert suggest_renames(bars, make_cfg(renames=[RENAME])) == []
+
+
+def test_rename_cycle_is_rejected() -> None:
+    cycle = [RENAME, {**RENAME, "old": "NEW", "new": "OLD"}]
+    with pytest.raises(ValueError, match="cycle"):
+        lineage_map(make_cfg(renames=cycle))
+
+
+def test_real_config_renames_are_unique(repo_root: Path) -> None:
+    cfg = load_universe_config(repo_root / "configs" / "universe.yaml")
+    olds = [r.old for r in cfg.renames]
+    assert len(olds) == len(set(olds))
+    assert {"MATIC", "FTM", "RNDR", "MKR"} <= set(olds)

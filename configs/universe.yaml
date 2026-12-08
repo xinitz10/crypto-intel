@@ -19,3 +19,26 @@ exclude_fiat: [EUR, GBP, AUD, BRL, TRY, RUB, UAH, NGN, ZAR, JPY, ARS, MXN, PLN, 
 # exposição ao ativo original; ficam fora do universo de trading por padrão.
 exclude_derivative_tokens: [WBTC, WBETH, BETH, STETH, WSTETH, BNSOL, CBETH, PAXG, XAUT]
 leveraged_token_suffixes: [UP, DOWN, BULL, BEAR]
+
+# Migrações / renomeações de token: o histórico do par antigo continua no novo.
+# ratio = unidades do token novo por unidade do antigo. Cada linha é conferida com os dados
+# (`ci universe renames`): o par antigo para, o novo começa em até 7 dias e o 1º preço de
+# abertura do novo = último fechamento do antigo ÷ ratio (tolerância de 1%).
+renames:
+  - {old: MC, new: BEAMX, ratio: 100, evidence: "continuidade de preço 2023-11"}
+  - {old: TVK, new: VANRY, ratio: 1, evidence: "continuidade de preço 2023-11"}
+  - {old: PLA, new: PDA, ratio: 1, evidence: "continuidade de preço 2024-02"}
+  - {old: RNDR, new: RENDER, ratio: 1, evidence: "continuidade de preço 2024-07"}
+  - {old: FRONT, new: SLF, ratio: 1, evidence: "continuidade de preço 2024-08"}
+  - {old: MATIC, new: POL, ratio: 1, evidence: "continuidade de preço 2024-09; anúncio oficial Binance"}
+  - {old: ORN, new: LUMIA, ratio: 1, evidence: "continuidade de preço 2024-10"}
+  - {old: KLAY, new: KAIA, ratio: 1, evidence: "continuidade de preço 2024-10"}
+  - {old: DAR, new: D, ratio: 1, evidence: "continuidade de preço 2025-01"}
+  - {old: FTM, new: S, ratio: 1, evidence: "continuidade de preço 2025-01"}
+  - {old: LIT, new: HEI, ratio: 1, evidence: "continuidade de preço 2025-02"}
+  - {old: ERN, new: EPIC, ratio: 1, evidence: "continuidade de preço 2025-03"}
+  - {old: BNX, new: FORM, ratio: 1, evidence: "continuidade de preço 2025-03"}
+  - {old: STPT, new: AWE, ratio: 1, evidence: "continuidade de preço 2025-05"}
+  - {old: EOS, new: A, ratio: 1, evidence: "continuidade de preço 2025-05"}
+  - {old: MKR, new: SKY, ratio: 24000, evidence: "continuidade de preço 2025-09"}
+  - {old: TON, new: GRAM, ratio: 1, evidence: "continuidade de preço 2026-07"}

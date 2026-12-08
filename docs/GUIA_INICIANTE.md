@@ -135,6 +135,7 @@ uv run ci universe build --start 2023-01 --end 2026-12
 uv run ci universe show
 uv run ci universe show --month 2024-06
 uv run ci universe show --exclusions
+uv run ci universe renames
 ```
 O `build` lista todos os pares em USDT que já existiram na Binance (inclusive os que saíram), baixa os candles diários de cada um e escolhe, mês a mês, até 15 ativos. **Na primeira vez leva de 20 a 40 minutos** e ocupa uns 350 MB; depois só baixa o que falta. Se aparecer `ERRO: ... O universo NÃO foi salvo`, rode de novo; se repetir, me mande a mensagem.
 
@@ -161,6 +162,7 @@ O `build` lista todos os pares em USDT que já existiram na Binance (inclusive o
 | Open interest (OI) | Total de contratos futuros em aberto. OI subindo rápido indica mais alavancagem no mercado. |
 | Universo | A lista de ativos que o sistema pode negociar num certo mês (até 15). É refeita todo dia 1º, usando só dados que já existiam naquele momento. |
 | Volume diário mediano (ADV) | Quanto dinheiro (em USDT) o ativo negocia num dia típico. Usamos a mediana dos últimos 30 dias, que ignora dias de pico isolados. Ativo com pouco volume custa mais caro para comprar e vender. |
+| Troca de nome (migração) | Quando um token vira outro, como MATIC→POL. O sistema junta o histórico dos dois para a "idade" do ativo não recomeçar do zero. Cada troca é conferida com os preços: o novo abre exatamente onde o antigo fechou. |
 | Deslistado | Par que a Binance parou de negociar. Continua no histórico de propósito. |
 | Viés de sobrevivência | Erro de testar uma estratégia só com as moedas que existem hoje: as que quebraram somem do teste e o resultado parece melhor do que seria. Por isso guardamos os deslistados. |
 | Point-in-time | Cada decisão usa só o que já era conhecido naquele instante. Evita "espiar o futuro" no backtest. |

@@ -67,7 +67,7 @@ Limitação: como o download começa em 2022-06, "dias de histórico" fica limit
 Filtros por símbolo (exchangeInfo: lote mínimo, passo de preço) ficam para a F1.05, que precisa rodar no PC do Fellipe.
 
 Pendências do universo (auditoria de 2026-12-08, SPEC §6.2):
-- renomeações/migrações de token (ex.: MATIC→POL) ainda são tratadas como ativos diferentes;
+- ~~renomeações/migrações de token~~ ✅ 17 trocas configuradas e conferidas com os dados (`ci universe renames`); efeito real: S (ex-FTM) entra no universo de 2025-04 no lugar de AVAX. 6 suspeitas (ex.: GAL→G 1:60, OM→MANTRA 1:4) aguardam confirmação oficial;
 - faltam filtros de spread máximo, profundidade a ±1% e sinais de manipulação (precisam de dados ao vivo da API; entram com a F1.05);
 - candles de 1h existem só para BTCUSDT; o portão da Fase 1 (F1.07) exige o universo inteiro.
 

@@ -32,10 +32,17 @@ from crypto_intel.data.ingest.binance_vision import (
 from crypto_intel.data.ingest.universe import (
     UniverseBuildError,
     build_universe,
+    load_daily_bars,
     load_exclusions,
     load_universe_history,
 )
-from crypto_intel.data.universe import load_universe_config
+from crypto_intel.data.storage import data_dir
+from crypto_intel.data.universe import (
+    RenameCheck,
+    check_renames,
+    load_universe_config,
+    suggest_renames,
+)
 
 app = typer.Typer(help="crypto-intel: inteligência de mercado e trading quantitativo.")
 config_app = typer.Typer(help="Configuração do projeto.")
@@ -195,6 +202,21 @@ def _print_universe_month(month: pl.DataFrame) -> None:
         typer.echo(f"{row['rank']:>3}  {symbol:<14} {adv:>28}  {row['history_days']:>17}")
 
 
+def _print_rename_checks(checks: list[RenameCheck]) -> None:
+    if not checks:
+        return
+    failed = [c for c in checks if not c.ok]
+    typer.echo(
+        f"Trocas de nome conferidas com os dados: {len(checks) - len(failed)} de {len(checks)}"
+    )
+    for c in failed:
+        typer.echo(
+            f"  ATENÇÃO: {c.rename.old} → {c.rename.new} não bate com os dados "
+            f"(último dia {c.old_last_day}, primeiro dia {c.new_first_day}, "
+            f"razão {c.implied_ratio})"
+        )
+
+
 @universe_app.command("build")
 def universe_build(
     start: str = typer.Option("2023-01", help="Primeiro mês do universo, AAAA-MM"),
@@ -238,6 +260,7 @@ def universe_build(
     history = report.history
     months = history["rebalance_time"].n_unique() if history.height else 0
     typer.echo(f"Meses calculados: {months} de {report.rebalances}")
+    _print_rename_checks(report.rename_checks)
     if history.height:
         latest = history.filter(pl.col("rebalance_time") == pl.col("rebalance_time").max())
         typer.echo("")
@@ -274,3 +297,38 @@ def universe_show(
         typer.echo(f"Sem universo para {month}.")
         raise typer.Exit(code=1)
     _print_universe_month(selected)
+
+
+@universe_app.command("renames")
+def universe_renames(config: Path = DEFAULT_UNIVERSE_CONFIG) -> None:
+    """Confere as trocas de nome configuradas e sugere outras para revisão."""
+    cfg = load_universe_config(config)
+    symbols = sorted(f"{r.old}{cfg.quote_asset}" for r in cfg.renames) + sorted(
+        f"{r.new}{cfg.quote_asset}" for r in cfg.renames
+    )
+    bars = load_daily_bars(symbols, data_dir())
+    for c in check_renames(bars, cfg):
+        status = "ok" if c.ok else "NÃO CONFERE"
+        typer.echo(
+            f"{c.rename.old:>6} → {c.rename.new:<7} razão {c.rename.ratio:>8g}  "
+            f"{c.old_last_day} → {c.new_first_day}  {status}"
+        )
+    candidates = load_daily_bars(_stored_daily_symbols(), data_dir())
+    suggestions = suggest_renames(candidates, cfg)
+    if suggestions:
+        typer.echo("")
+        typer.echo("Possíveis trocas de nome NÃO configuradas (precisam de confirmação oficial):")
+        for sug in suggestions:
+            typer.echo(
+                f"  {sug.old} → {sug.new}  {sug.old_last_day} → {sug.new_first_day}  "
+                f"razão ≈ {sug.implied_ratio:.4g}"
+            )
+
+
+def _stored_daily_symbols() -> list[str]:
+    folder = data_dir() / "normalized" / "bars"
+    if not folder.exists():
+        return []
+    return sorted(
+        p.name.split("_", 1)[1] for p in folder.iterdir() if (p / BarInterval.D1.value).exists()
+    )

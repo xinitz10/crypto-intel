@@ -29,8 +29,10 @@ from crypto_intel.data.storage import atomic_write, data_dir
 from crypto_intel.data.universe import (
     UNIVERSE_SCHEMA,
     Exclusion,
+    RenameCheck,
     UniverseConfig,
     build_universe_history,
+    check_renames,
     classify_candidates,
 )
 
@@ -69,6 +71,7 @@ class UniverseBuildReport:
     files_downloaded: int = 0
     files_already_present: int = 0
     rebalances: int = 0
+    rename_checks: list[RenameCheck] = field(default_factory=list[RenameCheck])
     history: pl.DataFrame = field(default_factory=lambda: pl.DataFrame(schema=UNIVERSE_SCHEMA))
 
 
@@ -151,7 +154,9 @@ def load_daily_bars(symbols: list[str], root: Path) -> pl.DataFrame:
         bars = load_bars(instrument_id(EXCHANGE, symbol), BarInterval.D1, root)
         if not bars.is_empty():
             frames.append(
-                bars.select("instrument_id", "open_time", "available_time", "quote_volume")
+                bars.select(
+                    "instrument_id", "open_time", "available_time", "open", "close", "quote_volume"
+                )
             )
     return pl.concat(frames) if frames else pl.DataFrame()
 
@@ -188,6 +193,7 @@ def build_universe(
 
     bars = load_daily_bars([p.symbol for p in plans], root)
     if not bars.is_empty():
+        report.rename_checks = check_renames(bars, cfg)
         report.history = build_universe_history(bars, times, cfg)
     save_universe(report.history, report.exclusions, root)
     return report
