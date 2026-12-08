@@ -39,7 +39,7 @@ def equity_lines(m: EquityMetrics) -> list[str]:
         else ""
     )
     return [
-        f"Período: {m.start:%Y-%m-%d} a {m.end:%Y-%m-%d} ({m.days} dias)",
+        f"Período: {m.start:%Y-%m-%d %H:%M} a {m.end:%Y-%m-%d %H:%M} UTC ({span(m.end - m.start)})",
         f"Retorno total (TWR): {pct(m.total_return)}",
         f"Retorno ao ano (CAGR): {pct(m.cagr)}",
         f"Volatilidade ao ano: {pct(m.volatility)}",
@@ -56,21 +56,35 @@ def equity_lines(m: EquityMetrics) -> list[str]:
     ]
 
 
+FEW_TRADES = 30
+
+
 def trade_lines(t: TradeMetrics) -> list[str]:
     if t.count == 0:
         return ["Trades fechados: 0"]
-    return [
+    in_r = (
+        "sem stop definido, não dá para medir em R"
+        if t.expectancy_r is None
+        else f"{num(t.expectancy_r)} R"
+    )
+    lines = [
         f"Trades fechados: {t.count}   Taxa de acerto: {pct(t.hit_rate)}",
         f"Payoff (ganho médio / perda média): {ratio(t.payoff)}"
         f"   Profit factor: {ratio(t.profit_factor)}",
-        f"Expectativa por trade: {pct(t.expectancy_pct, 2)}"
-        f" ({'n/d' if t.expectancy_r is None else num(t.expectancy_r) + ' R'})",
+        f"Resultado médio por trade, sobre o valor investido nele: {pct(t.expectancy_pct, 2)}"
+        f" ({in_r})",
         f"Tempo médio em posição: {span(t.avg_holding)}",
         f"Parte do lucro vinda dos 5 melhores trades: {pct(t.top5_share)}",
         f"Taxas pagas: {num(t.total_costs)} USDT"
         f" ({pct(t.costs_share_of_gross)} do resultado antes das taxas)",
         f"Giro (turnover): {ratio(t.turnover_per_year)} vezes o patrimônio por ano",
     ]
+    if t.count < FEW_TRADES:
+        lines.append(
+            f"ATENÇÃO: só {t.count} trade(s). Com menos de {FEW_TRADES}, os números por trade"
+            " (acerto, payoff, expectativa) não dizem nada estatisticamente."
+        )
+    return lines
 
 
 def monthly_table(monthly: dict[tuple[int, int], float]) -> list[str]:
@@ -87,4 +101,5 @@ def monthly_table(monthly: dict[tuple[int, int], float]) -> list[str]:
             growth *= 1.0 + r
             cells.append(f"{num(r * 100, 1):>6}")
         lines.append(f"{year}  " + " ".join(cells) + f" {num((growth - 1) * 100, 1):>6}")
+    lines.append("(mês em branco = fora do período dos dados)")
     return lines

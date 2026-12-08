@@ -12,7 +12,7 @@ import polars as pl
 import typer
 
 from crypto_intel import __version__
-from crypto_intel.backtest.demo import run_buy_and_hold
+from crypto_intel.backtest.demo import DemoTrade, run_buy_and_hold
 from crypto_intel.backtest.event_loop import EventLoop
 from crypto_intel.core.clock import SimulatedClock, SystemClock
 from crypto_intel.core.config import config_hash, load_config
@@ -770,6 +770,29 @@ def _price_drawdown(points: list[EquityPoint]) -> float:
     return worst
 
 
+def _independent_check(
+    trades: list[DemoTrade], prices: list[EquityPoint], tick_size: Decimal
+) -> None:
+    typer.echo("Conferência independente (direto dos preços, sem o simulador):")
+    opens = [t.bar_open for t in trades if t.bar_open is not None]
+    if len(opens) == 2:
+        exponent = tick_size.normalize().as_tuple().exponent
+        decimals = max(2, -exponent if isinstance(exponent, int) else 2)
+        move = float(opens[1] / opens[0]) - 1
+        typer.echo(
+            f"  Abertura do candle da compra {pt(float(opens[0]), decimals)} ->"
+            f" abertura do candle da venda {pt(float(opens[1]), decimals)}: {pt(move * 100, 1)}%"
+        )
+        typer.echo(
+            f"  Esperado: retorno total perto de 98% disso ({pt(0.98 * move * 100, 1)}%),"
+            " um pouco menos por causa das taxas e do slippage."
+        )
+    typer.echo(
+        f"  Queda máxima do preço no período: {pt(_price_drawdown(prices) * 100, 1)}%"
+        " (a da estratégia deve ficar um pouco abaixo: 2% fica em caixa)."
+    )
+
+
 @backtest_app.command("metrics")
 def backtest_metrics(
     symbol: str = typer.Option("BTCUSDT", help="Par"),
@@ -829,16 +852,7 @@ def backtest_metrics(
     for line in monthly_table(monthly_returns(curve)):
         typer.echo(line)
     typer.echo("")
-    typer.echo("Conferência independente (direto dos preços, sem o simulador):")
-    move = prices[-1].equity / prices[0].equity - 1
-    typer.echo(
-        f"  Preço de {symbol}: {pt(prices[0].equity, 4)} -> {pt(prices[-1].equity, 4)}"
-        f" ({pt(move * 100, 1)}%); queda máxima do preço {pt(_price_drawdown(prices) * 100, 1)}%"
-    )
-    typer.echo(
-        "  Esperado: retorno um pouco abaixo do preço (2% fica em caixa e há custos)"
-        " e queda máxima um pouco menor que a do preço."
-    )
+    _independent_check(result.trades, prices, rules[symbol].tick_size)
 
 
 RISK_CHECK_LABELS = {
