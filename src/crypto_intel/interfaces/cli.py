@@ -12,6 +12,12 @@ import polars as pl
 import typer
 
 from crypto_intel import __version__
+from crypto_intel.backtest.benchmarks import (
+    Benchmark,
+    BenchmarkResult,
+    instruments_for,
+    run_benchmark,
+)
 from crypto_intel.backtest.demo import DemoTrade, run_buy_and_hold
 from crypto_intel.backtest.event_loop import EventLoop
 from crypto_intel.core.clock import SimulatedClock, SystemClock
@@ -911,6 +917,7 @@ def backtest_metrics(
         write_report(
             Report(
                 title=title,
+                headline=_headline(float(Decimal(capital)), curve[-1].equity),
                 params=params,
                 curve=curve,
                 equity=eq,
@@ -960,6 +967,158 @@ def _record_failure(params: dict[str, str], error: str) -> int:
             params=params,
             status="falhou",
             error=error,
+        ),
+        data_dir() / "research",
+    )
+
+
+@backtest_app.command("benchmarks")
+def backtest_benchmarks(
+    start: str = typer.Option("2023-01", help="Primeiro mês, formato AAAA-MM"),
+    end: str = typer.Option("2026-11", help="Último mês (inclusive), formato AAAA-MM"),
+    interval: BarInterval = BarInterval.H1,
+    capital: str = typer.Option("1000", help="Capital em USDT (no DCA, dividido em aportes)"),
+) -> None:
+    """Os três benchmarks da SPEC, pelo mesmo simulador: BTC parado, DCA em BTC e 50/50."""
+    first = _parse_month(start)
+    last = _parse_month(end)
+    t0 = datetime(first.year, first.month, 1, tzinfo=UTC)
+    t1 = datetime(last.year + last.month // 12, last.month % 12 + 1, 1, tzinfo=UTC)
+    rules = latest_symbol_rules()
+    costs = CostModel(load_fee_schedule(DEFAULT_FEES))
+    rows: list[tuple[Benchmark, BenchmarkResult]] = []
+    for bench in Benchmark:
+        source = HistoricalBarSource(list(instruments_for(bench, EXCHANGE)), interval, t0, t1)
+        try:
+            result = run_benchmark(
+                bench, source=source, rules=rules, costs=costs, capital=Decimal(capital)
+            )
+        except (MissingDataError, ValueError) as exc:
+            typer.echo(f"ERRO em '{bench.label}': {exc}.")
+            typer.echo(
+                "Rode antes: ci universe check e ci universe bars --interval " + interval.value
+            )
+            raise typer.Exit(code=1) from exc
+        rows.append((bench, result))
+        _save_benchmark(bench, result, source, {"início": start, "fim": end, "capital": capital})
+    typer.echo(f"Benchmarks de {start} a {end} ({interval.value}), capital {capital} USDT")
+    typer.echo("")
+    header = (
+        f"{'':<38}{'Final':>10}{'Aportado':>10}{'Ao ano':>9}{'XIRR':>8}"
+        f"{'Volat.':>8}{'Sharpe':>8}{'Queda':>8}{'Taxas':>8}{'Giro':>6}"
+    )
+    typer.echo(header)
+    for bench, result in rows:
+        eq = equity_metrics(result.curve)
+        money = xirr(investor_cashflows(result.curve))
+        typer.echo(
+            f"{bench.label:<38}{pt(result.curve[-1].equity):>10}"
+            f"{pt(float(result.deposited)):>10}{pt(eq.cagr * 100, 1) + '%':>9}"
+            f"{'n/d' if money is None else pt(money * 100, 1) + '%':>8}"
+            f"{pt(eq.volatility * 100, 1) + '%':>8}"
+            f"{'n/d' if eq.sharpe is None else pt(eq.sharpe):>8}"
+            f"{pt(eq.max_drawdown.depth * 100, 1) + '%':>8}"
+            f"{pt(float(result.ledger.fees_quote)):>8}{pt(_turnover(result)):>6}"
+        )
+    typer.echo("")
+    typer.echo("Ao ano = retorno ponderado pelo tempo (TWR), sem efeito dos aportes.")
+    typer.echo("XIRR = retorno do seu dinheiro, considerando quando cada aporte entrou.")
+    typer.echo("Giro = vezes por ano que o patrimônio foi negociado. Taxas em USDT.")
+    typer.echo(
+        "No DCA, volatilidade, Sharpe e queda também usam o TWR (desempenho de cada dólar"
+        " enquanto aplicado); o quanto o SEU dinheiro rendeu está no XIRR e no valor final."
+    )
+    typer.echo(
+        "Os benchmarks não vendem no fim (valem pelo último fechamento); por isso o"
+        " 'ci backtest metrics', que vende, termina um pouco abaixo."
+    )
+    typer.echo("")
+    typer.echo("Conferências:")
+    ok = True
+    for bench, result in rows:
+        same_bar = result.same_bar_fills
+        balanced = result.ledger.reconcile() == {}
+        ok = ok and same_bar == 0 and balanced and not result.rejections
+        extra = f"; {result.rebalances} rebalanceamentos" if bench is Benchmark.FIFTY_FIFTY else ""
+        typer.echo(
+            f"  {bench.label}: {_plural(len(result.fills), 'execução', 'execuções')},"
+            f" {_plural(len(result.rejections), 'recusada', 'recusadas')},"
+            f" {same_bar} no candle da decisão, contas {'fecham' if balanced else 'NÃO fecham'}"
+            f"{extra}"
+        )
+    typer.echo(f"  Relatórios em {data_dir() / 'reports' / 'backtests'}")
+    if not ok:
+        raise typer.Exit(code=2)
+
+
+def _plural(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
+
+
+def _headline(deposited: float, final: float) -> str:
+    change = final / deposited - 1 if deposited else 0.0
+    return (
+        f"Você colocou {pt(deposited)} USDT e terminou com {pt(final)} USDT"
+        f" ({'+' if change >= 0 else ''}{pt(change * 100, 1)}%)."
+    )
+
+
+def _turnover(result: BenchmarkResult) -> float:
+    curve = result.curve
+    years = years_between(curve[0].time, curve[-1].time)
+    avg = sum(p.equity for p in curve) / len(curve)
+    return float(result.traded_notional) / avg / years if years > 0 and avg > 0 else 0.0
+
+
+def _save_benchmark(
+    bench: Benchmark, result: BenchmarkResult, source: HistoricalBarSource, extra: dict[str, str]
+) -> None:
+    params = {"benchmark": bench.value, "intervalo": source.interval.value, **extra}
+    eq = equity_metrics(result.curve)
+    fingerprints = Fingerprints(
+        config_hash=config_hash(load_config(DEFAULT_CONFIG)),
+        data_hash=data_hash(_bars_bytes(source)),
+        commit=git_commit(Path.cwd()),
+        log_hash=result.log_hash,
+    )
+    now = SystemClock().now()
+    money = xirr(investor_cashflows(result.curve))
+    page = write_report(
+        Report(
+            title=f"Benchmark: {bench.label}",
+            headline=_headline(float(result.deposited), result.curve[-1].equity),
+            params=params,
+            curve=result.curve,
+            equity=eq,
+            trades=trade_metrics([]),
+            fingerprints=fingerprints,
+            generated_at=now,
+            extra_lines=[
+                f"Total aportado: {pt(float(result.deposited))} USDT",
+                "Retorno ponderado pelo dinheiro (XIRR): "
+                + ("n/d" if money is None else f"{pt(money * 100, 1)}%"),
+                f"Taxas pagas: {pt(float(result.ledger.fees_quote))} USDT",
+                f"Giro (turnover): {pt(_turnover(result))} vezes o patrimônio por ano",
+            ],
+        ),
+        data_dir() / "reports" / "backtests",
+    )
+    record_run(
+        Entry(
+            recorded_at=now,
+            strategy=f"benchmark-{bench.value}",
+            params=params,
+            status="ok",
+            run_id=fingerprints.run_id(params),
+            fingerprints=dict(fingerprints.__dict__),
+            metrics={
+                "total_return": eq.total_return,
+                "cagr": eq.cagr,
+                "sharpe": eq.sharpe,
+                "max_drawdown": eq.max_drawdown.depth,
+                "trades": len(result.fills),
+            },
+            report=str(page),
         ),
         data_dir() / "research",
     )

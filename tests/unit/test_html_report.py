@@ -90,6 +90,22 @@ def test_drawdown_series_matches_max_drawdown() -> None:
     assert -min(series) == pytest.approx(m.max_drawdown(pts).depth)
 
 
+def test_small_ranges_get_decimals_on_the_axis() -> None:
+    pts = curve(3)
+    svg = hr.line_chart("x", pts, [0.0, -0.001, -0.002], label="q", fmt="pct")
+    assert "-0,10%" in svg
+    assert "-0,20%" in svg
+
+
+def test_deposited_series() -> None:
+    pts = [
+        m.EquityPoint(T0, 100.0),
+        m.EquityPoint(T0 + timedelta(days=1), 220.0, flow=100.0),
+        m.EquityPoint(T0 + timedelta(days=2), 230.0),
+    ]
+    assert list(hr.deposited_series(pts).values()) == [100.0, 200.0, 200.0]
+
+
 def test_cell_color() -> None:
     assert hr.cell_color(0.0, 0.2) == ("#efefef", "#191919")
     assert hr.cell_color(0.2, 0.2) == ("#257de0", "#ffffff")  # strongest gain: series blue

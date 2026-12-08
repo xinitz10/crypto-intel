@@ -163,3 +163,9 @@ Demonstração: `ci backtest metrics` (o simulador agora guarda a curva de patri
 |---|---|---|
 | F2.12 registro de experimentos | ✅ | `reporting/registry.py`: toda execução entra em `data/research/registry.jsonl` (inclusive as que falham), com parâmetros, impressão digital, métricas principais e caminho do relatório; cópia em Parquet para análise. O arquivo só cresce: cada linha guarda o hash da anterior, e um arquivo-âncora (`registry.head`) guarda quantas linhas existem e o hash da última; apagar (inclusive do fim), editar ou reordenar uma linha é detectado, e o sistema se recusa a gravar num registro adulterado. Protege contra acidentes, não contra quem reescreva todos os arquivos de propósito; a cópia fora do PC fica para os backups da Fase 3. Conta as tentativas distintas por estratégia (mesma estratégia + parâmetros + dados = mesma tentativa), número que o Deflated Sharpe vai usar |
 `ci backtest metrics` registra cada execução; `ci research registry` lista e confere o registro.
+
+### Entrega 10 — benchmarks (2026-12-08)
+| Tarefa | Status | Evidência |
+|---|---|---|
+| F2.13 benchmarks | ✅ | `backtest/benchmarks.py`: comprar e segurar BTC, aportes mensais iguais em BTC (DCA) e 50/50 BTC/ETH rebalanceado todo mês, pelo mesmo simulador das estratégias (mesmas taxas, slippage e filtros da Binance). Decisão quando todos os candles do horário fecharam, execução na abertura seguinte; no rebalanceamento as compras só saem depois que as vendas foram contabilizadas. DCA mede TWR (sem efeito dos aportes) e XIRR (retorno do dinheiro). Cada benchmark gera relatório HTML e entra no registro de experimentos. Testes com preços sintéticos conferidos à mão |
+Demonstração: `ci backtest benchmarks` mostra os três lado a lado.
