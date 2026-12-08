@@ -15,6 +15,8 @@ Registro das decisões do Fellipe. Data: 2026-12-08.
 | 9 | Lista de ativos da entrega 3 | **Pode baixar direto**, sem revisão prévia (painel, 2026-12-08). | Universo construído e apresentado depois, com evidência. |
 | 10 | Fechar a Fase 0 com pendências? | **Não.** A Fase 0 fica aberta até F0.21 (contador) e F0.23 (subconta) estarem concluídas (painel, 2026-12-08). | A Fase 1 continua normalmente. |
 | 11 | Limite de spread do universo | **Manter 10 bps** (cartão, 2026-12-08), mesmo tirando PEPE (~28 bps) e ENA (~11 bps). | `max_spread_bps: 10` em `configs/universe.yaml`; universo ao vivo de 2026-12 fica com 11 moedas. |
+| 12 | Fechar a Fase 1 com 4 tarefas pendentes? | **Sim, fechar e seguir para a Fase 2** (cartão, 2026-12-08). | F1.12 (gravação 72 h), F1.13 (rotinas automáticas), F1.14 (disco real vs. previsto) e F1.09 (CCXT) ficam para antes do paper trading (Fase 4). |
 
 ## Pendências abertas
 - F0.23: subconta decidida; criar quando chegarmos à Fase 4.
+- F1.09, F1.12, F1.13, F1.14: antes do paper trading (Fase 4).

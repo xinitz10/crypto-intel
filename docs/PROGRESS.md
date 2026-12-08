@@ -27,7 +27,7 @@
 ## Próximos passos
 1. Fase 0 continua **aberta** por decisão do Fellipe (painel, 2026-12-08): só fecha quando F0.21 (validar COMPLIANCE com contador) e F0.23 (criar a subconta) estiverem concluídas. A Fase 1 segue normalmente em paralelo.
 
-## Fase 1 — Dados de mercado (em andamento)
+## Fase 1 — Dados de mercado — concluída (2026-12-08)
 
 ### Entrega 1 — histórico de candles (2026-12-08)
 | ID | Status | Evidência |
@@ -90,8 +90,25 @@ Ainda não coberto: divergência entre exchanges (só Binance por enquanto) e fe
 | Não sobrescreve | ✅ | candle já guardado sempre vence (arquivos oficiais continuam sendo a fonte principal) |
 | F1.12 gravação contínua 72 h | ⏳ | depende de deixar rodando no PC; combinar com o Fellipe |
 
-### Próximas entregas da Fase 1
+### Fechamento da Fase 1 (decisão do Fellipe, cartão de 2026-12-08)
+Critérios de aceite cumpridos: mais de 3 anos de candles diários e de 1h para todo o universo, relatório de qualidade sem falha crítica, reconexão e reparo de buracos testados (inclusive ao vivo no PC do Fellipe). **Adiadas para antes do paper trading (Fase 4):**
+- F1.12 gravação contínua por 72 h;
+- F1.13 rotinas automáticas (APScheduler + `job_runs` no Postgres);
+- F1.14 espaço em disco real vs. previsto;
+- F1.09 conector CCXT (hoje coberto pelo cliente próprio `BinanceMarketClient`, com 429/418 testados).
+
+### Entregas da Fase 1
 3b. ✅ Testado ao vivo no PC do Fellipe em 2026-12-08: 3.763 pares lidos; 11 de 13 aprovados (PEPE 27,7 bps e ENA 11,1 bps reprovados por spread, ambos limitados pelo tamanho do passo de preço). Depois do teste, o `check` passou a medir 3 vezes e usar a mediana. Regras por par via exchangeInfo (F1.05: passo de preço, lote, valor mínimo, em Decimal), spread/profundidade e renomeações de token.
 3c. ✅ Candles de 1h para todos os ativos que já passaram pelo universo.
 4. ✅ Relatório de qualidade.
 5. ✅ WebSockets e reparo de gaps (gravação contínua de 72 h pendente).
+
+## Fase 2 — Backtest e baselines (em andamento)
+
+### Entrega 1 — base do simulador (2026-12-08)
+| Tarefa | Status | Evidência |
+|---|---|---|
+| F2.01 contratos de domínio | ✅ | `core/events.py`: `Bar`, `Signal`, `TargetPosition`, `RiskDecision`, `OrderIntent`, `OrderUpdate`, `Fill`; imutáveis, UTC obrigatório, `available_time >= event_time`, Decimal em preço e quantidade, spot só LONG/FLAT, posição-alvo nunca negativa, veto de risco sempre com motivo, ordem sempre ligada a uma decisão de risco |
+| F2.02 `EventLoop` determinístico | ✅ | `backtest/event_loop.py`: fila por `(available_time, prioridade, seq)`; `log_hash()` igual em rodadas iguais (teste) |
+| F2.03 dados históricos point-in-time | ✅ | `data/sources.py` (`HistoricalBarSource`); teste de propriedade (Hypothesis): nenhum evento entregue antes do `available_time`; fonte fora de ordem ou evento no passado ⇒ erro (falha fechada) |
+Demonstração: `ci backtest replay` reproduz os candles guardados duas vezes e compara as impressões digitais.
