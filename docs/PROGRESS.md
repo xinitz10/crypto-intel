@@ -181,3 +181,9 @@ Demonstração: `ci backtest leakage` testa a demonstração e os três benchmar
 |---|---|---|
 | F2.16 M1 | ✅ (aguarda rodada com dados reais) | Ficha escrita antes de qualquer teste: `docs/strategy_cards/M1_trend.md` (regras, parâmetros fixos, critérios de abandono). `strategies/medium/m1_trend.py`: velas diárias de BTC e ETH; fica comprada quando a média dos sinais de tendência de 20, 60 e 120 dias é positiva; saída de proteção em fechamento − 3×ATR(20). `backtest/strategy_runner.py` liga a cadeia inteira: sinal → tamanho (vol alvo, faixa de 25%) → risco (veto) → ordem → simulador → razão contábil. Testes com preços sintéticos: compra na alta e zera na queda, todo trade respeita o risco por operação, passa no teste anti-vazamento |
 Demonstração: `ci backtest strategy --strategy m1` (relatório HTML, registro de experimentos e comparação com os três benchmarks); `ci backtest leakage --cases m1`.
+
+### Entrega 13 — triagem rápida (2026-12-08)
+| Tarefa | Status | Evidência |
+|---|---|---|
+| F2.15 screening vetorizado | ✅ (aguarda rodada com dados reais) | `backtest/screening.py`: sinais da M1 calculados para o período inteiro com Polars, e um resultado aproximado (peso igual por par, custo fixo por troca). Teste de paridade: os sinais da triagem e os da estratégia do simulador são comparados um a um (direção, saída de proteção, horário); diferença = 0 em dados sintéticos de tendência e em 3 caminhos aleatórios, com dois conjuntos de parâmetros; um erro de uma vela na janela é pego |
+Demonstração: `ci research screen` (confere a paridade com dados reais e compara variações de janelas; cada variação entra no registro de experimentos).
