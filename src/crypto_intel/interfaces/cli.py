@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -740,6 +741,21 @@ def backtest_sim_demo(
         raise typer.Exit(code=2)
 
 
+RISK_CHECK_LABELS = {
+    "pair": "par/valor mínimo",
+    "stop": "stop",
+    "price": "preço",
+    "cost_to_risk": "custo/risco",
+    "daily_loss": "perda do dia",
+    "drawdown": "queda desde o pico",
+}
+
+
+def _pt_decimals(text: str) -> str:
+    """Troca o ponto decimal por vírgula nos números do texto (apresentação pt-BR)."""
+    return re.sub(r"(\d)\.(\d)", r"\1,\2", text)
+
+
 def _risk_verdict(
     limits: RiskLimits, target: TargetPosition, price: Decimal, cash: Decimal, rules: SymbolRules
 ) -> None:
@@ -756,7 +772,11 @@ def _risk_verdict(
     if decision.approved:
         typer.echo(f"Controle de risco: APROVADO ({decision.adjusted_qty} {rules.symbol})")
         return
-    reasons = "; ".join(f"{c.name}: {c.detail}" for c in decision.checks if not c.passed)
+    reasons = "; ".join(
+        f"{RISK_CHECK_LABELS.get(c.name, c.name)}: {_pt_decimals(c.detail)}"
+        for c in decision.checks
+        if not c.passed
+    )
     typer.echo(f"Controle de risco: RECUSADO ({reasons})")
     raise typer.Exit(code=2)
 
