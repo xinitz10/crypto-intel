@@ -118,3 +118,10 @@ Demonstração: `ci backtest replay` reproduz os candles guardados duas vezes e 
 |---|---|---|
 | F2.04 `Ledger` em Decimal por sleeve | ✅ | `core/ledger.py`: caixa, saldos, custo médio (taxa de compra entra no custo), resultado realizado, taxas em USDT, no próprio ativo ou em BNB; nada fica negativo (fill recusado não muda nada); diário de movimentos com `reconcile()`; trade repetido é ignorado. Cenários feitos à mão batem centavo a centavo; teste de propriedade (Hypothesis, 150 sequências aleatórias): `patrimônio - aportes = realizado + não realizado`, exato |
 Demonstração: `ci backtest ledger-demo` (compra e venda de BTC com dados reais e taxa de 0,1%).
+
+### Entrega 3 — modelo de custos (2026-12-08)
+| Tarefa | Status | Evidência |
+|---|---|---|
+| F2.05 `CostModel` | ✅ (v1) | `core/costs.py`: taxa (lida de `configs/fees/binance.yaml`), meio spread e slippage pelo tamanho frente à profundidade ±1% (o maior entre a regra linear e a da raiz quadrada); ativo sem medição usa os limites do universo (10 bps, 50 mil USDT), de propósito pessimista; `cost_to_risk` para o limite de 0,20 da SPEC. Calibração: `data/cost_calibration.py` anda pelos livros de ofertas guardados e compara com o modelo (`ci backtest costs`, relatório em `data/reports/costs/`) |
+Primeira calibração (13 livros reais no PC do Fellipe, 2026-12-08 12:47 UTC): só com a regra linear o modelo cobrou menos que a realidade em 16 de 65 casos (pior: ZEC, 5 mil USDT, 2,7×); os livros são mais finos perto do topo. Acrescentada a regra da raiz quadrada (coeficiente 0,2): nesses mesmos livros nenhum caso fica abaixo do real. O coeficiente saiu de uma única medição e precisa ser reconferido com mais livros. O `ledger-demo` passou a usar a mesma tabela de taxas (0,075% com BNB).
+Limite conhecido: só há livros de ofertas a partir de 2026-12-08 (não existe histórico grátis); a calibração melhora conforme mais medições forem guardadas.
