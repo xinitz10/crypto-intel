@@ -67,12 +67,12 @@ Limitação: como o download começa em 2022-06, "dias de histórico" fica limit
 Filtros por símbolo (exchangeInfo: lote mínimo, passo de preço) ficam para a F1.05, que precisa rodar no PC do Fellipe.
 
 Pendências do universo (auditoria de 2026-12-08, SPEC §6.2):
-- renomeações/migrações de token (ex.: MATIC→POL) ainda são tratadas como ativos diferentes;
-- faltam filtros de spread máximo, profundidade a ±1% e sinais de manipulação (precisam de dados ao vivo da API; entram com a F1.05);
+- ~~renomeações/migrações de token~~ ✅ 17 trocas configuradas e conferidas com os dados (`ci universe renames`); efeito real: S (ex-FTM) entra no universo de 2025-04 no lugar de AVAX. 6 suspeitas (ex.: GAL→G 1:60, OM→MANTRA 1:4) aguardam confirmação oficial;
+- ~~filtros de spread e profundidade~~ ✅ `ci universe check` (ao vivo): spread máximo 10 bps e profundidade mínima de 50 mil USDT a ±1%, em cada lado. Não existe histórico grátis de livro de ofertas spot, então o filtro vale só daqui para frente; cada medição fica guardada com `available_time`. Sinais de manipulação ficam para o relatório de qualidade (entrega 4);
 - candles de 1h existem só para BTCUSDT; o portão da Fase 1 (F1.07) exige o universo inteiro.
 
 ### Próximas entregas da Fase 1
-3b. Filtros por símbolo via exchangeInfo (F1.05), spread/profundidade e renomeações de token.
+3b. ✅ Testado ao vivo no PC do Fellipe em 2026-12-08: 3.763 pares lidos; 11 de 13 aprovados (PEPE 27,7 bps e ENA 11,1 bps reprovados por spread, ambos limitados pelo tamanho do passo de preço). Depois do teste, o `check` passou a medir 3 vezes e usar a mediana. Regras por par via exchangeInfo (F1.05: passo de preço, lote, valor mínimo, em Decimal), spread/profundidade e renomeações de token.
 3c. Candles de 1h para todos os ativos que já passaram pelo universo.
 4. Relatório de qualidade (inclui os problemas acima).
 5. WebSockets, reparo de gaps e gravação contínua.

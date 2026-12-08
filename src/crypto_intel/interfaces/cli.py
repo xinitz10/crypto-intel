@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 import polars as pl
@@ -13,8 +14,10 @@ from crypto_intel.core.clock import SystemClock
 from crypto_intel.core.config import config_hash, load_config
 from crypto_intel.core.logging import bind_correlation_id, configure_logging, get_logger
 from crypto_intel.core.market import BarInterval, instrument_id
+from crypto_intel.data.connectors.binance_market import BinanceMarketClient
 from crypto_intel.data.connectors.binance_vision import BinanceVisionClient
 from crypto_intel.data.connectors.binance_vision_listing import BinanceVisionLister
+from crypto_intel.data.ingest.binance_market import median_liquidity, snapshot_symbol_rules
 from crypto_intel.data.ingest.binance_vision import (
     EXCHANGE,
     DatasetSummary,
@@ -32,10 +35,18 @@ from crypto_intel.data.ingest.binance_vision import (
 from crypto_intel.data.ingest.universe import (
     UniverseBuildError,
     build_universe,
+    load_daily_bars,
     load_exclusions,
     load_universe_history,
 )
-from crypto_intel.data.universe import load_universe_config
+from crypto_intel.data.storage import data_dir
+from crypto_intel.data.universe import (
+    RenameCheck,
+    check_renames,
+    live_check,
+    load_universe_config,
+    suggest_renames,
+)
 
 app = typer.Typer(help="crypto-intel: inteligência de mercado e trading quantitativo.")
 config_app = typer.Typer(help="Configuração do projeto.")
@@ -195,6 +206,21 @@ def _print_universe_month(month: pl.DataFrame) -> None:
         typer.echo(f"{row['rank']:>3}  {symbol:<14} {adv:>28}  {row['history_days']:>17}")
 
 
+def _print_rename_checks(checks: list[RenameCheck]) -> None:
+    if not checks:
+        return
+    failed = [c for c in checks if not c.ok]
+    typer.echo(
+        f"Trocas de nome conferidas com os dados: {len(checks) - len(failed)} de {len(checks)}"
+    )
+    for c in failed:
+        typer.echo(
+            f"  ATENÇÃO: {c.rename.old} → {c.rename.new} não bate com os dados "
+            f"(último dia {c.old_last_day}, primeiro dia {c.new_first_day}, "
+            f"razão {c.implied_ratio})"
+        )
+
+
 @universe_app.command("build")
 def universe_build(
     start: str = typer.Option("2023-01", help="Primeiro mês do universo, AAAA-MM"),
@@ -238,6 +264,7 @@ def universe_build(
     history = report.history
     months = history["rebalance_time"].n_unique() if history.height else 0
     typer.echo(f"Meses calculados: {months} de {report.rebalances}")
+    _print_rename_checks(report.rename_checks)
     if history.height:
         latest = history.filter(pl.col("rebalance_time") == pl.col("rebalance_time").max())
         typer.echo("")
@@ -274,3 +301,102 @@ def universe_show(
         typer.echo(f"Sem universo para {month}.")
         raise typer.Exit(code=1)
     _print_universe_month(selected)
+
+
+@universe_app.command("renames")
+def universe_renames(config: Path = DEFAULT_UNIVERSE_CONFIG) -> None:
+    """Confere as trocas de nome configuradas e sugere outras para revisão."""
+    cfg = load_universe_config(config)
+    symbols = sorted(f"{r.old}{cfg.quote_asset}" for r in cfg.renames) + sorted(
+        f"{r.new}{cfg.quote_asset}" for r in cfg.renames
+    )
+    bars = load_daily_bars(symbols, data_dir())
+    for c in check_renames(bars, cfg):
+        status = "ok" if c.ok else "NÃO CONFERE"
+        typer.echo(
+            f"{c.rename.old:>6} → {c.rename.new:<7} razão {c.rename.ratio:>8g}  "
+            f"{c.old_last_day} → {c.new_first_day}  {status}"
+        )
+    candidates = load_daily_bars(_stored_daily_symbols(), data_dir())
+    suggestions = suggest_renames(candidates, cfg)
+    if suggestions:
+        typer.echo("")
+        typer.echo("Possíveis trocas de nome NÃO configuradas (precisam de confirmação oficial):")
+        for sug in suggestions:
+            typer.echo(
+                f"  {sug.old} → {sug.new}  {sug.old_last_day} → {sug.new_first_day}  "
+                f"razão ≈ {sug.implied_ratio:.4g}"
+            )
+
+
+def _stored_daily_symbols() -> list[str]:
+    folder = data_dir() / "normalized" / "bars"
+    if not folder.exists():
+        return []
+    return sorted(
+        p.name.split("_", 1)[1] for p in folder.iterdir() if (p / BarInterval.D1.value).exists()
+    )
+
+
+@universe_app.command("check")
+def universe_check(
+    config: Path = DEFAULT_UNIVERSE_CONFIG,
+    samples: int = typer.Option(3, min=1, max=10, help="Quantas medições por ativo"),
+    pause: float = typer.Option(5.0, min=0, help="Segundos entre medições"),
+) -> None:
+    """Confere AO VIVO o universo mais recente: regras de cada par, spread e profundidade."""
+    _setup("universe_check", "ALL")
+    cfg = load_universe_config(config)
+    history = load_universe_history()
+    if history.is_empty():
+        typer.echo("Nenhum universo guardado. Rode antes: ci universe build")
+        raise typer.Exit(code=1)
+    latest = history.filter(pl.col("rebalance_time") == pl.col("rebalance_time").max())
+    when = latest.item(0, "rebalance_time")
+    symbols = [str(i).split(":", 1)[1] for i in latest.sort("rank")["instrument_id"]]
+    client = BinanceMarketClient()
+    clock = SystemClock()
+    rules = {r.symbol: r for r in snapshot_symbol_rules(client, clock)}
+    typer.echo(f"Medindo o livro de ofertas {samples} vez(es); leva alguns segundos...")
+    liquidity = median_liquidity(
+        client,
+        clock,
+        symbols,
+        min_depth_usdt=Decimal(str(cfg.min_depth_usdt_1pct)),
+        samples=samples,
+        pause_seconds=pause,
+    )
+    typer.echo(f"Universo de {when:%Y-%m} conferido ao vivo ({len(rules)} pares lidos na Binance)")
+    typer.echo(f"{'Ativo':<12} {'Spread':>9} {'Profund. ±1%':>16} {'Ordem mín.':>11}  Resultado")
+    approved = 0
+    for symbol in symbols:
+        rule = rules.get(symbol)
+        result = liquidity[symbol]
+        snap = result.snapshot
+        check = live_check(
+            symbol,
+            tradable=rule.tradable if rule else None,
+            spread_bps=float(snap.spread_bps) if snap else None,
+            depth_usdt_1pct=float(snap.depth_1pct) if snap else None,
+            error=result.error,
+            cfg=cfg,
+        )
+        approved += check.passes
+        spread = "-"
+        if snap:
+            spread = (
+                "<0.01 bps" if snap.spread_bps < Decimal("0.01") else f"{snap.spread_bps:.2f} bps"
+            )
+        depth = f"{snap.depth_1pct:,.0f}" if snap else "-"
+        if snap and snap.truncated:
+            depth = f">={depth}"
+        minimum = f"{rule.min_notional:g} {rule.quote_asset}" if rule else "-"
+        verdict = "aprovado" if check.passes else "REPROVADO: " + "; ".join(check.reasons)
+        typer.echo(f"{symbol:<12} {spread:>9} {depth:>16} {minimum:>11}  {verdict}")
+    typer.echo(f"Aprovados: {approved} de {len(symbols)}")
+    typer.echo(
+        "Spread: mediana das medições. '>=' na profundidade: o livro lido não chegou a 1% do "
+        "preço, então o valor real é maior."
+    )
+    if approved < len(symbols):
+        raise typer.Exit(code=2)

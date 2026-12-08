@@ -25,6 +25,13 @@ Legenda: ✔ verificado nesta data (link/observação) · ⚠ a verificar na doc
 - O listing S3 às vezes derruba a conexão (`Server disconnected`); o cliente agora repete com espera.
 - Nomes de par com caracteres não latinos existem (ex.: `币安人生USDT`) e são tratados normalmente.
 
+### API pública de mercado (data-api.binance.vision), lida no PC do Fellipe em 2026-12-08
+- Endpoints só de mercado, sem chave: exchangeInfo (peso 20), depth (peso 5 até 100 níveis, 50 até 1000, 250 até 5000), bookTicker (peso 2). Limite: 6000 de peso por minuto. HTTP 429 = esperar (`Retry-After`); HTTP 418 = IP banido → o sistema para na hora. Fonte: <https://developers.binance.com/docs/binance-spot-api-docs/faqs/market_data_only> e <https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/market>.
+- exchangeInfo de pares TRADING: 1.387 símbolos, ~6 MB.
+- `MARKET_LOT_SIZE` vem com `minQty`/`stepSize` = 0 (BTC e PEPE): significa "sem restrição extra", não é divisor.
+- PEPEUSDT: o passo de preço (1e-8) num preço de ~3,6e-6 obriga um spread mínimo de ~28 bps (0,28%), mesmo com liquidez enorme. BTCUSDT: valor mínimo de ordem 5 USDT; PEPE: 1 USDT.
+- Não há arquivo histórico grátis de livro de ofertas spot; spread/profundidade passam a ter histórico a partir das nossas próprias medições. Testei um estimador de spread a partir de candles diários (Abdi-Ranaldo): ruidoso demais (0 bps para BTC e PEPE), descartado.
+
 ## 2. Fase 5 (gratuitas)
 
 | Fonte | Dados | Limites / termos | Status |
