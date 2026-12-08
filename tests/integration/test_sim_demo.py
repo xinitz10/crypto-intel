@@ -114,3 +114,31 @@ def test_cli_size(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "ACIMA DO LIMITE" not in result.output
     bad = runner.invoke(cli.app, ["backtest", "size", "--stop-pct", "0"])
     assert bad.exit_code == 1
+
+
+def test_cli_metrics(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CI_DATA_DIR", str(tmp_path))
+    monkeypatch.chdir(Path(__file__).resolve().parents[2])
+    runner = CliRunner()
+    args = ["backtest", "metrics", "--start", "2026-11", "--end", "2026-11"]
+    assert runner.invoke(cli.app, args).exit_code == 1  # no exchange rules yet
+    setup_data(tmp_path)
+    result = runner.invoke(cli.app, args)
+    assert result.exit_code == 0, result.output
+    out = result.output
+    assert "Período: 2026-11-01 01:00 a 2026-12-01 00:00 UTC (30,0 dias)" in out
+    assert "ATENÇÃO: só 1 trade(s)" in out
+    assert "(sem stop definido, não dá para medir em R)" in out
+    assert "(mês em branco = fora do período dos dados)" in out
+    assert "Beta ao BTCUSDT: " in out
+    assert "Trades fechados: 1   Taxa de acerto: 100,0%" in out
+    assert "Retorno por mês (%):" in out
+    # bought at the open of 01:00 (90,001), sold at the open of 11-30 22:00 (90,718)
+    assert (
+        "Abertura do candle da compra 90.001,00 -> abertura do candle da venda 90.718,00: 0,8%"
+        in out
+    )
+    assert "Queda máxima do preço no período: 0,0%" in out
+    other = runner.invoke(cli.app, [*args, "--benchmark", "ETHUSDT"])
+    assert other.exit_code == 1
+    assert "Rode antes" in other.output

@@ -12,7 +12,7 @@ import polars as pl
 import typer
 
 from crypto_intel import __version__
-from crypto_intel.backtest.demo import run_buy_and_hold
+from crypto_intel.backtest.demo import DemoTrade, run_buy_and_hold
 from crypto_intel.backtest.event_loop import EventLoop
 from crypto_intel.core.clock import SimulatedClock, SystemClock
 from crypto_intel.core.config import config_hash, load_config
@@ -75,6 +75,19 @@ from crypto_intel.data.universe import (
     suggest_renames,
 )
 from crypto_intel.portfolio.sizing import SizingConfig, SizingError, size_signal
+from crypto_intel.reporting.metrics import (
+    EquityPoint,
+    beta_correlation,
+    daily_points,
+    equity_metrics,
+    investor_cashflows,
+    monthly_returns,
+    period_returns,
+    trade_metrics,
+    xirr,
+    years_between,
+)
+from crypto_intel.reporting.summary import equity_lines, monthly_table, trade_lines
 from crypto_intel.risk.engine import RiskEngine, RiskLimits, RiskState
 
 app = typer.Typer(help="crypto-intel: inteligência de mercado e trading quantitativo.")
@@ -739,6 +752,107 @@ def backtest_sim_demo(
     typer.echo("Duas rodadas idênticas e contas fecham: " + ("sim" if ok else "NÃO"))
     if not ok:
         raise typer.Exit(code=2)
+
+
+def _close_points(source: HistoricalBarSource) -> list[EquityPoint]:
+    frame = source.frame()
+    return [
+        EquityPoint(t, c)
+        for t, c in zip(frame["event_time"].to_list(), frame["close"].to_list(), strict=True)
+    ]
+
+
+def _price_drawdown(points: list[EquityPoint]) -> float:
+    peak, worst = points[0].equity, 0.0
+    for p in points:
+        peak = max(peak, p.equity)
+        worst = max(worst, 1 - p.equity / peak)
+    return worst
+
+
+def _independent_check(
+    trades: list[DemoTrade], prices: list[EquityPoint], tick_size: Decimal
+) -> None:
+    typer.echo("Conferência independente (direto dos preços, sem o simulador):")
+    opens = [t.bar_open for t in trades if t.bar_open is not None]
+    if len(opens) == 2:
+        exponent = tick_size.normalize().as_tuple().exponent
+        decimals = max(2, -exponent if isinstance(exponent, int) else 2)
+        move = float(opens[1] / opens[0]) - 1
+        typer.echo(
+            f"  Abertura do candle da compra {pt(float(opens[0]), decimals)} ->"
+            f" abertura do candle da venda {pt(float(opens[1]), decimals)}: {pt(move * 100, 1)}%"
+        )
+        typer.echo(
+            f"  Esperado: retorno total perto de 98% disso ({pt(0.98 * move * 100, 1)}%),"
+            " um pouco menos por causa das taxas e do slippage."
+        )
+    typer.echo(
+        f"  Queda máxima do preço no período: {pt(_price_drawdown(prices) * 100, 1)}%"
+        " (a da estratégia deve ficar um pouco abaixo: 2% fica em caixa)."
+    )
+
+
+@backtest_app.command("metrics")
+def backtest_metrics(
+    symbol: str = typer.Option("BTCUSDT", help="Par"),
+    start: str = typer.Option("2023-01", help="Primeiro mês, formato AAAA-MM"),
+    end: str = typer.Option("2026-11", help="Último mês (inclusive), formato AAAA-MM"),
+    interval: BarInterval = BarInterval.H1,
+    capital: str = typer.Option("1000", help="Capital em USDT"),
+    benchmark: str = typer.Option("BTCUSDT", help="Par de referência para beta e correlação"),
+) -> None:
+    """Métricas de desempenho (SPEC 10.3) do backtest mínimo: comprar no início e vender no fim."""
+    first = _parse_month(start)
+    last = _parse_month(end)
+    t0 = datetime(first.year, first.month, 1, tzinfo=UTC)
+    t1 = datetime(last.year + last.month // 12, last.month % 12 + 1, 1, tzinfo=UTC)
+    rules = latest_symbol_rules()
+    if symbol not in rules:
+        typer.echo(f"ERRO: sem regras do par {symbol}. Rode antes: ci universe check")
+        raise typer.Exit(code=1)
+    source = HistoricalBarSource([instrument_id(EXCHANGE, symbol)], interval, t0, t1)
+    bench = HistoricalBarSource([instrument_id(EXCHANGE, benchmark)], interval, t0, t1)
+    costs = CostModel(load_fee_schedule(DEFAULT_FEES))
+    try:
+        result = run_buy_and_hold(source=source, rules=rules, costs=costs, capital=Decimal(capital))
+        prices = _close_points(source)
+        bench_prices = _close_points(bench)
+    except MissingDataError as exc:
+        typer.echo(f"ERRO: {exc}. Rode antes: ci universe bars --interval {interval.value}")
+        raise typer.Exit(code=1) from exc
+    curve = result.equity_curve
+    eq = equity_metrics(curve)
+    years = years_between(curve[0].time, curve[-1].time)
+    avg_equity = sum(p.equity for p in curve) / len(curve)
+    tr = trade_metrics(result.round_trips(), average_equity=avg_equity, years=years)
+    mine = daily_points(curve)
+    ref = {p.time: p for p in daily_points(bench_prices)}
+    common = [p for p in mine if p.time in ref]
+    beta, corr = beta_correlation(
+        period_returns(common), period_returns([ref[p.time] for p in common])
+    )
+    money_weighted = xirr(investor_cashflows(curve))
+
+    typer.echo(f"Estratégia: comprar {symbol} no início e vender no fim ({interval.value})")
+    typer.echo(f"Capital: {pt(float(Decimal(capital)))} USDT -> {pt(curve[-1].equity)} USDT")
+    typer.echo("")
+    for line in equity_lines(eq):
+        typer.echo(line)
+    beta_txt = "n/d" if beta is None else pt(beta)
+    corr_txt = "n/d" if corr is None else pt(corr)
+    typer.echo(f"Beta ao {benchmark}: {beta_txt}   Correlação: {corr_txt}")
+    xirr_txt = "n/d" if money_weighted is None else f"{pt(money_weighted * 100, 1)}%"
+    typer.echo(f"Retorno ponderado pelo dinheiro (XIRR): {xirr_txt}")
+    typer.echo("")
+    for line in trade_lines(tr):
+        typer.echo(line)
+    typer.echo("")
+    typer.echo("Retorno por mês (%):")
+    for line in monthly_table(monthly_returns(curve)):
+        typer.echo(line)
+    typer.echo("")
+    _independent_check(result.trades, prices, rules[symbol].tick_size)
 
 
 RISK_CHECK_LABELS = {
