@@ -15,6 +15,7 @@ from crypto_intel.data.connectors.binance_vision import BinanceVisionClient
 from crypto_intel.data.connectors.binance_vision_listing import BinanceVisionLister
 from crypto_intel.data.ingest.universe import (
     UniverseBuildError,
+    UniverseBuildReport,
     build_universe,
     load_exclusions,
     load_universe_history,
@@ -229,3 +230,39 @@ def test_failure_in_one_symbol_blocks_saving(tmp_path: Path) -> None:
         )
     assert set(caught.value.failures) == {"ALPHAUSDT"}
     assert load_universe_history(tmp_path).is_empty()  # fail closed: nothing saved
+
+
+def test_cli_universe_build_prints_summary_and_fails_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    transport, _ = fake_exchange()
+    http = httpx.Client(transport=transport)
+    report = build_universe(
+        BinanceVisionLister(client=http, list_url=LIST_URL),
+        BinanceVisionClient(client=http, base_url="https://files.test", backoff_seconds=0),
+        CLOCK,
+        cfg(),
+        start=date(2024, 4, 1),
+        end=date(2024, 7, 1),
+        root=tmp_path,
+    )
+    runner = CliRunner()
+
+    def fake_build(*_a: object, **_k: object) -> UniverseBuildReport:
+        return report
+
+    monkeypatch.setattr(cli, "build_universe", fake_build)
+    ok = runner.invoke(cli.app, ["universe", "build", "--end", "2024-07"])
+    assert ok.exit_code == 0, ok.output
+    assert "Pares USDT que já existiram na Binance: 5" in ok.output
+    assert "token alavancado: 1" in ok.output
+    assert "Universo de 2024-07" in ok.output
+
+    def boom(*_a: object, **_k: object) -> None:
+        raise UniverseBuildError({"ALPHAUSDT": "ChecksumMismatchError: x"})
+
+    monkeypatch.setattr(cli, "build_universe", boom)
+    failed = runner.invoke(cli.app, ["universe", "build", "--end", "2024-07"])
+    assert failed.exit_code == 1
+    assert "NÃO foi salvo" in failed.output
+    assert "ALPHAUSDT" in failed.output
