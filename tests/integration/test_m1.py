@@ -193,3 +193,27 @@ def test_cli_strategy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "M1 (esta estratégia)" in out
     assert "Registro de experimentos: tentativa nº 2 de 'm1-trend'" in out  # the failure counted
     assert "Parte do capital investida, em média:" in out
+
+
+def _invested(out: str) -> float:
+    line = next(x for x in out.splitlines() if x.startswith("Parte do capital investida"))
+    return float(line.split(":")[1].split("%")[0].strip().replace(".", "").replace(",", "."))
+
+
+def test_cli_strategy_risk_simulation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CI_DATA_DIR", str(tmp_path))
+    monkeypatch.chdir(ROOT)
+    setup_data(tmp_path)
+    config_before = (ROOT / "configs" / "base.yaml").read_bytes()
+    run = CliRunner()
+    args = ["backtest", "strategy", "--start", "2024-01", "--end", "2025-04"]
+    base = run.invoke(cli.app, args)
+    assert base.exit_code == 0, base.output
+    assert "SIMULAÇÃO" not in base.output
+    bigger = run.invoke(cli.app, [*args, "--risco-por-operacao", "1"])
+    assert bigger.exit_code == 0, bigger.output
+    assert "SIMULAÇÃO: risco por operação de 1,00%" in bigger.output
+    assert _invested(bigger.output) > _invested(base.output)
+    assert "tentativa nº 2 de 'm1-trend'" in bigger.output  # a new trial, not a repeat
+    assert run.invoke(cli.app, [*args, "--risco-por-operacao", "7"]).exit_code == 1
+    assert (ROOT / "configs" / "base.yaml").read_bytes() == config_before

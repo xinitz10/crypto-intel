@@ -45,11 +45,15 @@ class SizingConfig:
 
     @classmethod
     def from_project(
-        cls, project: ProjectConfig, *, max_asset_fraction: Decimal | None = None
+        cls,
+        project: ProjectConfig,
+        *,
+        max_asset_fraction: Decimal | None = None,
+        risk_per_trade: Decimal | None = None,
     ) -> SizingConfig:
-        """Limits from the config; ``max_asset_fraction`` overrides the cap (simulations only)."""
+        """Limits from the config; the keyword overrides are for simulations only."""
         cap = project.capital
-        risk = Decimal(str(cap.risco_maximo_por_trade))
+        risk = risk_per_trade or Decimal(str(cap.risco_maximo_por_trade))
         if max_asset_fraction is None:
             max_asset_fraction = Decimal(str(cap.maximo_por_ativo_na_subcarteira))
         return cls(risk_per_trade=risk, max_asset_fraction=max_asset_fraction)
