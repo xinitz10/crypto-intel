@@ -185,6 +185,12 @@ uv run ci backtest metrics --symbol BTCUSDT --start 2023-01 --end 2026-11
 ```
 Mostra retorno, risco (quedas, volatilidade, VaR), números por trade e uma tabela de retorno por mês. No fim há uma conferência feita direto dos preços, sem o simulador, para você comparar. Também grava um relatório em HTML; o caminho aparece no fim da saída. Para abrir no navegador, rode no terminal `explorer.exe data/reports/backtests` e dê dois cliques no arquivo `.html` mais recente.
 
+Registro de experimentos:
+```bash
+uv run ci research registry
+```
+Lista todos os testes já feitos (inclusive os que falharam) e confere se ninguém apagou ou alterou alguma linha. No fim mostra quantas tentativas diferentes cada estratégia já teve.
+
 Modelo de custos:
 ```bash
 uv run ci backtest costs
@@ -251,6 +257,7 @@ Mostra as taxas em uso, um exemplo de custo/risco e compara o custo estimado com
 | Expectativa / R | Resultado médio por trade. Em R: em múltiplos do valor arriscado até o stop (1 R = o que você perde se o stop for atingido). |
 | Giro (turnover) | Quantas vezes o patrimônio foi comprado e vendido por ano. Mais giro = mais custo. |
 | Beta / correlação | Beta: quanto a estratégia costuma se mover quando o BTC move 1%. Correlação: o quanto andam juntos (1 = sempre juntos, 0 = sem relação). |
+| Registro de experimentos / tentativas | Caderno que anota todo teste feito, inclusive os ruins. Quanto mais tentativas, mais fácil achar um bom resultado por sorte; por isso o número de tentativas entra na correção estatística (Deflated Sharpe). |
 | Ordem a mercado / limitada | A mercado executa na hora, pelo melhor preço disponível (paga spread e slippage). Limitada fica esperando no livro até alguém aceitar o seu preço; pode nunca executar. |
 | Tick | O menor passo de preço permitido no par (no BTCUSDT, 0,01 USDT). |
 | Stop | Preço abaixo da compra em que a operação é encerrada para limitar a perda. O tamanho da posição é calculado a partir dele. |

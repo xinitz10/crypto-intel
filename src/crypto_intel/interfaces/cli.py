@@ -94,6 +94,10 @@ from crypto_intel.reporting.metrics import (
     xirr,
     years_between,
 )
+from crypto_intel.reporting.registry import Entry, RegistryError, repeats, trial_counts
+from crypto_intel.reporting.registry import metric as registry_metric
+from crypto_intel.reporting.registry import record as record_run
+from crypto_intel.reporting.registry import verify as verify_registry
 from crypto_intel.reporting.summary import equity_lines, monthly_table, trade_lines
 from crypto_intel.risk.engine import RiskEngine, RiskLimits, RiskState
 
@@ -106,6 +110,9 @@ universe_app = typer.Typer(help="Universo de ativos acompanhados (até 15).")
 app.add_typer(universe_app, name="universe")
 backtest_app = typer.Typer(help="Simulador de estratégias (backtest).")
 app.add_typer(backtest_app, name="backtest")
+research_app = typer.Typer(help="Pesquisa: registro de experimentos.")
+app.add_typer(research_app, name="research")
+DEMO_STRATEGY = "comprar-e-segurar"
 live_app = typer.Typer(help="Preços ao vivo (WebSocket público da Binance).")
 app.add_typer(live_app, name="live")
 
@@ -847,12 +854,30 @@ def backtest_metrics(
     source = HistoricalBarSource([instrument_id(EXCHANGE, symbol)], interval, t0, t1)
     bench = HistoricalBarSource([instrument_id(EXCHANGE, benchmark)], interval, t0, t1)
     costs = CostModel(load_fee_schedule(DEFAULT_FEES))
+    params = {
+        "par": symbol,
+        "intervalo": interval.value,
+        "início": start,
+        "fim": end,
+        "capital (USDT)": capital,
+        "referência": benchmark,
+        "taxas": str(DEFAULT_FEES),
+    }
     try:
         result = run_buy_and_hold(source=source, rules=rules, costs=costs, capital=Decimal(capital))
         prices = _close_points(source)
         bench_prices = _close_points(bench)
     except MissingDataError as exc:
-        typer.echo(f"ERRO: {exc}. Rode antes: ci universe bars --interval {interval.value}")
+        trials = _record_failure(params, str(exc))
+        typer.echo(f"ERRO: {exc}.")
+        typer.echo(
+            "Escolha um período dentro dos dados guardados ou baixe mais com: "
+            f"ci universe bars --interval {interval.value}"
+        )
+        typer.echo(
+            f"Esta execução que falhou também foi registrada: tentativa nº {trials}"
+            f" de '{DEMO_STRATEGY}'"
+        )
         raise typer.Exit(code=1) from exc
     curve = result.equity_curve
     eq = equity_metrics(curve)
@@ -875,41 +900,109 @@ def backtest_metrics(
         typer.echo("")
         for line in block:
             typer.echo(line)
-    if not report:
-        return
     fingerprints = Fingerprints(
         config_hash=config_hash(load_config(DEFAULT_CONFIG)),
         data_hash=data_hash(_bars_bytes(source, bench)),
         commit=git_commit(Path.cwd()),
         log_hash=result.log_hash,
     )
-    params = {
-        "estratégia": "comprar e segurar (demonstração)",
-        "par": symbol,
-        "intervalo": interval.value,
-        "início": start,
-        "fim": end,
-        "capital (USDT)": capital,
-        "referência": benchmark,
-        "taxas": str(DEFAULT_FEES),
-    }
-    page = write_report(
-        Report(
-            title=title,
+    now = SystemClock().now()
+    page = (
+        write_report(
+            Report(
+                title=title,
+                params=params,
+                curve=curve,
+                equity=eq,
+                trades=tr,
+                fingerprints=fingerprints,
+                generated_at=now,
+                extra_lines=relative,
+                checks=checks,
+            ),
+            data_dir() / "reports" / "backtests",
+        )
+        if report
+        else None
+    )
+    run_id = fingerprints.run_id(params)
+    trials = record_run(
+        Entry(
+            recorded_at=now,
+            strategy=DEMO_STRATEGY,
             params=params,
-            curve=curve,
-            equity=eq,
-            trades=tr,
-            fingerprints=fingerprints,
-            generated_at=SystemClock().now(),
-            extra_lines=relative,
-            checks=checks,
+            status="ok",
+            run_id=run_id,
+            fingerprints=dict(fingerprints.__dict__),
+            metrics={
+                "total_return": eq.total_return,
+                "cagr": eq.cagr,
+                "sharpe": eq.sharpe,
+                "max_drawdown": eq.max_drawdown.depth,
+                "trades": tr.count,
+            },
+            report=str(page or ""),
         ),
-        data_dir() / "reports" / "backtests",
+        data_dir() / "research",
     )
     typer.echo("")
-    typer.echo(f"Relatório: {page}")
-    typer.echo(f"Execução (run id): {fingerprints.run_id(params)}  commit {fingerprints.commit}")
+    if page is not None:
+        typer.echo(f"Relatório: {page}")
+    typer.echo(f"Registro de experimentos: tentativa nº {trials} de '{DEMO_STRATEGY}'")
+    typer.echo(f"Execução (run id): {run_id}  commit {fingerprints.commit}")
+
+
+def _record_failure(params: dict[str, str], error: str) -> int:
+    return record_run(
+        Entry(
+            recorded_at=SystemClock().now(),
+            strategy=DEMO_STRATEGY,
+            params=params,
+            status="falhou",
+            error=error,
+        ),
+        data_dir() / "research",
+    )
+
+
+@research_app.command("registry")
+def research_registry(
+    last: int = typer.Option(20, help="Quantas execuções mostrar (as mais recentes)"),
+) -> None:
+    """Lista o registro de experimentos e confere que nenhuma linha foi apagada ou alterada."""
+    folder = data_dir() / "research"
+    try:
+        entries = verify_registry(folder)
+    except RegistryError as exc:
+        typer.echo(f"ERRO: {exc}")
+        raise typer.Exit(code=2) from exc
+    if not entries:
+        typer.echo("Registro vazio: rode um backtest (ex.: ci backtest metrics).")
+        return
+    typer.echo(
+        f"{'Quando (UTC)':<17} {'Estratégia':<18} {'Par':<9} {'Situação':<10} "
+        f"{'CAGR':>7} {'Sharpe':>7} {'Queda':>7}  run id"
+    )
+    shown = list(zip(entries, repeats(entries), strict=True))[-last:]
+    for e, repeated in shown:
+        params = e["params"]
+        pair = str(params.get("par", "")) if isinstance(params, dict) else ""  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
+        cagr, sharpe, dd = (registry_metric(e, k) for k in ("cagr", "sharpe", "max_drawdown"))
+        typer.echo(
+            f"{str(e['recorded_at'])[:16].replace('T', ' '):<17} {e['strategy']!s:<18} "
+            f"{pair:<9} {str(e['status']) + (' (rep.)' if repeated else ''):<10} "
+            f"{'-' if cagr is None else pt(cagr * 100, 1) + '%':>7} "
+            f"{'-' if sharpe is None else pt(sharpe):>7} "
+            f"{'-' if dd is None else pt(dd * 100, 1) + '%':>7}  {e['run_id'] or '-'}"
+        )
+    typer.echo("")
+    typer.echo(f"Total de execuções registradas: {len(entries)} (registro íntegro)")
+    for name, count in trial_counts(entries).items():
+        typer.echo(f"Tentativas distintas de '{name}': {count}")
+    if any(repeats(entries)):
+        typer.echo(
+            "(rep.) = repetição exata de uma execução anterior: não conta como nova tentativa"
+        )
 
 
 RISK_CHECK_LABELS = {

@@ -122,6 +122,8 @@ def test_cli_metrics(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
     args = ["backtest", "metrics", "--start", "2026-11", "--end", "2026-11"]
     assert runner.invoke(cli.app, args).exit_code == 1  # no exchange rules yet
+    empty = runner.invoke(cli.app, ["research", "registry"])
+    assert "Registro vazio" in empty.output
     setup_data(tmp_path)
     result = runner.invoke(cli.app, args)
     assert result.exit_code == 0, result.output
@@ -148,8 +150,23 @@ def test_cli_metrics(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # same data, config and code -> same run id
     again = runner.invoke(cli.app, args)
     assert again.output.splitlines()[-1] == out.splitlines()[-1]
+    assert "Registro de experimentos: tentativa nº 1 de 'comprar-e-segurar'" in out
     quiet = runner.invoke(cli.app, [*args, "--no-report"])
     assert "Relatório" not in quiet.output
+    assert "tentativa nº 1 " in quiet.output  # same run: still one attempt
     other = runner.invoke(cli.app, [*args, "--benchmark", "ETHUSDT"])
     assert other.exit_code == 1
-    assert "Rode antes" in other.output
+    assert "sem candles de 1h de BINANCE:ETHUSDT" in other.output
+    assert "(nenhum dado guardado)" in other.output
+    assert "também foi registrada: tentativa nº 2" in other.output
+    listing = runner.invoke(cli.app, ["research", "registry"])
+    assert listing.exit_code == 0, listing.output
+    assert "Total de execuções registradas: 4 (registro íntegro)" in listing.output
+    assert "falhou" in listing.output  # the failed run is registered too
+    assert "ok (rep.)" in listing.output
+    assert "Tentativas distintas de 'comprar-e-segurar': 2" in listing.output
+    registry = tmp_path / "research" / "registry.jsonl"
+    registry.write_text(registry.read_text(encoding="utf-8").splitlines()[1] + "\n")
+    broken = runner.invoke(cli.app, ["research", "registry"])
+    assert broken.exit_code == 2
+    assert "apagada" in broken.output

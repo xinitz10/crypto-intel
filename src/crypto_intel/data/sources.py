@@ -44,15 +44,22 @@ class HistoricalBarSource:
     def frame(self) -> pl.DataFrame:
         parts: list[pl.DataFrame] = []
         for inst in self.instruments:
-            bars = load_bars(inst, self.interval, self.root)
+            stored = load_bars(inst, self.interval, self.root)
+            bars = stored
             if bars.height:
                 bars = bars.filter(
                     (pl.col("open_time") >= self.start) & (pl.col("open_time") < self.end)
                 )
             if not bars.height:
+                have = (
+                    f"os dados guardados vão de {stored['open_time'].min():%Y-%m-%d}"
+                    f" a {stored['open_time'].max():%Y-%m-%d}"
+                    if stored.height
+                    else "nenhum dado guardado"
+                )
                 raise MissingDataError(
-                    f"no {self.interval.value} bars for {inst} between "
-                    f"{self.start:%Y-%m-%d} and {self.end:%Y-%m-%d}"
+                    f"sem candles de {self.interval.value} de {inst} entre "
+                    f"{self.start:%Y-%m-%d} e {self.end:%Y-%m-%d} ({have})"
                 )
             parts.append(bars)
         return pl.concat(parts).sort("available_time", "instrument_id", "open_time")
