@@ -113,6 +113,14 @@ Para desligar: `docker compose down` (os dados ficam guardados).
 
 ---
 
+## Parte 2b — Baixar dados de mercado
+
+```bash
+uv run ci data download BTCUSDT --interval 1h --start 2023-01 --end 2026-10
+uv run ci data summary BTCUSDT --interval 1h
+```
+O primeiro comando baixa os candles do arquivo gratuito da Binance, confere a "impressão digital" (checksum) de cada arquivo e guarda tudo na pasta `data/` (que nunca vai para o GitHub). Rodar de novo não baixa nada repetido.
+
 ## Parte 3 — Glossário rápido
 
 | Termo | Explicação curta |
@@ -129,6 +137,9 @@ Para desligar: `docker compose down` (os dados ficam guardados).
 | Backtest | Simular uma estratégia no passado, com custos, para ver como teria se saído. |
 | Paper trading | Operar com dados reais, mas dinheiro de mentira. |
 | Drawdown | Quanto o patrimônio caiu desde o maior valor já atingido. |
+| Candle (barra) | Resumo do preço num intervalo: abertura, máxima, mínima, fechamento e volume. Um candle de 1h resume uma hora. |
+| Checksum | "Impressão digital" de um arquivo. Se um byte mudar, ela muda; serve para garantir que o download veio inteiro e correto. |
+| Lacuna (gap) | Período em que falta candle, por exemplo quando a exchange parou. |
 | Sleeve | Uma "subcarteira" com capital, limites e resultado próprios (longo, médio, curto). |
 
 ---

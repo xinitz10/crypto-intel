@@ -6,7 +6,7 @@
 - SPEC, ARCHITECTURE, ROADMAP, ADRs 0001–0006 aprovados pelo Fellipe.
 - Perguntas bloqueantes respondidas (DECISIONS_LOG.md).
 
-### 0b. Esqueleto — em andamento
+### 0b. Esqueleto — concluída (aprovada em 2026-12-08)
 | ID | Status | Evidência |
 |---|---|---|
 | F0.10 repositório + estrutura | ✅ | github.com/xinitz10/crypto-intel (privado) |
@@ -26,3 +26,22 @@
 
 ## Próximos passos
 1. Concluir F0.20–F0.23 e fechar a Fase 0 com aprovação.
+
+## Fase 1 — Dados de mercado (em andamento)
+
+### Entrega 1 — histórico de candles (2026-12-08)
+| ID | Status | Evidência |
+|---|---|---|
+| F1.01 schema de barras com event_time / available_time / ingest_time | ✅ (barras) | `data/normalize/klines.py` (`BAR_SCHEMA`) |
+| F1.02 Parquet com escrita atômica + manifesto SHA-256; raw imutável | ✅ | `data/storage.py`, testes de imutabilidade e falha no meio da escrita |
+| F1.03 downloader data.binance.vision com `.CHECKSUM` | ✅ (klines mensais) | 46 meses reais de BTCUSDT 1h baixados e conferidos em 18 s |
+| F1.04 normalização raw → normalized | ✅ (klines) | trata timestamps em ms (até 2024) e µs (desde 2025-01) |
+
+Resultado real (BTCUSDT 1h, 2023-01 a 2026-10): 33.599 candles, 1 lacuna verdadeira (2023-03-24 13:00 UTC, parada da Binance spot), ~4 MB no total.
+Observação: o arquivo mensal de 2026-11 ainda não estava publicado em 2026-12-08 → próxima entrega inclui arquivos diários.
+
+### Próximas entregas da Fase 1
+2. Arquivos diários (mês corrente) + funding e métricas de OI/long-short (USD-M).
+3. Universo point-in-time (exchangeInfo) e filtros.
+4. Relatório de qualidade.
+5. WebSockets, reparo de gaps e gravação contínua.

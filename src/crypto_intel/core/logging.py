@@ -14,6 +14,8 @@ from structlog.contextvars import bind_contextvars, clear_contextvars
 def configure_logging(level: str = "INFO") -> None:
     """Configure structlog to emit one JSON object per line on stdout."""
     logging.basicConfig(format="%(message)s", stream=sys.stdout, level=level)
+    # one INFO line per HTTP request is noise for the user; keep warnings and errors
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     structlog.configure(
         processors=[
             structlog.contextvars.merge_contextvars,

@@ -5,6 +5,8 @@ description = "Market intelligence and quantitative trading system for crypto as
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
 dependencies = [
+    "httpx>=0.27",
+    "polars>=1.10",
     "pydantic>=2.9",
     "pyyaml>=6.0",
     "structlog>=24.4",
@@ -42,6 +44,9 @@ src = ["src", "tests"]
 select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "DTZ", "T20", "SIM", "RUF", "TID", "PL", "S"]
 ignore = ["PLR2004"]
 
+[tool.ruff.lint.pylint]
+max-args = 8
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "PLR2004", "S603", "S607"]
 "src/crypto_intel/core/clock.py" = ["TID251"]
@@ -58,6 +63,8 @@ typeCheckingMode = "strict"
 pythonVersion = "3.12"
 venvPath = "."
 venv = ".venv"
+# Third-party dataframe stubs (polars) expose partially-unknown types; this rule is noise there.
+reportUnknownMemberType = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
