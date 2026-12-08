@@ -11,6 +11,7 @@ import polars as pl
 import typer
 
 from crypto_intel import __version__
+from crypto_intel.backtest.demo import run_buy_and_hold
 from crypto_intel.backtest.event_loop import EventLoop
 from crypto_intel.core.clock import SimulatedClock, SystemClock
 from crypto_intel.core.config import config_hash, load_config
@@ -23,7 +24,11 @@ from crypto_intel.data.connectors.binance_market import BinanceMarketClient
 from crypto_intel.data.connectors.binance_vision import BinanceVisionClient
 from crypto_intel.data.connectors.binance_vision_listing import BinanceVisionLister
 from crypto_intel.data.cost_calibration import calibrate, pt
-from crypto_intel.data.ingest.binance_market import median_liquidity, snapshot_symbol_rules
+from crypto_intel.data.ingest.binance_market import (
+    latest_symbol_rules,
+    median_liquidity,
+    snapshot_symbol_rules,
+)
 from crypto_intel.data.ingest.binance_vision import (
     EXCHANGE,
     DatasetSummary,
@@ -660,3 +665,64 @@ def backtest_costs(fees: Path = DEFAULT_FEES) -> None:
         f"{report.table.filter(pl.col('ratio').is_not_null()).height}"
     )
     typer.echo(f"Relatório completo: {report.path}")
+
+
+@backtest_app.command("sim-demo")
+def backtest_sim_demo(
+    symbol: str = typer.Option("BTCUSDT", help="Par"),
+    start: str = typer.Option("2023-01", help="Primeiro mês, formato AAAA-MM"),
+    end: str = typer.Option("2026-11", help="Último mês (inclusive), formato AAAA-MM"),
+    interval: BarInterval = BarInterval.H1,
+    capital: str = typer.Option("1000", help="Capital em USDT"),
+) -> None:
+    """Backtest mínimo de ponta a ponta: compra no início e vende no fim, pelo simulador."""
+    first = _parse_month(start)
+    last = _parse_month(end)
+    t0 = datetime(first.year, first.month, 1, tzinfo=UTC)
+    t1 = datetime(last.year + last.month // 12, last.month % 12 + 1, 1, tzinfo=UTC)
+    rules = latest_symbol_rules()
+    if symbol not in rules:
+        typer.echo(f"ERRO: sem regras do par {symbol}. Rode antes: ci universe check")
+        raise typer.Exit(code=1)
+    source = HistoricalBarSource([instrument_id(EXCHANGE, symbol)], interval, t0, t1)
+    costs = CostModel(load_fee_schedule(DEFAULT_FEES))
+    try:
+        runs = [
+            run_buy_and_hold(source=source, rules=rules, costs=costs, capital=Decimal(capital))
+            for _ in range(2)
+        ]
+    except MissingDataError as exc:
+        typer.echo(f"ERRO: {exc}. Rode antes: ci universe bars --interval {interval.value}")
+        raise typer.Exit(code=1) from exc
+    result = runs[0]
+    ledger = result.ledger
+    typer.echo(f"Candles: {result.bars:,} ({symbol}, {interval.value})")
+    for trade in result.trades:
+        label = "Compra" if trade.side is OrderSide.BUY else "Venda "
+        avg = trade.average_price
+        if avg is None or trade.bar_open is None:
+            typer.echo(
+                f"{label}: decidida no fechamento do candle de "
+                f"{trade.decision_bar_open:%Y-%m-%d %H:%M}, NÃO executada"
+            )
+            continue
+        fill_open = trade.fills[0].event_time - interval.duration
+        gap = abs(avg / trade.bar_open - 1) * 10_000
+        typer.echo(
+            f"{label}: decidida no fechamento do candle de "
+            f"{trade.decision_bar_open:%Y-%m-%d %H:%M}, executada na abertura do candle "
+            f"seguinte ({fill_open:%Y-%m-%d %H:%M}); {trade.quantity} a {pt(float(avg))} "
+            f"(abertura {pt(float(trade.bar_open))}, custo {pt(float(gap))} bps)"
+        )
+    typer.echo(f"Taxas pagas: {pt(float(ledger.fees_quote))} USDT")
+    typer.echo(
+        f"Caixa final: {pt(float(ledger.cash))} USDT  (início {pt(float(Decimal(capital)))})"
+    )
+    typer.echo(f"Resultado:   {pt(float(ledger.realized_pnl))} USDT")
+    typer.echo(f"Execuções no próprio candle da decisão: {result.same_bar_fills}")
+    typer.echo(f"Ordens recusadas: {len(result.rejections)}")
+    same = runs[0].log_hash == runs[1].log_hash and runs[0].ledger.cash == runs[1].ledger.cash
+    ok = same and result.same_bar_fills == 0 and ledger.reconcile() == {}
+    typer.echo("Duas rodadas idênticas e contas fecham: " + ("sim" if ok else "NÃO"))
+    if not ok:
+        raise typer.Exit(code=2)

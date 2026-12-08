@@ -7,9 +7,10 @@ Only three adapters differ by mode: ``Clock`` (core.clock), ``MarketDataSource``
 from __future__ import annotations
 
 from collections.abc import Iterator
+from datetime import datetime
 from typing import Protocol
 
-from crypto_intel.core.events import Event
+from crypto_intel.core.events import Bar, Event, OrderIntent
 
 
 class MarketDataSource(Protocol):
@@ -20,3 +21,17 @@ class MarketDataSource(Protocol):
     """
 
     def events(self) -> Iterator[Event]: ...
+
+
+class Broker(Protocol):
+    """Where orders go: SimBroker (backtest), PaperBroker, BinanceBroker (Fase 4).
+
+    Every method returns the events it produced (OrderUpdate, Fill); the engine
+    schedules them. A broker never decides *what* to trade.
+    """
+
+    def submit(self, intent: OrderIntent) -> list[Event]: ...
+
+    def cancel(self, client_order_id: str, at: datetime) -> list[Event]: ...
+
+    def on_bar(self, bar: Bar) -> list[Event]: ...
