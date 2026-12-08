@@ -701,13 +701,17 @@ def backtest_sim_demo(
         label = "Compra" if trade.side is OrderSide.BUY else "Venda "
         avg = trade.average_price
         if avg is None or trade.bar_open is None:
-            typer.echo(f"{label}: decidida em {trade.decided_at:%Y-%m-%d %H:%M}, NÃO executada")
+            typer.echo(
+                f"{label}: decidida no fechamento do candle de "
+                f"{trade.decision_bar_open:%Y-%m-%d %H:%M}, NÃO executada"
+            )
             continue
-        first_fill = trade.fills[0].event_time
+        fill_open = trade.fills[0].event_time - interval.duration
         gap = abs(avg / trade.bar_open - 1) * 10_000
         typer.echo(
-            f"{label}: decidida {trade.decided_at:%Y-%m-%d %H:%M}, executada no candle que "
-            f"fechou {first_fill:%Y-%m-%d %H:%M}; {trade.quantity} a {pt(float(avg))} "
+            f"{label}: decidida no fechamento do candle de "
+            f"{trade.decision_bar_open:%Y-%m-%d %H:%M}, executada na abertura do candle "
+            f"seguinte ({fill_open:%Y-%m-%d %H:%M}); {trade.quantity} a {pt(float(avg))} "
             f"(abertura {pt(float(trade.bar_open))}, custo {pt(float(gap))} bps)"
         )
     typer.echo(f"Taxas pagas: {pt(float(ledger.fees_quote))} USDT")

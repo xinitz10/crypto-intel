@@ -60,13 +60,15 @@ def test_cli_sim_demo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert result.exit_code == 0, result.output
     out = result.output
     assert "Candles: 720 (BTCUSDT, 1h)" in out
-    # decided at the close of the first candle, filled in the next one (closes 02:00)
+    # decided at the close of the first candle, filled at the open of the next one
     assert (
-        "Compra: decidida 2026-11-01 01:00, executada no candle que fechou 2026-11-01 02:00" in out
+        "Compra: decidida no fechamento do candle de 2026-11-01 00:00, executada na abertura "
+        "do candle seguinte (2026-11-01 01:00)" in out
     )
     assert "(abertura 90.001,00" in out
     assert (
-        "Venda : decidida 2026-11-30 22:00, executada no candle que fechou 2026-11-30 23:00" in out
+        "Venda : decidida no fechamento do candle de 2026-11-30 21:00, executada na abertura "
+        "do candle seguinte (2026-11-30 22:00)" in out
     )
     assert "Execuções no próprio candle da decisão: 0" in out
     assert "Ordens recusadas: 0" in out

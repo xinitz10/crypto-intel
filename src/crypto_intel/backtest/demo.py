@@ -38,6 +38,7 @@ SLEEVE = SleeveId.MEDIUM
 class DemoTrade:
     side: OrderSide
     decided_at: datetime
+    decision_bar_open: datetime
     bar_open: Decimal | None = None
     fills: list[Fill] = field(default_factory=list[Fill])
 
@@ -83,7 +84,7 @@ def run_buy_and_hold(
 
     def order(bar: Bar, side: OrderSide, qty: Decimal) -> OrderIntent:
         n = len(trades) + 1
-        trades.append(DemoTrade(side, bar.available_time))
+        trades.append(DemoTrade(side, bar.available_time, bar.open_time))
         return OrderIntent(
             event_id=f"intent:{n}",
             event_time=bar.available_time,
