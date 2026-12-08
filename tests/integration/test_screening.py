@@ -13,7 +13,7 @@ from crypto_intel.data.sources import HistoricalBarSource
 from crypto_intel.interfaces import cli
 from crypto_intel.strategies.medium.m1_trend import M1Params
 
-from .test_m1 import D1, DAYS, END, INSTS, ROOT, START, path, setup_data, write
+from .test_m1 import D1, DAYS, END, INSTS, ROOT, START, path, setup_data, write, write_rules
 
 
 def random_walk(base: float, seed: int, sigma: float) -> list[float]:
@@ -95,3 +95,35 @@ def test_cli_screen(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     reg = run.invoke(cli.app, ["research", "registry"])
     assert "triagem" in reg.output
     assert "Tentativas distintas de 'm1-trend': 3" in reg.output  # repeats not counted
+
+
+def test_cli_validate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CI_DATA_DIR", str(tmp_path))
+    monkeypatch.chdir(ROOT)
+    run = CliRunner()
+    args = ["research", "validate", "--start", "2024-07", "--end", "2025-04"]
+    assert run.invoke(cli.app, args).exit_code == 1  # no data
+    setup_data(tmp_path)
+    result = run.invoke(cli.app, args)
+    assert result.exit_code == 0, result.output
+    out = result.output
+    for title in ("Deflated Sharpe", "(PBO)", "Walk-forward", "Monte Carlo"):
+        assert title in out
+    assert "período curto demais" in out  # 10 months is not enough for walk-forward
+    assert "18 variações" in out
+    assert (
+        not (tmp_path / "research").exists()
+        or "m1-trend" not in run.invoke(cli.app, ["research", "registry"]).output
+    )  # validating is not a new attempt
+
+
+def test_cli_validate_long_period(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CI_DATA_DIR", str(tmp_path))
+    monkeypatch.chdir(ROOT)
+    write(tmp_path, "BTCUSDT", random_walk(40_000, 5, 0.03))
+    write(tmp_path, "ETHUSDT", random_walk(2_000, 6, 0.04))
+    write_rules(tmp_path)
+    result = CliRunner().invoke(
+        cli.app, ["research", "validate", "--start", "2024-01", "--end", "2025-04"]
+    )
+    assert result.exit_code == 0, result.output

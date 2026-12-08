@@ -187,3 +187,9 @@ Demonstração: `ci backtest strategy --strategy m1` (relatório HTML, registro 
 |---|---|---|
 | F2.15 screening vetorizado | ✅ (aguarda rodada com dados reais) | `backtest/screening.py`: sinais da M1 calculados para o período inteiro com Polars, e um resultado aproximado (peso igual por par, custo fixo por troca). Teste de paridade: os sinais da triagem e os da estratégia do simulador são comparados um a um (direção, saída de proteção, horário); diferença = 0 em dados sintéticos de tendência e em 3 caminhos aleatórios, com dois conjuntos de parâmetros; um erro de uma vela na janela é pego |
 Demonstração: `ci research screen` (confere a paridade com dados reais e compara variações de janelas; cada variação entra no registro de experimentos).
+
+### Entrega 14 — ferramentas de validação (2026-12-08)
+| Tarefa | Status | Evidência |
+|---|---|---|
+| F2.18 validação | ✅ (aguarda rodada com dados reais) | `backtest/validation.py`: walk-forward (rolante e ancorado), Purged K-Fold com embargo, CPCV (combinações e número de caminhos), PBO por CSCV, Deflated Sharpe (Bailey & López de Prado 2014), Monte Carlo em blocos. Testes com respostas conhecidas: ruído puro dá PBO ≈ 50%, uma variação com vantagem real dá PBO < 10%; o máximo esperado de 1.000 Sharpes nulos ≈ 3,26 (valor do artigo); a purga remove exatamente as amostras vizinhas ao teste |
+Demonstração: `ci research validate` aplica as quatro medidas à M1 (as tentativas vêm do registro de experimentos).

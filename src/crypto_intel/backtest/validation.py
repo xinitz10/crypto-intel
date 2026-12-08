@@ -225,3 +225,41 @@ def block_bootstrap(
         totals.append(math.prod(1 + r for r in path) - 1)
         dds.append(_max_dd(path))
     return BootstrapResult(sorted(totals), sorted(dds))
+
+
+@dataclass(frozen=True)
+class WalkForwardResult:
+    returns: list[float]  # out-of-sample returns, glued together
+    choices: list[int]  # configuration chosen for each test block
+    splits: list[Split]
+
+
+def walk_forward_select(
+    returns: Sequence[Sequence[float]], *, train: int, test: int
+) -> WalkForwardResult:
+    """At each step pick the configuration with the best in-sample Sharpe, then keep only
+    what it did in the next ``test`` periods. ``returns[t][j]`` as in ``pbo``."""
+    splits = walk_forward(len(returns), train, test)
+    configs = len(returns[0])
+    out: list[float] = []
+    choices: list[int] = []
+    for s in splits:
+        best = max(range(configs), key=lambda j: _sharpe([returns[t][j] for t in s.train]))
+        choices.append(best)
+        out.extend(returns[t][best] for t in s.test)
+    return WalkForwardResult(out, choices, splits)
+
+
+def moments(xs: Sequence[float]) -> tuple[float, float, float]:
+    """Per-period Sharpe, skewness and raw kurtosis (normal = 3)."""
+    n = len(xs)
+    if n < 3:
+        raise ValueError("são precisas pelo menos 3 observações")
+    mean = sum(xs) / n
+    var = sum((x - mean) ** 2 for x in xs) / n
+    if var == 0:
+        return 0.0, 0.0, 3.0
+    sd = math.sqrt(var)
+    skew = sum((x - mean) ** 3 for x in xs) / n / sd**3
+    kurt = sum((x - mean) ** 4 for x in xs) / n / var**2
+    return _sharpe(xs), skew, kurt

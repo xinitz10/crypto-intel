@@ -211,6 +211,12 @@ uv run ci research screen
 ```
 Primeiro confere que a triagem dá exatamente os mesmos sinais que o simulador ("todos idênticos"). Depois mostra uma linha por variação das janelas da M1. Os números são aproximados (sem o tamanho por risco) e servem para comparar variações entre si. Cada variação conta como tentativa no registro.
 
+Validação (o resultado é estratégia de verdade ou sorte?):
+```bash
+uv run ci research validate
+```
+Mostra quatro medidas para a M1: o Sharpe corrigido pelo número de tentativas (precisa passar de 95%), a probabilidade de sobreajuste (quanto menor, melhor), o walk-forward (escolher pelo passado e testar no futuro) e um Monte Carlo com 2.000 histórias alternativas (a faixa de resultados possíveis). Não muda nada e não conta como tentativa.
+
 Registro de experimentos:
 ```bash
 uv run ci research registry
@@ -291,6 +297,11 @@ Mostra as taxas em uso, um exemplo de custo/risco e compara o custo estimado com
 | Whipsaw (serrote) | Quando o preço sobe e desce sem direção e a estratégia compra e vende várias vezes seguidas, perdendo um pouco (e pagando custo) em cada vez. É o principal risco de seguir tendência. |
 | Triagem (screening) | Um teste simplificado e muito rápido para descartar ideias ruins antes de gastar tempo com o teste completo. |
 | Paridade | Conferir que dois jeitos de calcular a mesma coisa dão exatamente o mesmo resultado. Aqui: a triagem e o simulador têm de gerar os mesmos sinais. |
+| Sobreajuste (overfitting) | Quando uma estratégia foi ajustada tanto ao passado que "decorou" o ruído; vai bem no teste e mal na vida real. |
+| Walk-forward | Escolher os parâmetros só com dados do passado e medir o resultado no período seguinte, que a escolha não viu; repete andando no tempo. |
+| Deflated Sharpe | O Sharpe corrigido pelo número de tentativas feitas: quanto mais variações testadas, mais alto o Sharpe precisa ser para não ser sorte. |
+| PBO | Probabilidade de sobreajuste: em quantas divisões do período a melhor variação da primeira metade foi mal na segunda. |
+| Monte Carlo em blocos | Embaralhar pedaços do histórico de retornos para criar milhares de "histórias alternativas" e ver a faixa de resultados que a mesma estratégia poderia ter tido. |
 | DCA | Aportar um valor fixo em datas fixas (ex.: todo mês), sem tentar acertar o melhor momento. |
 | Rebalancear | Voltar a carteira para as proporções combinadas (ex.: 50/50), vendendo o que subiu demais e comprando o que ficou para trás. |
 | Ordem a mercado / limitada | A mercado executa na hora, pelo melhor preço disponível (paga spread e slippage). Limitada fica esperando no livro até alguém aceitar o seu preço; pode nunca executar. |
