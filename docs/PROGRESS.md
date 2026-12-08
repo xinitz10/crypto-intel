@@ -156,4 +156,4 @@ Demonstração: `ci backtest metrics` (o simulador agora guarda a curva de patri
 | Tarefa | Status | Evidência |
 |---|---|---|
 | F2.11 relatório por execução | ✅ | `reporting/html_report.py`: um arquivo HTML que abre sem internet, com gráfico do patrimônio e das quedas (valores ao passar o mouse), mapa de retorno por mês, todas as métricas, conferência independente, parâmetros e a impressão digital da execução (hash da configuração, hash dos dados usados, commit do código, hash do registro de eventos). Junto vai um `.json` com os números. Mesmos dados, configuração, código e parâmetros ⇒ mesmo `run id` (teste) |
-`ci backtest metrics` grava o relatório em `data/reports/backtests/` (use `--no-report` para não gravar).
+`ci backtest metrics` grava o relatório em `data/reports/backtests/<run id>.html` (rodar de novo a mesma coisa substitui o arquivo; `--no-report` para não gravar). Cada linha de métrica tem uma explicação ao passar o mouse.

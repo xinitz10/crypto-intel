@@ -271,7 +271,7 @@ table.heat td, table.heat th {{ text-align:center; padding:4px 2px; border-radiu
 table.heat th {{ color:var(--ink2); font-weight:500; }}
 td.year {{ font-weight:600; }} td.empty {{ background:transparent; }}
 table.fp {{ font:12px ui-monospace,monospace; }} table.fp td {{ padding:2px 8px 2px 0; }}
-.warn {{ font-weight:600; }}
+.warn {{ font-weight:600; }} .hint {{ color:var(--ink2); cursor:help; }}
 """
 
 SCRIPT = """
@@ -301,10 +301,40 @@ document.querySelectorAll('svg[data-fmt]').forEach(function (svg) {
 """
 
 
+HINTS = {
+    "Retorno total": "Quanto o dinheiro cresceu no período, sem contar aportes e saques.",
+    "Retorno ao ano": "Crescimento médio por ano, com juros compostos.",
+    "Volatilidade": "Quanto o resultado sobe e desce de um dia para o outro, expresso ao ano.",
+    "Sharpe": "Sharpe: retorno por unidade de oscilação (acima de 1 é bom). Sortino: igual, "
+    "mas só conta as quedas. Calmar: retorno ao ano dividido pela queda máxima.",
+    "Queda máxima": "A maior perda a partir de um pico, antes de voltar a ele.",
+    "Maior tempo": "Quanto tempo o patrimônio ficou abaixo de um pico anterior.",
+    "Ulcer": "Junta a profundidade e a duração das quedas. Menor = menos sofrimento.",
+    "Perda diária": "VaR: perda de um dia que só é superada nos piores dias. "
+    "CVaR: a perda média nesses piores dias.",
+    "Idem em 1%": "Igual à linha de cima, olhando só o 1% de piores dias.",
+    "Assimetria": "Assimetria negativa = quedas raras e grandes. Curtose alta = dias extremos "
+    "mais comuns que o normal. Tail ratio acima de 1 = dias extremos bons maiores que os ruins.",
+    "Tempo posicionado": "Parte do tempo com dinheiro aplicado no ativo.",
+    "Beta": "Beta: quanto o resultado anda quando a referência anda 1%. "
+    "Correlação: o quanto andam juntos (1 = sempre).",
+    "Retorno ponderado": "XIRR: retorno ao ano que considera quando e quanto foi aportado.",
+    "Payoff": "Payoff: ganho médio / perda média. "
+    "Profit factor: soma dos ganhos / soma das perdas.",
+    "Giro": "Quantas vezes o patrimônio foi comprado e vendido por ano. Mais giro = mais custo.",
+}
+
+
+def _hint(line: str) -> str:
+    return next((text for key, text in HINTS.items() if line.startswith(key)), "")
+
+
 def _list(lines: Sequence[str]) -> str:
     items = "".join(
-        f'<li class="{"warn" if line.startswith("ATENÇÃO") else ""}">'
-        f"{html.escape(line.replace('   ', ' · '))}</li>"
+        f'<li class="{"warn" if line.startswith("ATENÇÃO") else ""}"'
+        f' title="{html.escape(_hint(line))}">'
+        f"{html.escape(line.replace('   ', ' · '))}"
+        f"{' <span class="hint">ⓘ</span>' if _hint(line) else ''}</li>"
         for line in lines
     )
     return f'<ul class="metrics">{items}</ul>'
@@ -350,7 +380,7 @@ def render(report: Report) -> str:
 <body>
 <h1>{html.escape(report.title)}</h1>
 <p class="sub">Gerado em {report.generated_at:%Y-%m-%d %H:%M} UTC.
-Passe o mouse nos gráficos para ver os valores.</p>
+Passe o mouse nos gráficos para ver os valores e nos ⓘ para ver o que cada número quer dizer.</p>
 <div class="card">{equity_chart}</div>
 <h2>Quedas</h2>
 <div class="card">{dd_chart}</div>
@@ -401,9 +431,13 @@ def report_json(report: Report) -> dict[str, object]:
 
 
 def write_report(report: Report, folder: Path) -> Path:
-    """Write ``<time>_<run id>.html`` and the matching ``.json``; returns the HTML path."""
+    """Write ``<run id>.html`` and the matching ``.json``; returns the HTML path.
+
+    Re-running the same configuration, data, code and parameters gives the same run
+    id, so the files are replaced instead of piling up identical copies.
+    """
     folder.mkdir(parents=True, exist_ok=True)
-    stem = f"{report.generated_at:%Y%m%dT%H%M%SZ}_{report.fingerprints.run_id(report.params)}"
+    stem = report.fingerprints.run_id(report.params)
     page = folder / f"{stem}.html"
     page.write_text(render(report), encoding="utf-8")
     (folder / f"{stem}.json").write_text(

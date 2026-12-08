@@ -109,6 +109,7 @@ def test_render_has_everything_and_escapes_text() -> None:
     assert "Retorno por mês" in page
     assert "Beta ao BTCUSDT: 1,00 · Correlação: 1,00" in page
     assert "Conferência independente" in page
+    assert 'title="Sharpe: retorno por unidade de oscilação' in page
     assert "<script src" not in page  # self-contained: works offline
     bare = hr.render(replace(report(), checks=()))
     assert "Conferência independente" not in bare
@@ -117,7 +118,9 @@ def test_render_has_everything_and_escapes_text() -> None:
 def test_write_report(tmp_path: Path) -> None:
     page = hr.write_report(report(), tmp_path / "out")
     run_id = FP.run_id(report().params)
-    assert page.name == f"20261208T180000Z_{run_id}.html"
+    assert page.name == f"{run_id}.html"
+    assert hr.write_report(report(), tmp_path / "out") == page  # same run: replaced
+    assert len(list((tmp_path / "out").iterdir())) == 2
     data = json.loads(page.with_suffix(".json").read_text(encoding="utf-8"))
     assert data["run_id"] == run_id
     assert data["fingerprints"]["commit"] == "abc123def456"
