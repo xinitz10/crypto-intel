@@ -94,7 +94,7 @@ from crypto_intel.reporting.metrics import (
     xirr,
     years_between,
 )
-from crypto_intel.reporting.registry import Entry, RegistryError, trial_counts
+from crypto_intel.reporting.registry import Entry, RegistryError, repeats, trial_counts
 from crypto_intel.reporting.registry import metric as registry_metric
 from crypto_intel.reporting.registry import record as record_run
 from crypto_intel.reporting.registry import verify as verify_registry
@@ -868,8 +868,16 @@ def backtest_metrics(
         prices = _close_points(source)
         bench_prices = _close_points(bench)
     except MissingDataError as exc:
-        _record_failure(params, str(exc))
-        typer.echo(f"ERRO: {exc}. Rode antes: ci universe bars --interval {interval.value}")
+        trials = _record_failure(params, str(exc))
+        typer.echo(f"ERRO: {exc}.")
+        typer.echo(
+            "Escolha um período dentro dos dados guardados ou baixe mais com: "
+            f"ci universe bars --interval {interval.value}"
+        )
+        typer.echo(
+            f"Esta execução que falhou também foi registrada: tentativa nº {trials}"
+            f" de '{DEMO_STRATEGY}'"
+        )
         raise typer.Exit(code=1) from exc
     curve = result.equity_curve
     eq = equity_metrics(curve)
@@ -944,8 +952,8 @@ def backtest_metrics(
     typer.echo(f"Execução (run id): {run_id}  commit {fingerprints.commit}")
 
 
-def _record_failure(params: dict[str, str], error: str) -> None:
-    record_run(
+def _record_failure(params: dict[str, str], error: str) -> int:
+    return record_run(
         Entry(
             recorded_at=SystemClock().now(),
             strategy=DEMO_STRATEGY,
@@ -972,16 +980,17 @@ def research_registry(
         typer.echo("Registro vazio: rode um backtest (ex.: ci backtest metrics).")
         return
     typer.echo(
-        f"{'Quando (UTC)':<17} {'Estratégia':<16} {'Par':<9} {'Situação':<8} "
+        f"{'Quando (UTC)':<17} {'Estratégia':<18} {'Par':<9} {'Situação':<10} "
         f"{'CAGR':>7} {'Sharpe':>7} {'Queda':>7}  run id"
     )
-    for e in entries[-last:]:
+    shown = list(zip(entries, repeats(entries), strict=True))[-last:]
+    for e, repeated in shown:
         params = e["params"]
         pair = str(params.get("par", "")) if isinstance(params, dict) else ""  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
         cagr, sharpe, dd = (registry_metric(e, k) for k in ("cagr", "sharpe", "max_drawdown"))
         typer.echo(
-            f"{str(e['recorded_at'])[:16].replace('T', ' '):<17} {e['strategy']!s:<16} "
-            f"{pair:<9} {e['status']!s:<8} "
+            f"{str(e['recorded_at'])[:16].replace('T', ' '):<17} {e['strategy']!s:<18} "
+            f"{pair:<9} {str(e['status']) + (' (rep.)' if repeated else ''):<10} "
             f"{'-' if cagr is None else pt(cagr * 100, 1) + '%':>7} "
             f"{'-' if sharpe is None else pt(sharpe):>7} "
             f"{'-' if dd is None else pt(dd * 100, 1) + '%':>7}  {e['run_id'] or '-'}"
@@ -990,6 +999,10 @@ def research_registry(
     typer.echo(f"Total de execuções registradas: {len(entries)} (registro íntegro)")
     for name, count in trial_counts(entries).items():
         typer.echo(f"Tentativas distintas de '{name}': {count}")
+    if any(repeats(entries)):
+        typer.echo(
+            "(rep.) = repetição exata de uma execução anterior: não conta como nova tentativa"
+        )
 
 
 RISK_CHECK_LABELS = {

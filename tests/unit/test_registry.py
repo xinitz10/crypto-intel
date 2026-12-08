@@ -72,6 +72,41 @@ def test_tampering_is_detected(tmp_path: Path) -> None:
         reg.verify(tmp_path)
 
 
+def test_cutting_the_end_is_detected(tmp_path: Path) -> None:
+    for par in ("A", "B", "C"):
+        reg.record(entry(par=par), tmp_path)
+    path = tmp_path / reg.JSONL
+    lines = path.read_text(encoding="utf-8").splitlines()
+    path.write_text("\n".join(lines[:2]) + "\n", encoding="utf-8")  # last line removed
+    with pytest.raises(reg.RegistryError, match="apagadas do fim"):
+        reg.verify(tmp_path)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    assert len(reg.verify(tmp_path)) == 3
+    head = tmp_path / reg.HEAD
+    saved = head.read_text(encoding="utf-8")
+    head.unlink()
+    with pytest.raises(reg.RegistryError, match="âncora"):
+        reg.verify(tmp_path)
+    head.write_text("nope", encoding="utf-8")
+    with pytest.raises(reg.RegistryError, match="JSON"):
+        reg.verify(tmp_path)
+    head.write_text("[]", encoding="utf-8")
+    with pytest.raises(reg.RegistryError, match="objeto"):
+        reg.verify(tmp_path)
+    head.write_text(saved, encoding="utf-8")
+    assert len(reg.verify(tmp_path)) == 3
+
+
+def test_repeats() -> None:
+    rows = [
+        {"strategy": "s", "trial_key": "a"},
+        {"strategy": "s", "trial_key": "b"},
+        {"strategy": "s", "trial_key": "a"},
+        {"strategy": "t", "trial_key": "a"},
+    ]
+    assert reg.repeats(rows) == [False, False, True, False]
+
+
 def test_trial_key_ignores_run_details() -> None:
     a = entry()
     b = reg.Entry(T, a.strategy, a.params, "falhou", fingerprints={"data_hash": "d1"})

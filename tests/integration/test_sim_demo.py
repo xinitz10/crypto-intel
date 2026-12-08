@@ -156,11 +156,14 @@ def test_cli_metrics(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "tentativa nº 1 " in quiet.output  # same run: still one attempt
     other = runner.invoke(cli.app, [*args, "--benchmark", "ETHUSDT"])
     assert other.exit_code == 1
-    assert "Rode antes" in other.output
+    assert "sem candles de 1h de BINANCE:ETHUSDT" in other.output
+    assert "(nenhum dado guardado)" in other.output
+    assert "também foi registrada: tentativa nº 2" in other.output
     listing = runner.invoke(cli.app, ["research", "registry"])
     assert listing.exit_code == 0, listing.output
     assert "Total de execuções registradas: 4 (registro íntegro)" in listing.output
     assert "falhou" in listing.output  # the failed run is registered too
+    assert "ok (rep.)" in listing.output
     assert "Tentativas distintas de 'comprar-e-segurar': 2" in listing.output
     registry = tmp_path / "research" / "registry.jsonl"
     registry.write_text(registry.read_text(encoding="utf-8").splitlines()[1] + "\n")
