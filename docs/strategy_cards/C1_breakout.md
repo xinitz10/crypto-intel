@@ -55,3 +55,6 @@ Abandonar ou reformular se, depois dos custos e fora da amostra:
 - o resultado médio por operação for ≤ 0 ou o Sharpe < 0,5;
 - o custo passar de 30% do resultado antes dos custos;
 - o Deflated Sharpe ficar abaixo de 95% ou o PBO acima de 20% (`ci research validate`).
+
+## Histórico
+- 2026-12-08: primeira rodada com dados reais saiu errada por um defeito do simulador (a posição era reajustada a cada vela conforme a saída móvel subia, gerando ordens pequenas e taxas de 83% do resultado). Corrigido no commit 7725966: a C1 define o tamanho só na entrada. Como é correção de defeito, e não mudança de regra ou parâmetro, continua sendo a versão 1 e a mesma tentativa no registro de experimentos (o registro guarda as duas execuções, com run ids diferentes).
