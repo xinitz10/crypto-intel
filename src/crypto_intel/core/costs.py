@@ -4,10 +4,16 @@ All three are paid on every order. For a market order of ``notional`` USDT:
 
 * fee = notional x taker rate (maker rate for orders that rest in the book);
 * half spread = notional x spread / 2 (crossing from mid to the best price);
-* slippage = notional x 0.5 x (notional / depth_1pct) x 1% x ``impact_factor``.
-  If the book held ``depth_1pct`` USDT spread evenly over the 1% band, an order of that
-  size would move the price by the whole 1% and pay on average half of it. Real books
-  are thinner near the top; the calibration report compares this with real books.
+* slippage = notional x max(linear, square root), with
+  linear = 0.5 x (notional / depth_1pct) x 1%: if the book held ``depth_1pct`` USDT spread
+  evenly over the 1% band, an order of that size would move the price by the whole 1% and
+  pay on average half of it; and
+  square root = 0.2 x sqrt(notional / depth_1pct) x 1%: real books are thinner near the
+  top than an even spread, so small orders pay more than the linear rule says.
+  The 0.2 came from the first calibration (13 real books, 2026-12-08, 100 to 20,000
+  USDT): with it the model never charged less than the real book; with the linear rule
+  alone it undercharged in 16 of 65 cases (up to 2.7x). One snapshot only: re-check it
+  with ``ci backtest costs`` as more books are stored.
 
 Unknown spread or depth for a symbol falls back to deliberately pessimistic defaults.
 ``cost_to_risk`` = round-trip cost / money at risk; SPEC §0 rejects trades above 0.20.
@@ -86,6 +92,7 @@ class CostModel:
     default_spread_bps: Decimal = Decimal(10)  # the universe's maximum
     default_depth_1pct: Decimal = Decimal(50_000)  # the universe's minimum
     impact_factor: Decimal = Decimal(1)
+    sqrt_coefficient: Decimal = Decimal("0.2")
 
     def estimate(self, symbol: str, notional: Decimal, *, maker: bool = False) -> CostEstimate:
         """Cost of one order. A maker order pays the maker fee and no spread or slippage
@@ -98,7 +105,9 @@ class CostModel:
         depth = self.depth_1pct.get(symbol, self.default_depth_1pct)
         if depth <= ZERO:
             raise ValueError(f"depth for {symbol} must be positive")
-        slippage = notional * HALF * (notional / depth) * BAND * self.impact_factor
+        share = notional / depth
+        rate = max(HALF * share, self.sqrt_coefficient * share.sqrt()) * BAND
+        slippage = notional * rate * self.impact_factor
         return CostEstimate(notional * self.fees.taker, notional * spread * HALF, slippage)
 
     def round_trip(self, symbol: str, notional: Decimal) -> CostEstimate:

@@ -129,7 +129,17 @@ def test_cli_ledger_demo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     )
     merge_bars(tmp_path, "BINANCE:BTCUSDT", BarInterval.D1, bars)
     result = CliRunner().invoke(
-        cli.app, ["backtest", "ledger-demo", "--start", "2026-10", "--end", "2026-11"]
+        cli.app,
+        [
+            "backtest",
+            "ledger-demo",
+            "--start",
+            "2026-10",
+            "--end",
+            "2026-11",
+            "--fee-rate",
+            "0.001",
+        ],
     )
     assert result.exit_code == 0, result.output
     # 1000 / (50000 * 1.001) = 0.01998 BTC; buy 999 + fee 0,999; sell 1.198,80 - fee 1,1988
@@ -138,5 +148,10 @@ def test_cli_ledger_demo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     assert "Taxas pagas:       2,20 USDT" in result.output
     assert "Resultado:         197,60 USDT" in result.output
     assert "Contas fecham (caixa - capital = resultado; diário confere): sim" in result.output
+    monkeypatch.chdir(Path(__file__).resolve().parents[2])
+    default_fee = CliRunner().invoke(
+        cli.app, ["backtest", "ledger-demo", "--start", "2026-10", "--end", "2026-11"]
+    )
+    assert "Taxa por operação: 0,075%" in default_fee.output  # same table as the cost model
     missing = CliRunner().invoke(cli.app, ["backtest", "ledger-demo", "--symbol", "XYZUSDT"])
     assert missing.exit_code == 1

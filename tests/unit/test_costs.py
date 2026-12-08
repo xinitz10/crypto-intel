@@ -35,22 +35,28 @@ def test_taker_order_cost_by_hand() -> None:
     cost = model.estimate("BTCUSDT", D(1000))
     assert cost.fee == D("0.75")  # 0.075%
     assert cost.half_spread == D("0.01")  # 1000 x 0.2 bps / 2
-    assert cost.slippage == D("0.0025")  # 1000 x 0.5 x (1000 / 2,000,000) x 1%
-    assert cost.total == D("0.7625")
+    # linear: 1000 x 0.5 x (1000 / 2,000,000) x 1% = 0.0025
+    # square root: 1000 x 0.2 x sqrt(0.0005) x 1% = 0.04472... (wins for a small order)
+    assert round(cost.slippage, 5) == D("0.04472")
+    assert round(cost.total, 4) == D("0.8047")
 
 
 def test_unknown_symbol_is_pessimistic() -> None:
     model = CostModel(FEES)
     cost = model.estimate("NEWUSDT", D(1000))
     assert cost.half_spread == D("0.5")  # 10 bps / 2: the universe's maximum
-    assert cost.slippage == D("0.1")  # 50k USDT within 1%: the universe's minimum
+    # 50k USDT within 1% (the universe's minimum): 1000 x 0.2 x sqrt(0.02) x 1%
+    assert round(cost.slippage, 4) == D("0.2828")
 
 
 def test_slippage_grows_faster_than_size() -> None:
     model = CostModel(FEES)
     small = model.estimate("X", D(1000)).slippage
     big = model.estimate("X", D(10_000)).slippage
-    assert big == small * 100  # 10x the size, 100x the slippage (10x per unit)
+    huge = model.estimate("X", D(20_000)).slippage
+    assert big > small * 10  # more per unit as the order grows
+    assert big == D(10)  # large orders follow the linear rule: 10k x 0.5 x 0.2 x 1%
+    assert huge == big * 4
 
 
 def test_maker_and_round_trip() -> None:

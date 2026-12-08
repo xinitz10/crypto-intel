@@ -57,8 +57,10 @@ def test_calibration_report(tmp_path: Path) -> None:
     place(tmp_path, "20261208T050000Z_THINUSDT_1000_cccccccccccc.json", thin)
     place(tmp_path, "20261207T050000Z_THINUSDT_5000_dddddddddddd.json", b"{}")  # older
     place(tmp_path, "notes.json", b"{}")
+    old_name = "20261208T040000Z_OLDUSDT_100.json"  # written before names carried a hash
+    place(tmp_path, old_name, thin)
     files = latest_depth_files(tmp_path)
-    assert sorted(files) == ["PEPEUSDT", "THINUSDT"]
+    assert sorted(files) == ["OLDUSDT", "PEPEUSDT", "THINUSDT"]
     assert files["THINUSDT"].name.startswith("20261208T050000Z_THINUSDT_1000")
 
     report = calibrate(CLOCK, root=tmp_path)
@@ -69,6 +71,7 @@ def test_calibration_report(tmp_path: Path) -> None:
     small = pepe.row(0, named=True)
     assert small["real_bps"] == pytest.approx(13.95, abs=0.01)
     assert small["ratio"] is not None and small["ratio"] <= 1.0  # model never cheaper here
+    assert all(r is None or r <= 1.0 for r in report.table["ratio"].to_list())
     text = report.path.read_text(encoding="utf-8")
     assert "| THINUSDT |" in text and "livro lido insuficiente" in text
     assert "20.000" in text  # pt-BR thousands
@@ -83,7 +86,8 @@ def test_cli_costs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, repo_root: P
     assert empty.exit_code == 1
     assert "taker 0,075%" in empty.output
     # 1000 USDT round trip with default (pessimistic) spread/depth: 2 x (0.75 + 0.5 + 0.1)
-    assert "custo 2,70 USDT para um risco de 50,00 USDT (custo/risco 0,05" in empty.output
+    # 2 x (0.75 fee + 0.50 half spread + 0.2828 slippage) = 3.07
+    assert "custo 3,07 USDT para um risco de 50,00 USDT (custo/risco 0,06" in empty.output
     shutil.copytree(FIXTURES, tmp_path / "unused")  # unrelated files are ignored
     place(tmp_path, "20261208T053000Z_PEPEUSDT_100_aaaaaaaaaaaa.json", PEPE.read_bytes())
     result = runner.invoke(cli.app, ["backtest", "costs"])

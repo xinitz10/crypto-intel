@@ -565,7 +565,9 @@ def backtest_ledger_demo(
     start: str = typer.Option("2023-01", help="Mês da compra, formato AAAA-MM"),
     end: str = typer.Option("2026-11", help="Mês da venda, formato AAAA-MM"),
     capital: str = typer.Option("1000", help="Capital em USDT"),
-    fee_rate: str = typer.Option("0.001", help="Taxa por operação (0.001 = 0,1%)"),
+    fee_rate: str = typer.Option(
+        "", help="Taxa por operação (0.001 = 0,1%); vazio = taker de configs/fees"
+    ),
 ) -> None:
     """Compra no primeiro candle e vende no último, mostrando a contabilidade."""
     first = _parse_month(start)
@@ -579,7 +581,8 @@ def backtest_ledger_demo(
         typer.echo(f"ERRO: {exc}. Rode antes: ci universe build")
         raise typer.Exit(code=1) from exc
     buy_bar, sell_bar = bars[0], bars[-1]
-    rate = Decimal(fee_rate)
+    rate = Decimal(fee_rate) if fee_rate else load_fee_schedule(DEFAULT_FEES).taker
+    typer.echo(f"Taxa por operação: {pt(float(rate) * 100, 3)}%")
     ledger = Ledger(SleeveId.MEDIUM)
     ledger.deposit(buy_bar.available_time, "USDT", Decimal(capital))
     qty = (ledger.cash / (buy_bar.close * (1 + rate))).quantize(Decimal("0.00001"), "ROUND_DOWN")

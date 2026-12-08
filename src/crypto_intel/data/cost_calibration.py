@@ -25,7 +25,8 @@ from crypto_intel.data.storage import atomic_write_bytes, data_dir
 
 SIZES = (Decimal(100), Decimal(500), Decimal(1_000), Decimal(5_000), Decimal(20_000))
 _NAME = re.compile(
-    r"^(?P<stamp>\d{8}T\d{6}Z)_(?P<symbol>[A-Z0-9]+)_(?P<limit>\d+)_[0-9a-f]+\.json$"
+    # older files (before 2026-12-08 afternoon) have no content hash at the end
+    r"^(?P<stamp>\d{8}T\d{6}Z)_(?P<symbol>[A-Z0-9]+)_(?P<limit>\d+)(?:_[0-9a-f]+)?\.json$"
 )
 
 
