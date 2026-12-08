@@ -14,6 +14,7 @@ from crypto_intel.core.clock import SimulatedClock
 from crypto_intel.data.connectors.binance_market import BinanceBannedError, BinanceMarketClient
 from crypto_intel.data.ingest.binance_market import (
     latest_symbol_rules,
+    median_liquidity,
     snapshot_liquidity,
     snapshot_symbol_rules,
 )
@@ -143,10 +144,36 @@ def test_cli_universe_check(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
         return client([])
 
     monkeypatch.setattr(cli, "BinanceMarketClient", fake_client)
-    result = CliRunner().invoke(cli.app, ["universe", "check"])
+    result = CliRunner().invoke(cli.app, ["universe", "check", "--samples", "3", "--pause", "0"])
     # PEPE's one-tick spread (~27.9 bps) is above the 10 bps limit -> exit code 2
     assert result.exit_code == 2, result.output
     assert "Universo de 2026-12 conferido ao vivo (2 pares" in result.output
     assert "BTCUSDT" in result.output
     assert "REPROVADO: spread 27.9 bps > 10" in result.output
     assert "Aprovados: 1 de 2" in result.output
+    assert "0.11 bps" in result.output  # 1 dollar on ~90,000
+
+
+def test_median_of_samples_ignores_one_bad_reading(tmp_path: Path) -> None:
+    wide = {"bids": [["99.00", "1000"]], "asks": [["101.00", "1000"]]}  # 200 bps once
+    tight = {"bids": [["99.99", "1000"]], "asks": [["100.01", "1000"]]}  # 2 bps
+    books = [wide, tight, tight]
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=books.pop(0))
+
+    sampler = BinanceMarketClient(
+        client=httpx.Client(transport=httpx.MockTransport(handler)), base_url="https://api.test"
+    )
+    result = median_liquidity(
+        sampler,
+        CLOCK,
+        ["XUSDT"],
+        min_depth_usdt=Decimal(0),
+        samples=3,
+        pause_seconds=0,
+        root=tmp_path,
+    )
+    snap = result["XUSDT"].snapshot
+    assert snap is not None
+    assert round(snap.spread_bps) == 2

@@ -30,3 +30,9 @@ def test_truncated_book_is_flagged() -> None:
 def test_empty_book_fails() -> None:
     with pytest.raises(EmptyBookError):
         measure("X", {"bids": [], "asks": [["1", "1"]]})
+
+
+def test_real_btc_tick_spread_is_tiny() -> None:
+    # BTCUSDT tick is 0.01: one tick on ~90,000 is ~0.0011 bps (shown as "<0.01 bps")
+    snap = measure("BTCUSDT", {"bids": [["90000.00", "1"]], "asks": [["90000.01", "1"]]})
+    assert snap.spread_bps < Decimal("0.01")

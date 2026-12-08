@@ -72,7 +72,7 @@ Pendências do universo (auditoria de 2026-12-08, SPEC §6.2):
 - candles de 1h existem só para BTCUSDT; o portão da Fase 1 (F1.07) exige o universo inteiro.
 
 ### Próximas entregas da Fase 1
-3b. ✅ (aguardando teste ao vivo no PC do Fellipe) Regras por par via exchangeInfo (F1.05: passo de preço, lote, valor mínimo, em Decimal), spread/profundidade e renomeações de token.
+3b. ✅ Testado ao vivo no PC do Fellipe em 2026-12-08: 3.763 pares lidos; 11 de 13 aprovados (PEPE 27,7 bps e ENA 11,1 bps reprovados por spread, ambos limitados pelo tamanho do passo de preço). Depois do teste, o `check` passou a medir 3 vezes e usar a mediana. Regras por par via exchangeInfo (F1.05: passo de preço, lote, valor mínimo, em Decimal), spread/profundidade e renomeações de token.
 3c. Candles de 1h para todos os ativos que já passaram pelo universo.
 4. Relatório de qualidade (inclui os problemas acima).
 5. WebSockets, reparo de gaps e gravação contínua.

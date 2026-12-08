@@ -17,7 +17,7 @@ from crypto_intel.core.market import BarInterval, instrument_id
 from crypto_intel.data.connectors.binance_market import BinanceMarketClient
 from crypto_intel.data.connectors.binance_vision import BinanceVisionClient
 from crypto_intel.data.connectors.binance_vision_listing import BinanceVisionLister
-from crypto_intel.data.ingest.binance_market import snapshot_liquidity, snapshot_symbol_rules
+from crypto_intel.data.ingest.binance_market import median_liquidity, snapshot_symbol_rules
 from crypto_intel.data.ingest.binance_vision import (
     EXCHANGE,
     DatasetSummary,
@@ -339,7 +339,11 @@ def _stored_daily_symbols() -> list[str]:
 
 
 @universe_app.command("check")
-def universe_check(config: Path = DEFAULT_UNIVERSE_CONFIG) -> None:
+def universe_check(
+    config: Path = DEFAULT_UNIVERSE_CONFIG,
+    samples: int = typer.Option(3, min=1, max=10, help="Quantas medições por ativo"),
+    pause: float = typer.Option(5.0, min=0, help="Segundos entre medições"),
+) -> None:
     """Confere AO VIVO o universo mais recente: regras de cada par, spread e profundidade."""
     _setup("universe_check", "ALL")
     cfg = load_universe_config(config)
@@ -353,8 +357,14 @@ def universe_check(config: Path = DEFAULT_UNIVERSE_CONFIG) -> None:
     client = BinanceMarketClient()
     clock = SystemClock()
     rules = {r.symbol: r for r in snapshot_symbol_rules(client, clock)}
-    liquidity = snapshot_liquidity(
-        client, clock, symbols, min_depth_usdt=Decimal(str(cfg.min_depth_usdt_1pct))
+    typer.echo(f"Medindo o livro de ofertas {samples} vez(es); leva alguns segundos...")
+    liquidity = median_liquidity(
+        client,
+        clock,
+        symbols,
+        min_depth_usdt=Decimal(str(cfg.min_depth_usdt_1pct)),
+        samples=samples,
+        pause_seconds=pause,
     )
     typer.echo(f"Universo de {when:%Y-%m} conferido ao vivo ({len(rules)} pares lidos na Binance)")
     typer.echo(f"{'Ativo':<12} {'Spread':>9} {'Profund. ±1%':>16} {'Ordem mín.':>11}  Resultado")
@@ -372,7 +382,11 @@ def universe_check(config: Path = DEFAULT_UNIVERSE_CONFIG) -> None:
             cfg=cfg,
         )
         approved += check.passes
-        spread = f"{snap.spread_bps:.2f} bps" if snap else "-"
+        spread = "-"
+        if snap:
+            spread = (
+                "<0.01 bps" if snap.spread_bps < Decimal("0.01") else f"{snap.spread_bps:.2f} bps"
+            )
         depth = f"{snap.depth_1pct:,.0f}" if snap else "-"
         if snap and snap.truncated:
             depth = f">={depth}"
@@ -380,5 +394,9 @@ def universe_check(config: Path = DEFAULT_UNIVERSE_CONFIG) -> None:
         verdict = "aprovado" if check.passes else "REPROVADO: " + "; ".join(check.reasons)
         typer.echo(f"{symbol:<12} {spread:>9} {depth:>16} {minimum:>11}  {verdict}")
     typer.echo(f"Aprovados: {approved} de {len(symbols)}")
+    typer.echo(
+        "Spread: mediana das medições. '>=' na profundidade: o livro lido não chegou a 1% do "
+        "preço, então o valor real é maior."
+    )
     if approved < len(symbols):
         raise typer.Exit(code=2)
