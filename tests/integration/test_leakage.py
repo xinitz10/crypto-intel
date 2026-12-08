@@ -1,5 +1,6 @@
 """Anti-leakage test (F2.14): scrambling the future must not change the past."""
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -31,7 +32,7 @@ def source(root: Path, bench: Benchmark = Benchmark.FIFTY_FIFTY) -> HistoricalBa
     return HistoricalBarSource(list(instruments_for(bench, "BINANCE")), H1, START, END, root)
 
 
-def bench_run(root: Path, bench: Benchmark):  # noqa: ANN201
+def bench_run(root: Path, bench: Benchmark) -> Callable[[HistoricalBarSource], Trace]:
     rules = latest_symbol_rules(root)
     costs = CostModel(load_fee_schedule(FEES))
 
