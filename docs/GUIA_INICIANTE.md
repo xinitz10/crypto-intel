@@ -59,7 +59,12 @@ Para baixar o repositório privado, a forma mais simples é o GitHub CLI:
 sudo apt install -y gh
 gh auth login
 ```
-Escolha: **GitHub.com → HTTPS → Login with a web browser** e siga o código que aparece.
+Escolha: **GitHub.com → HTTPS → Yes → Login with a web browser**.
+
+- Ele mostra um código (ex.: `7E5D-6DA1`). **Anote; não use Ctrl+C** (no terminal, Ctrl+C cancela o comando).
+- Aperte Enter. O Ubuntu não consegue abrir o navegador sozinho e mostra um aviso; é normal. **Deixe o terminal esperando.**
+- No navegador do Windows, abra `github.com/login/device`, digite o código e autorize.
+- Volte ao terminal e espere `✓ Logged in as ...`. Confira com `gh auth status`.
 
 ---
 
@@ -100,7 +105,7 @@ nano .env        # troque change-me por uma senha sua; salve com Ctrl+O, Enter, 
 docker compose up -d postgres
 docker compose ps
 ```
-✅ A coluna STATUS do `postgres` mostra `healthy` (pode levar uns 20 segundos).
+✅ A coluna STATUS do `postgres` mostra `healthy`. Logo após subir aparece `health: starting`; espere uns 20 segundos e rode `docker compose ps` de novo.
 
 Para desligar: `docker compose down` (os dados ficam guardados).
 
@@ -112,7 +117,7 @@ Para desligar: `docker compose down` (os dados ficam guardados).
 
 | Termo | Explicação curta |
 |---|---|
-| Terminal | Janela onde você digita comandos. |
+| Terminal | Janela onde você digita comandos. Ctrl+C cancela; para copiar use Ctrl+Shift+C, para colar Ctrl+Shift+V ou botão direito. |
 | Repositório (repo) | A pasta do projeto com todo o histórico de mudanças. |
 | Commit | Uma "foto" das mudanças, com uma mensagem dizendo o que mudou. |
 | Branch | Uma linha paralela de trabalho; `main` é a principal. |

@@ -17,7 +17,7 @@
 | F0.15 config pydantic + config_hash | ✅ | `uv run ci config check` |
 | F0.16 Clock + proibição de `datetime.now()` | ✅ | teste de arquitetura TID251 |
 | F0.17 logging JSON com correlation_id | ✅ | `tests/unit/test_logging.py` |
-| F0.18 Docker Compose (Postgres) | ⚠ parcial | `docker compose config` válido; **subida não testada** (sem Docker no ambiente do agente). Testar no WSL2. |
+| F0.18 Docker Compose (Postgres) | ✅ | Postgres `healthy` no WSL2 do Fellipe (2026-12-08); `make check` 19 passed no PC dele |
 | F0.19 CLAUDE.md + PROGRESS.md | ✅ | este arquivo |
 | F0.20 DATA_SOURCES.md | ⚠ v0 | fontes Binance verificadas; demais marcadas "a verificar" |
 | F0.21 COMPLIANCE.md | ⚠ v0 | pontos em aberto para validar com contador |
@@ -25,5 +25,4 @@
 | F0.23 moeda de caixa + isolamento do capital | ⏳ | decisão do Fellipe |
 
 ## Próximos passos
-1. Fellipe: seguir `docs/GUIA_INICIANTE.md` (instalar o ambiente, rodar `make check` e subir o Postgres).
-2. Concluir F0.20–F0.23 e fechar a Fase 0 com aprovação.
+1. Concluir F0.20–F0.23 e fechar a Fase 0 com aprovação.
