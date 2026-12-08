@@ -7,6 +7,7 @@ perfil:
 
 capital:
   moeda_base: BRL
+  moeda_de_caixa: USDT                       # DECISIONS_LOG #1: pares e caixa em USDT, com monitor de depeg
   capital_inicial_alocado: 10000
   divisao_por_horizonte:
     longo: 0.20

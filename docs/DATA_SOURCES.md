@@ -1,4 +1,4 @@
-# DATA_SOURCES.md — v0 (2026-12-08)
+# DATA_SOURCES.md — v1 (2026-12-08)
 
 Orçamento: **US$ 0/mês** (`dados.orcamento_mensal_apis_usd`). Só fontes gratuitas.
 Legenda: ✔ verificado nesta data (link/observação) · ⚠ a verificar na documentação oficial antes de integrar (tarefa F0.20, concluída fonte a fonte antes da fase que a usa).
@@ -9,22 +9,23 @@ Legenda: ✔ verificado nesta data (link/observação) · ⚠ a verificar na doc
 |---|---|---|---|---|---|
 | data.binance.vision (spot) | klines, aggTrades, trades (mensal/diário) | desde a listagem | download S3 | gratuito | ✔ listagem do bucket: `data/spot/monthly/{aggTrades,klines,trades}` |
 | data.binance.vision (USD-M) | klines, mark/index/premium klines, fundingRate (mensal), metrics (OI, long/short, taker ratio a cada 5 min), bookDepth, bookTicker, aggTrades, trades | fundingRate desde 2020-01; metrics desde 2020-09-01 | download S3 | gratuito | ✔ listagem + arquivo `BTCUSDT-metrics-2026-12-01` lido; **tem lacunas** (00:00 → 00:45) |
-| API REST/WS Binance spot | klines, ticker, depth, exchangeInfo, ordens | klines completos | limites por peso (headers) | gratuito | ⚠ confirmar limites de peso atuais |
+| API REST/WS Binance spot | klines, ticker, depth, exchangeInfo, ordens | klines completos | limites por peso (headers) | gratuito | ⚠ limites de peso lidos em tempo real de `exchangeInfo.rateLimits` (F1.09); filtros por símbolo em F1.05 |
+| Taxas spot Binance | maker/taker | — | — | — | ✔ Regular: 0,100%/0,100%; com BNB 0,075%/0,075% — <https://www.binance.com/en/fee/trading> → `configs/fees/binance.yaml` |
 | API Binance USD-M (pública) | OI statistics, long/short, taker volume, basis | **só 30 dias** ✔ | weight 0 nesses endpoints ✔ | gratuito | ✔ <https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Open-Interest-Statistics> |
 | CCXT | abstração REST/WS | — | — | MIT, gratuito | ✔ 4.5.96 (04/12/2026) |
 
-## 2. Fase 5 (a verificar antes de integrar)
+## 2. Fase 5 (gratuitas)
 
-| Fonte | Dados | Status |
-|---|---|---|
-| DefiLlama | stablecoins, TVL, DEX volume | ⚠ |
-| Coin Metrics community | métricas on-chain básicas (MVRV, ativos) | ⚠ termos e cobertura da camada community |
-| CoinGecko (Demo) | market cap, metadados, categorias | ⚠ limites do plano gratuito |
-| FRED / ALFRED | macro com vintages | ⚠ chave gratuita, limites |
-| Alternative.me | Fear & Greed | ⚠ |
-| mempool.space | mempool, taxas, hash rate | ⚠ |
-| Deribit (pública) | IV, DVOL, opções | ⚠ |
-| Yahoo Finance / Stooq | índices, DXY, ouro | ⚠ termos de uso (Yahoo é não oficial) |
+| Fonte | Dados | Limites / termos | Status |
+|---|---|---|---|
+| DefiLlama | stablecoins, TVL, DEX volume, yields | Hosts gratuitos `api.llama.fi`, `stablecoins.llama.fi`, `coins.llama.fi`, `yields.llama.fi`, sem chave, com rate limit não publicado; `pro-api.llama.fi` é pago | ✔ <https://api-docs.defillama.com/> |
+| Coin Metrics Community | métricas de rede e mercado (subconjunto), reference rates | `https://api.coinmetrics.io/v4`, sem chave, **10 req / 6 s por IP**; licença **CC BY-NC 4.0** (uso não comercial: OK para uso pessoal; reavaliar se virar serviço) | ✔ <https://docs.coinmetrics.io/packages/coin-metrics-community-data> (parte da documentação agora redireciona para login da Talos: monitorar) |
+| CoinGecko | market cap, categorias, metadados | Sem chave: ~5 chamadas/min por IP (pool compartilhado); chave Demo gratuita com limite maior (número não publicado na página consultada); exige atribuição ao exibir dados | ✔ parcial <https://docs.coingecko.com/docs/keyless-public-api> |
+| FRED / ALFRED | macro com vintages | Chave gratuita; 120 req/min por chave (fonte secundária) | ⚠ confirmar na documentação oficial do FRED |
+| Alternative.me | Fear & Greed diário | `https://api.alternative.me/fng/?limit=0` devolve todo o histórico; uso comercial permitido com atribuição ao lado do dado | ✔ <https://alternative.me/crypto/fear-and-greed-index/> |
+| Deribit (pública) | DVOL, IV, opções | Requisições públicas limitadas por IP; ticker/order book 1 req/s (burst 5); demais ~20 req/s (burst 100) | ✔ <https://docs.deribit.com/articles/rate-limits> |
+| mempool.space | mempool, taxas, hash rate | — | ⚠ verificar antes da Fase 5 |
+| Yahoo Finance / Stooq | índices, DXY, ouro | Yahoo não tem API oficial (termos restritivos) | ⚠ preferir FRED para DXY/juros; Stooq a verificar |
 
 ## 3. Fora do orçamento e impacto
 

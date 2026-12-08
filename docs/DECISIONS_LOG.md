@@ -4,7 +4,7 @@ Registro das decisões do Fellipe. Data: 2026-12-08.
 
 | # | Tema | Decisão | Consequência no projeto |
 |---|---|---|---|
-| 1 | Conta e moeda de caixa | Conta Binance verificada, **já com posições spot em diversos ativos**. Moeda de caixa/cotação: **a definir** no planejamento. | O sistema precisa isolar o capital alocado das posições pessoais já existentes (subconta dedicada ou contabilidade por "capital alocado" com reconciliação que ignora saldos não alocados). Moeda de caixa decidida antes da Fase 2 (F0.23). |
+| 1 | Conta e moeda de caixa | Conta Binance verificada, **já com posições spot em diversos ativos**. Moeda de caixa/cotação: **USDT** (decidido em 2026-12-08). | O sistema precisa isolar o capital alocado das posições pessoais já existentes (subconta dedicada ou contabilidade por "capital alocado" com reconciliação que ignora saldos não alocados). Operar pares em USDT; caixa em USDT com monitor de depeg (Fase 5, F5.04) e alerta prioritário. Relatórios em BRL com conversão point-in-time. |
 | 2 | Escopo do drawdown | **Aprovado:** os 15% de drawdown total valem para médio + curto; o sleeve longo tem limite próprio e não é zerado pelo kill switch global. | Atualizar `configs/risk.yaml` e o RiskEngine: `max_total_drawdown` com escopo `[medium, short]`; novo `long.max_drawdown_alert` (só alerta/pausa de novos aportes). |
 | 3 | Isenção de R$ 35 mil/mês | **Não é limite operacional por ora.** O sistema deve **avisar** quando as vendas do mês se aproximarem do teto. | Monitor `monthly_sales_brl` com alertas (ex.: 70% e 90% de R$ 35 mil) no Telegram e no relatório diário. Sem bloqueio. |
 | 4 | Onde fica o sleeve longo | **Na Binance.** | Risco de contraparte concentrado: limite por exchange, monitor de saúde da Binance com prioridade máxima e saque de lucros periódico continuam valendo. |
@@ -12,4 +12,4 @@ Registro das decisões do Fellipe. Data: 2026-12-08.
 | 6 | Perfil de programação | **Iniciante** (era avançado). | Processo de trabalho muda: explicações de conceitos de código, "Como verificar" com comandos prontos em cada entrega, `docs/GUIA_INICIANTE.md`. ADR-0002 revisada e mantida. |
 
 ## Pendências abertas
-- F0.23: definir moeda de caixa (USDT, USDC ou BRL) e como separar o capital alocado das posições pessoais (subconta recomendada).
+- F0.23: moeda de caixa definida (USDT). Falta: separar o capital alocado das posições pessoais (subconta Binance recomendada; Fellipe verificando disponibilidade).

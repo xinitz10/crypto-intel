@@ -75,3 +75,11 @@ def test_config_is_immutable(base_config_path: Path) -> None:
     cfg = load_config(base_config_path)
     with pytest.raises(ValidationError):
         cfg.capital.perda_maxima_diaria = Decimal("0.5")  # type: ignore[misc]
+
+
+def test_cash_currency_is_usdt_and_validated(base_config_path: Path) -> None:
+    assert load_config(base_config_path).capital.moeda_de_caixa == "USDT"
+    raw = _raw(base_config_path)
+    raw["capital"]["moeda_de_caixa"] = "DOGE"
+    with pytest.raises(ValidationError):
+        ProjectConfig.model_validate(raw)

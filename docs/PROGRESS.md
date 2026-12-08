@@ -19,10 +19,10 @@
 | F0.17 logging JSON com correlation_id | ✅ | `tests/unit/test_logging.py` |
 | F0.18 Docker Compose (Postgres) | ✅ | Postgres `healthy` no WSL2 do Fellipe (2026-12-08); `make check` 19 passed no PC dele |
 | F0.19 CLAUDE.md + PROGRESS.md | ✅ | este arquivo |
-| F0.20 DATA_SOURCES.md | ⚠ v0 | fontes Binance verificadas; demais marcadas "a verificar" |
+| F0.20 DATA_SOURCES.md | ✅ v1 | Binance, DefiLlama, Coin Metrics, CoinGecko, Alternative.me e Deribit verificados; FRED, mempool.space e Stooq a confirmar antes da Fase 5 |
 | F0.21 COMPLIANCE.md | ⚠ v0 | pontos em aberto para validar com contador |
-| F0.22 taxas e filtros oficiais Binance | ⏳ | depende de chamada a `exchangeInfo`/página oficial |
-| F0.23 moeda de caixa + isolamento do capital | ⏳ | decisão do Fellipe |
+| F0.22 taxas e filtros oficiais Binance | ✅ | taxas da página oficial em `configs/fees/binance.yaml`; filtros por símbolo passam a ser lidos de `exchangeInfo` na F1.05 |
+| F0.23 moeda de caixa + isolamento do capital | ⚠ parcial | caixa em USDT decidido; subconta pendente |
 
 ## Próximos passos
 1. Concluir F0.20–F0.23 e fechar a Fase 0 com aprovação.

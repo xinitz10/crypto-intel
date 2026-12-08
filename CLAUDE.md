@@ -46,7 +46,7 @@ docker compose up -d postgres
 - DD total de 15% vale para médio + curto; sleeve longo tem limite próprio.
 - Teto de R$ 35 mil/mês em vendas: só alertas (70% e 90%), sem bloqueio.
 - Sleeve longo fica na Binance. A conta tem posições pessoais: isolar o capital alocado (subconta recomendada).
-- Moeda de caixa: a definir (F0.23).
+- Caixa e pares em USDT, com monitor de depeg (2026-12-08).
 - Perfil de programação alterado para iniciante (2026-12-08).
 
 ## Status

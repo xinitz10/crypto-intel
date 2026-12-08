@@ -51,7 +51,7 @@
 
 Com os parâmetros atuais, o sleeve curto tem R$ 4.000. Risco por trade = 0,25% × 4.000 = **R$ 10**. O teto de custo é 20% do risco = **R$ 2 por trade (ida e volta)**.
 
-- Taxa spot Binance VIP 0: 0,10% maker/taker, 0,075% pagando com BNB ⚠ (fonte secundária; confirmar na página oficial de taxas na Fase 0).
+- Taxa spot Binance (Regular User): 0,10% maker/taker, 0,075% pagando com BNB ✔ (página oficial, verificada em 2026-12-08).
 - Ida e volta taker com BNB ≈ 0,15% + spread e slippage (≈ 0,02% em BTC/ETH, mais em altcoins) ⇒ ≈ **0,17% a 0,25% do notional**.
 - Notional máximo para caber em R$ 2: ≈ R$ 2 / 0,0020 = **R$ 1.000 por posição**.
 - Stop mínimo implícito: R$ 10 / R$ 1.000 = **≈ 1% de distância**.

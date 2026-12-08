@@ -68,6 +68,7 @@ class SleeveSplit(_Frozen):
 
 class CapitalConfig(_Frozen):
     moeda_base: str = Field(pattern="^(BRL|USD)$")
+    moeda_de_caixa: str = Field(pattern="^(USDT|USDC|BRL)$")  # DECISIONS_LOG #1
     capital_inicial_alocado: Annotated[Decimal, Field(gt=Decimal(0))]
     divisao_por_horizonte: SleeveSplit
     drawdown_maximo_total: Fraction

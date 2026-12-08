@@ -1,0 +1,16 @@
+# Taxas spot Binance — fonte oficial: https://www.binance.com/en/fee/trading
+# Verificado em 2026-12-08 (Regular User).
+# Filtros por símbolo (PRICE_FILTER, LOT_SIZE, NOTIONAL) NÃO ficam aqui: são lidos
+# diariamente de exchangeInfo e gravados point-in-time (tarefa F1.05).
+exchange: binance
+market: spot
+verified_at: "2026-12-08"
+source: https://www.binance.com/en/fee/trading
+tiers:
+  regular:
+    maker: "0.00100"
+    taker: "0.00100"
+    maker_with_bnb: "0.00075"
+    taker_with_bnb: "0.00075"
+active_tier: regular
+pay_fees_with_bnb: true   # SPEC §12: manter saldo mínimo de BNB só como custo operacional
