@@ -111,6 +111,8 @@ def test_cli_validate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         assert title in out
     assert "período curto demais" in out  # 10 months is not enough for walk-forward
     assert "18 variações" in out
+    assert "Conclusão:" in out
+    assert "Tentativas consideradas: 18" in out
     assert (
         not (tmp_path / "research").exists()
         or "m1-trend" not in run.invoke(cli.app, ["research", "registry"]).output

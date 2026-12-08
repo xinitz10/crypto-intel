@@ -1800,7 +1800,9 @@ def _registry_sharpes(name: str) -> tuple[int, list[float]]:
     return trials, [v / math.sqrt(365) for v in values if v is not None]
 
 
-def _validate_m1_engine(insts: list[str], t0: datetime, t1: datetime) -> list[float]:
+def _validate_m1_engine(
+    insts: list[str], t0: datetime, t1: datetime
+) -> tuple[list[float], datetime, datetime]:
     project = load_config(DEFAULT_CONFIG)
     result = run_strategy(
         M1Trend(),
@@ -1811,13 +1813,14 @@ def _validate_m1_engine(insts: list[str], t0: datetime, t1: datetime) -> list[fl
         limits=RiskLimits.from_project(project),
         capital=Decimal(4000),
     )
-    return period_returns(daily_points(result.curve))
+    days = daily_points(result.curve)
+    return period_returns(days), result.curve[0].time, result.curve[-1].time
 
 
-def _dsr_lines(rets: list[float], grid_sharpes: list[float]) -> list[str]:
+def _dsr_lines(rets: list[float], grid_sharpes: list[float]) -> tuple[list[str], bool]:
     sr, skew, kurt = moments(rets)
-    trials, past = _registry_sharpes("m1-trend")
-    trials = max(trials, 1)
+    recorded, past = _registry_sharpes("m1-trend")
+    trials = max(recorded, len(grid_sharpes), 1)
     pool = past if len(past) >= 2 else grid_sharpes
     mean = sum(pool) / len(pool)
     variance = sum((x - mean) ** 2 for x in pool) / (len(pool) - 1)
@@ -1830,25 +1833,32 @@ def _dsr_lines(rets: list[float], grid_sharpes: list[float]) -> list[str]:
         "1) Sharpe corrigido pelo número de tentativas (Deflated Sharpe)",
         f"   Sharpe da M1 no simulador: {_ann(sr)} ao ano, em {len(rets)} dias",
         f"   Chance de o Sharpe verdadeiro ser maior que zero, sem correção: {pt(psr * 100, 1)}%",
-        f"   Corrigindo pelas {trials} tentativas do registro: {pt(dsr * 100, 1)}% -> {verdict}",
-    ]
+        f"   Tentativas consideradas: {trials} (o maior entre as {recorded} do registro e as"
+        f" {len(grid_sharpes)} variações de janelas avaliadas aqui, para não ser otimista)",
+        f"   Corrigindo pelas tentativas: {pt(dsr * 100, 1)}% -> {verdict}",
+    ], dsr >= 0.95
 
 
-def _pbo_lines(matrix: list[list[float]], count: int) -> list[str]:
+def _pbo_lines(matrix: list[list[float]], count: int) -> tuple[list[str], bool]:
     res = pbo(matrix, partitions=10)
     verdict = "baixo (bom)" if res.pbo < 0.2 else "ALTO: escolher a melhor variação é quase sorte"
     return [
         "2) Probabilidade de sobreajuste (PBO)",
-        f"   {count} variações de janelas, {res.splits} divisões do período em duas metades",
+        f"   {count} variações de janelas (curtas {'/'.join(map(str, GRID_SHORT))}, médias"
+        f" {'/'.join(map(str, GRID_MID))}, longas {'/'.join(map(str, GRID_LONG))} dias;"
+        " calculadas pela triagem), "
+        f"{res.splits} divisões do período em duas metades",
         f"   Em {pt(res.pbo * 100, 0)}% das divisões, a melhor variação da 1ª metade ficou na"
         f" metade de baixo da 2ª -> {verdict}",
-    ]
+    ], res.pbo < 0.2
 
 
 def _walk_forward_lines(
     matrix: list[list[float]], grid: list[M1Params], times: list[datetime]
 ) -> list[str]:
-    title = "3) Walk-forward (escolhe a melhor variação no último ano e usa nos 3 meses seguintes)"
+    title = (
+        "3) Walk-forward (escolhe a melhor variação nos 365 dias anteriores e usa nos 90 seguintes)"
+    )
     try:
         wf = walk_forward_select(matrix, train=365, test=90)
     except ValueError:
@@ -1857,11 +1867,14 @@ def _walk_forward_lines(
     tested = [t for s in wf.splits for t in s.test]
     fixed = [matrix[t][default] for t in tested]
     picks = ", ".join(
-        f"{times[s.test[0]]:%Y-%m}: {','.join(str(n) for n in grid[c].lookbacks)}"
+        f"{times[s.test[0]]:%Y-%m-%d}: {','.join(str(n) for n in grid[c].lookbacks)}"
         for s, c in zip(wf.splits, wf.choices, strict=True)
     )
+    first = times[wf.splits[0].test[0]]
     return [
         title,
+        f"   Medido de {first:%Y-%m-%d} em diante (o primeiro ano serve só para escolher), na"
+        " triagem (peso igual), por isso não bate com o Sharpe do item 1",
         "   Sharpe fora da amostra escolhendo sempre a melhor do passado:"
         f" {_ann(moments(wf.returns)[0])}",
         "   Sharpe no mesmo período mantendo a M1 configurada (20,60,120):"
@@ -1897,7 +1910,7 @@ def research_validate(
     grid = _m1_grid()
     warm = max(g.warmup for g in grid)
     try:
-        rets = _validate_m1_engine(insts, t0, t1)
+        rets, first_day, last_day = _validate_m1_engine(insts, t0, t1)
         frame = HistoricalBarSource(insts, BarInterval.D1, t0 - timedelta(days=warm), t1).frame()
         costs = CostModel(load_fee_schedule(DEFAULT_FEES))
         side = float(costs.estimate(insts[0].split(":")[1], Decimal(1000)).total / 1000)
@@ -1906,17 +1919,23 @@ def research_validate(
         typer.echo(f"ERRO: {exc}.")
         raise typer.Exit(code=1) from exc
     grid_sharpes = [moments([row[j] for row in matrix])[0] for j in range(len(grid))]
-    typer.echo(f"Validação da M1, {t0:%Y-%m-%d} a {t1:%Y-%m-%d} (velas diárias)")
-    for block in (
-        _dsr_lines(rets, grid_sharpes),
-        _pbo_lines(matrix, len(grid)),
-        _walk_forward_lines(matrix, grid, times),
-        _bootstrap_lines(rets),
-    ):
+    typer.echo(f"Validação da M1, {first_day:%Y-%m-%d} a {last_day:%Y-%m-%d} UTC (velas diárias)")
+    dsr, dsr_ok = _dsr_lines(rets, grid_sharpes)
+    pbo_block, pbo_ok = _pbo_lines(matrix, len(grid))
+    for block in (dsr, pbo_block, _walk_forward_lines(matrix, grid, times), _bootstrap_lines(rets)):
         typer.echo("")
         for line in block:
             typer.echo(line)
     typer.echo("")
+    if dsr_ok and pbo_ok:
+        typer.echo("Conclusão: a M1 passou nas duas provas principais (Sharpe corrigido e PBO).")
+    else:
+        typer.echo(
+            "Conclusão: a M1 ainda NÃO tem evidência suficiente de que o resultado não é sorte"
+            f" (Sharpe corrigido: {'passa' if dsr_ok else 'não passa'};"
+            f" sobreajuste: {'baixo' if pbo_ok else 'alto'}). Não vale aumentar o risco com base"
+            " neste histórico."
+        )
     typer.echo(
         "Nada aqui muda a configuração nem conta como nova tentativa: só mede o que já foi testado."
     )
