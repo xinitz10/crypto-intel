@@ -66,6 +66,30 @@ def test_duplicates_rejected(vision_fixtures: Path) -> None:
         validate_bars(pl.concat([bars, bars.head(1)]), BarInterval.H1)
 
 
+def _normalize(raw: pl.DataFrame) -> pl.DataFrame:
+    return normalize_klines(
+        raw,
+        source="binance_vision",
+        instrument_id="BINANCE:BTCUSDT",
+        interval=BarInterval.H1,
+        ingest_time=INGEST,
+    )
+
+
+def test_exact_duplicate_rows_are_dropped(vision_fixtures: Path) -> None:
+    # real case: AXSUSDT-1d-2026-02 repeats one row byte-for-byte
+    raw = read_kline_zip(vision_fixtures / "BTCUSDT-1h-2025-01.zip")
+    bars = _normalize(pl.concat([raw.head(1), raw]))
+    assert bars.height == 24
+
+
+def test_conflicting_duplicate_rows_still_fail(vision_fixtures: Path) -> None:
+    raw = read_kline_zip(vision_fixtures / "BTCUSDT-1h-2025-01.zip")
+    conflicting = raw.head(1).with_columns(pl.col("close") + 1)
+    with pytest.raises(BarValidationError, match="duplicate"):
+        _normalize(pl.concat([conflicting, raw]))
+
+
 def test_inconsistent_ohlc_rejected(vision_fixtures: Path) -> None:
     bars = _bars(vision_fixtures / "BTCUSDT-1h-2025-01.zip")
     broken = bars.with_columns(pl.col("high") * 0.5)

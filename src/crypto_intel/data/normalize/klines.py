@@ -16,6 +16,7 @@ from pathlib import Path
 import polars as pl
 
 from crypto_intel.core.clock import ensure_utc
+from crypto_intel.core.logging import get_logger
 from crypto_intel.core.market import BarInterval
 from crypto_intel.data.normalize.common import epoch_to_utc, read_zip_csv_bytes
 
@@ -81,9 +82,21 @@ def normalize_klines(
     ingest_time: datetime,
     latency: timedelta = DEFAULT_AVAILABILITY_LATENCY,
 ) -> pl.DataFrame:
-    """Convert raw kline rows to the normalized bar schema and validate them."""
+    """Convert raw kline rows to the normalized bar schema and validate them.
+
+    Rows repeated byte-for-byte are dropped (seen in AXSUSDT-1d-2026-02). Rows that share an
+    ``open_time`` but differ in any value still fail validation.
+    """
     ingest_time = ensure_utc(ingest_time)
-    bars = raw.select(
+    deduped = raw.unique(maintain_order=True)
+    if deduped.height < raw.height:
+        get_logger("normalize").warning(
+            "kline_exact_duplicates_dropped",
+            instrument_id=instrument_id,
+            interval=interval.value,
+            rows=raw.height - deduped.height,
+        )
+    bars = deduped.select(
         pl.lit(source).alias("source"),
         pl.lit(instrument_id).alias("instrument_id"),
         pl.lit(interval.value).alias("interval"),

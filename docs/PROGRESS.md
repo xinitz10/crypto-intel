@@ -52,7 +52,20 @@ Verificado no PC do Fellipe em 2026-12-08: mesmo resultado (33.599 candles, 1 la
 
 Mudança de layout do raw: agora `raw/binance_vision/<mercado>/<monthly|daily>/<dataset>/...`. A pasta antiga `raw/binance_vision/spot/klines` (entrega 1) ficou órfã e pode ser ignorada.
 
+### Entrega 3 — universo point-in-time (2026-12-08)
+| Item | Status | Evidência real |
+|---|---|---|
+| Catálogo de pares (inclui deslistados) | ✅ | listagem do bucket: 776 pares USDT |
+| Regras de exclusão (`configs/universe.yaml`) | ✅ | 78 excluídos: 48 tokens alavancados, 21 stablecoins, 6 wrapped/tokenizados, 3 fiat (`ci universe show --exclusions`) |
+| Candles diários dos candidatos | ✅ | 673 pares desde 2022-06; ~35 mil arquivos conferidos por checksum |
+| Seleção mensal point-in-time | ✅ | 48 meses (2023-01 a 2026-12); 68 ativos diferentes passaram pelo universo; meses com menos de 15 quando poucos ativos passam de US$ 20 mi/dia |
+| Testes | ✅ | 71 testes: futuro não vaza, JUP não é "alavancado", relistagem tipo LUNA zera a idade, deslistado sai, falha em um par impede salvar |
+
+Universo de 2026-12: BTC, ETH, ZEC, SOL, XRP, NEAR, BNB, PEPE, UNI, DOGE, TRX, ENA, SUI (13 ativos com volume mediano ≥ US$ 20 mi/dia).
+Limitação: como o download começa em 2022-06, "dias de histórico" fica limitado a esse início (214 dias em 2023-01). Não afeta a regra de 180 dias.
+Filtros por símbolo (exchangeInfo: lote mínimo, passo de preço) ficam para a F1.05, que precisa rodar no PC do Fellipe.
+
 ### Próximas entregas da Fase 1
-3. Universo point-in-time (exchangeInfo) e filtros.
+3b. Filtros por símbolo via exchangeInfo (F1.05).
 4. Relatório de qualidade (inclui os problemas acima).
 5. WebSockets, reparo de gaps e gravação contínua.

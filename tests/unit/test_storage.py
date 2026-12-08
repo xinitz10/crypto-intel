@@ -1,4 +1,5 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -47,3 +48,19 @@ def test_manifest_records_sha256(tmp_path: Path) -> None:
     update_manifest(manifest, file_path, {"source_url": "https://example"})
     data = json.loads(manifest.read_text())
     assert data["x.zip"]["sha256"] == sha256_bytes(b"hello")
+
+
+def test_parallel_manifest_updates_lose_nothing(tmp_path: Path) -> None:
+    manifest = tmp_path / "raw" / "manifest.json"
+    files: list[Path] = []
+    for i in range(64):
+        path = tmp_path / "raw" / f"f{i}.bin"
+        write_raw_once(path, f"payload {i}".encode())
+        files.append(path)
+
+    def record(path: Path) -> None:
+        update_manifest(manifest, path, {})
+
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        list(pool.map(record, files))
+    assert len(json.loads(manifest.read_text(encoding="utf-8"))) == 64

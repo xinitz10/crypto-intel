@@ -79,7 +79,7 @@ def test_download_verifies_and_stores(make_vision_client: MakeClient, tmp_path: 
     first = client.download(DEC, tmp_path)
     assert first.downloaded is True
     assert first.path.exists()
-    assert (tmp_path / "raw" / "binance_vision" / "manifest.json").exists()
+    assert (first.path.parent / "manifest.json").exists()
     offline = BinanceVisionClient(
         client=httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(500))),
         backoff_seconds=0,

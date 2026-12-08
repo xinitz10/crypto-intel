@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
+import polars as pl
 import typer
 
 from crypto_intel import __version__
@@ -13,6 +14,7 @@ from crypto_intel.core.config import config_hash, load_config
 from crypto_intel.core.logging import bind_correlation_id, configure_logging, get_logger
 from crypto_intel.core.market import BarInterval, instrument_id
 from crypto_intel.data.connectors.binance_vision import BinanceVisionClient
+from crypto_intel.data.connectors.binance_vision_listing import BinanceVisionLister
 from crypto_intel.data.ingest.binance_vision import (
     EXCHANGE,
     DatasetSummary,
@@ -27,14 +29,24 @@ from crypto_intel.data.ingest.binance_vision import (
     summarize_funding,
     summarize_metrics,
 )
+from crypto_intel.data.ingest.universe import (
+    UniverseBuildError,
+    build_universe,
+    load_exclusions,
+    load_universe_history,
+)
+from crypto_intel.data.universe import load_universe_config
 
 app = typer.Typer(help="crypto-intel: inteligência de mercado e trading quantitativo.")
 config_app = typer.Typer(help="Configuração do projeto.")
 app.add_typer(config_app, name="config")
 data_app = typer.Typer(help="Dados de mercado.")
 app.add_typer(data_app, name="data")
+universe_app = typer.Typer(help="Universo de ativos acompanhados (até 15).")
+app.add_typer(universe_app, name="universe")
 
 DEFAULT_CONFIG = Path("configs/base.yaml")
+DEFAULT_UNIVERSE_CONFIG = Path("configs/universe.yaml")
 
 
 @app.command()
@@ -170,3 +182,95 @@ def data_summary(
         )
     else:
         raise typer.BadParameter("use bars, funding ou metrics", param_hint="--dataset")
+
+
+def _print_universe_month(month: pl.DataFrame) -> None:
+    when = month.item(0, "rebalance_time")
+    typer.echo(f"Universo de {when:%Y-%m} (calculado com dados até {when:%Y-%m-%d %H:%M} UTC)")
+    header = f"{'#':>3}  {'Ativo':<14} {'Volume diário (mediana 30d)':>28}"
+    typer.echo(f"{header}  {'Dias de histórico':>17}")
+    for row in month.sort("rank").iter_rows(named=True):
+        symbol = str(row["instrument_id"]).split(":", 1)[1]
+        adv = f"{row['adv_usdt'] / 1e6:,.1f} mi USDT"
+        typer.echo(f"{row['rank']:>3}  {symbol:<14} {adv:>28}  {row['history_days']:>17}")
+
+
+@universe_app.command("build")
+def universe_build(
+    start: str = typer.Option("2023-01", help="Primeiro mês do universo, AAAA-MM"),
+    end: str = typer.Option(..., help="Último mês do universo, AAAA-MM"),
+    config: Path = DEFAULT_UNIVERSE_CONFIG,
+) -> None:
+    """Baixa candles diários de todos os pares USDT (inclusive deslistados) e monta o universo."""
+    _setup("universe_build", "ALL")
+    cfg = load_universe_config(config)
+    try:
+        report = build_universe(
+            BinanceVisionLister(),
+            BinanceVisionClient(),
+            SystemClock(),
+            cfg,
+            start=_parse_month(start),
+            end=_parse_month(end),
+        )
+    except UniverseBuildError as exc:
+        typer.echo(f"ERRO: {len(exc.failures)} par(es) não puderam ser baixados ou validados.")
+        for symbol, reason in sorted(exc.failures.items()):
+            typer.echo(f"  - {symbol}: {reason}")
+        typer.echo("O universo NÃO foi salvo. Rode o comando de novo; se repetir, me avise.")
+        raise typer.Exit(code=1) from exc
+    reasons: dict[str, int] = {}
+    for exclusion in report.exclusions:
+        reasons[exclusion.reason] = reasons.get(exclusion.reason, 0) + 1
+    typer.echo(f"Pares {cfg.quote_asset} que já existiram na Binance: {report.symbols_listed}")
+    typer.echo(f"Excluídos por regra: {len(report.exclusions)}")
+    for reason, count in sorted(reasons.items(), key=lambda kv: -kv[1]):
+        typer.echo(f"  - {reason}: {count}")
+    typer.echo(f"Candidatos: {report.candidates}")
+    typer.echo(
+        f"Candidatos com candles desde {cfg.history_start}: {report.symbols_with_data} "
+        f"(ainda negociados: {report.active_symbols})"
+    )
+    typer.echo(
+        f"Arquivos baixados agora: {report.files_downloaded}  "
+        f"já existiam: {report.files_already_present}"
+    )
+    history = report.history
+    months = history["rebalance_time"].n_unique() if history.height else 0
+    typer.echo(f"Meses calculados: {months} de {report.rebalances}")
+    if history.height:
+        latest = history.filter(pl.col("rebalance_time") == pl.col("rebalance_time").max())
+        typer.echo("")
+        _print_universe_month(latest)
+
+
+@universe_app.command("show")
+def universe_show(
+    month: str = typer.Option("", help="Mês AAAA-MM (padrão: o mais recente)"),
+    exclusions: bool = typer.Option(False, "--exclusions", help="Lista os pares excluídos"),
+) -> None:
+    """Mostra o universo de um mês (ou os pares excluídos e o motivo)."""
+    if exclusions:
+        excluded = load_exclusions()
+        if excluded.is_empty():
+            typer.echo("Nenhuma exclusão guardada. Rode antes: ci universe build")
+            raise typer.Exit(code=1)
+        for row in excluded.sort("reason", "symbol").iter_rows(named=True):
+            typer.echo(f"{row['symbol']:<14} {row['reason']}")
+        return
+    history = load_universe_history()
+    if history.is_empty():
+        typer.echo("Nenhum universo guardado. Rode antes: ci universe build")
+        raise typer.Exit(code=1)
+    if month:
+        wanted = _parse_month(month)
+        selected = history.filter(
+            (pl.col("rebalance_time").dt.year() == wanted.year)
+            & (pl.col("rebalance_time").dt.month() == wanted.month)
+        )
+    else:
+        selected = history.filter(pl.col("rebalance_time") == pl.col("rebalance_time").max())
+    if selected.is_empty():
+        typer.echo(f"Sem universo para {month}.")
+        raise typer.Exit(code=1)
+    _print_universe_month(selected)

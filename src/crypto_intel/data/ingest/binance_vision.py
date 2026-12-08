@@ -42,7 +42,7 @@ from crypto_intel.data.storage import atomic_write, data_dir
 
 EXCHANGE = "BINANCE"
 USDM_EXCHANGE = "BINANCE-USDM"
-DOWNLOAD_WORKERS = 8
+DOWNLOAD_WORKERS = 16
 
 
 def _safe(instrument: str) -> str:
@@ -114,8 +114,13 @@ def ingest_klines(
     start: date,
     end: date,
     root: Path | None = None,
+    daily_fallback: bool = True,
 ) -> IngestReport:
-    """Spot klines: monthly archives, falling back to daily archives when not yet published."""
+    """Spot klines: monthly archives, falling back to daily archives when not yet published.
+
+    ``daily_fallback=False`` skips the per-day attempts for missing months (useful for
+    delisted symbols, where every missing month would otherwise cost ~30 requests).
+    """
     root = root or data_dir()
     symbol = symbol.upper()
     inst = instrument_id(EXCHANGE, symbol)
@@ -141,6 +146,9 @@ def ingest_klines(
             report.rows_written += _write_month(
                 out_dir / f"{label}.parquet", [normalize(result.path)]
             )
+            continue
+        if not daily_fallback:
+            report.record(None, label)
             continue
         days = days_in_month(archive.day, until=yesterday)
         daily = _fetch(

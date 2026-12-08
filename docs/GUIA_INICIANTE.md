@@ -129,6 +129,15 @@ uv run ci data summary BTCUSDT --dataset metrics
 
 O primeiro comando baixa os candles do arquivo gratuito da Binance, confere a "impressão digital" (checksum) de cada arquivo e guarda tudo na pasta `data/` (que nunca vai para o GitHub). Rodar de novo não baixa nada repetido.
 
+### Universo de ativos (quais moedas o sistema acompanha)
+```bash
+uv run ci universe build --start 2023-01 --end 2026-12
+uv run ci universe show
+uv run ci universe show --month 2024-06
+uv run ci universe show --exclusions
+```
+O `build` lista todos os pares em USDT que já existiram na Binance (inclusive os que saíram), baixa os candles diários de cada um e escolhe, mês a mês, até 15 ativos. **Na primeira vez leva de 20 a 40 minutos** e ocupa uns 350 MB; depois só baixa o que falta. Se aparecer `ERRO: ... O universo NÃO foi salvo`, rode de novo; se repetir, me mande a mensagem.
+
 ## Parte 3 — Glossário rápido
 
 | Termo | Explicação curta |
@@ -150,6 +159,11 @@ O primeiro comando baixa os candles do arquivo gratuito da Binance, confere a "i
 | Lacuna (gap) | Período em que falta candle, por exemplo quando a exchange parou. |
 | Funding | Taxa paga periodicamente (a cada 8h no BTC) entre quem está comprado e quem está vendido nos contratos perpétuos. Funding alto e positivo indica muita gente apostando na alta com alavancagem. |
 | Open interest (OI) | Total de contratos futuros em aberto. OI subindo rápido indica mais alavancagem no mercado. |
+| Universo | A lista de ativos que o sistema pode negociar num certo mês (até 15). É refeita todo dia 1º, usando só dados que já existiam naquele momento. |
+| Volume diário mediano (ADV) | Quanto dinheiro (em USDT) o ativo negocia num dia típico. Usamos a mediana dos últimos 30 dias, que ignora dias de pico isolados. Ativo com pouco volume custa mais caro para comprar e vender. |
+| Deslistado | Par que a Binance parou de negociar. Continua no histórico de propósito. |
+| Viés de sobrevivência | Erro de testar uma estratégia só com as moedas que existem hoje: as que quebraram somem do teste e o resultado parece melhor do que seria. Por isso guardamos os deslistados. |
+| Point-in-time | Cada decisão usa só o que já era conhecido naquele instante. Evita "espiar o futuro" no backtest. |
 | Sleeve | Uma "subcarteira" com capital, limites e resultado próprios (longo, médio, curto). |
 
 ---

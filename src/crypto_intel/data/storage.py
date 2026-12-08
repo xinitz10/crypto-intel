@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import tempfile
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -67,12 +68,21 @@ def write_raw_once(path: Path, payload: bytes) -> bool:
     return True
 
 
+_MANIFEST_LOCK = threading.Lock()
+
+
 def update_manifest(manifest_path: Path, file_path: Path, extra: dict[str, Any]) -> None:
-    """Record ``file_path`` (relative to the manifest dir) with its SHA-256 in a JSON manifest."""
-    manifest: dict[str, Any] = {}
-    if manifest_path.exists():
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    """Record ``file_path`` (relative to the manifest dir) with its SHA-256 in a JSON manifest.
+
+    Read-modify-write is serialized with a lock, so parallel downloads never lose entries.
+    Keep manifests small (one per folder): each update rewrites the whole file.
+    """
+    digest = sha256_file(file_path)
     key = file_path.relative_to(manifest_path.parent).as_posix()
-    manifest[key] = {"sha256": sha256_file(file_path), **extra}
-    payload = json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8")
-    atomic_write_bytes(manifest_path, payload)
+    with _MANIFEST_LOCK:
+        manifest: dict[str, Any] = {}
+        if manifest_path.exists():
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest[key] = {"sha256": digest, **extra}
+        payload = json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8")
+        atomic_write_bytes(manifest_path, payload)

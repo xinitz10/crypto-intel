@@ -194,7 +194,7 @@ class BinanceVisionClient:
             raise ChecksumMismatchError(f"{archive.filename}: expected {expected}, got {actual}")
         written = write_raw_once(path, payload)
         update_manifest(
-            root / "raw" / SOURCE / "manifest.json",
+            path.parent / "manifest.json",  # one small manifest per archive folder
             path,
             {"source_url": f"{self._base_url}/{archive.remote_path}"},
         )

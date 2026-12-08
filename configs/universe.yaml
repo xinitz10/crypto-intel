@@ -1,0 +1,21 @@
+# Universo point-in-time (SPEC §6.2). Mudanças aqui alteram quais ativos o sistema acompanha.
+exchange: binance
+market: spot
+quote_asset: USDT
+max_assets: 15                 # parametro mercado.universo_maximo_ativos
+min_adv_usdt: 20000000         # mediana do volume diário (em USDT) nos últimos 30 dias
+adv_window_days: 30
+min_bars_in_window: 25         # descarta ativos com muitos dias sem negociação
+min_history_days: 180          # idade mínima de negociação contínua
+continuity_break_days: 7       # um buraco maior que isso reinicia a "idade" (ex.: relistagem LUNA)
+max_staleness_days: 2          # último candle precisa ser recente (ativo ainda negociado)
+rebalance: monthly             # universo recalculado no 1º dia de cada mês, 00:00 UTC
+history_start: "2022-06"       # início do download de candles diários para os candidatos
+
+# Exclusões (por ativo base). Motivos ficam registrados no relatório.
+exclude_stablecoins: [USDC, FDUSD, TUSD, BUSD, USDP, PAX, DAI, PYUSD, USDE, USD1, RLUSD, BFUSD, XUSD, USDS, AEUR, EUR, EURI, SUSD, UST, USTC, GUSD, LUSD, FRAX, U]
+exclude_fiat: [EUR, GBP, AUD, BRL, TRY, RUB, UAH, NGN, ZAR, JPY, ARS, MXN, PLN, RON, CZK, COP, IDR, BIDR, BVND, IDRT, BKRW]
+# Wrapped / liquid staking / tokenizados: são ativos separados (SPEC §6.2), mas duplicam a
+# exposição ao ativo original; ficam fora do universo de trading por padrão.
+exclude_derivative_tokens: [WBTC, WBETH, BETH, STETH, WSTETH, BNSOL, CBETH, PAXG, XAUT]
+leveraged_token_suffixes: [UP, DOWN, BULL, BEAR]

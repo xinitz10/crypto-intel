@@ -19,6 +19,12 @@ Legenda: ✔ verificado nesta data (link/observação) · ⚠ a verificar na doc
 - Interpretação das colunas de `metrics` (⚠ nossa leitura, alinhada aos endpoints de estatística de futuros): `count_toptrader_long_short_ratio` = razão de contas top traders; `sum_toptrader_long_short_ratio` = razão de posições top traders; `count_long_short_ratio` = razão global de contas; `sum_taker_long_short_vol_ratio` = razão de volume taker compra/venda.
 - Arquivos mensais de klines podem demorar mais de uma semana para sair (2026-11 ainda ausente em 2026-12-08); os diários cobrem o intervalo.
 
+### Universo (todos os pares spot USDT, 1d, 2022-06 a 2026-11)
+- Listagem do bucket: 776 pares USDT já existiram; 673 candidatos têm candles diários desde 2022-06 (503 ainda negociados em 2026-10).
+- `AXSUSDT-1d-2026-02.zip` repete uma linha idêntica (2026-02-10). Linhas idênticas são descartadas com aviso no log; linhas com o mesmo horário e valores diferentes continuam sendo erro.
+- O listing S3 às vezes derruba a conexão (`Server disconnected`); o cliente agora repete com espera.
+- Nomes de par com caracteres não latinos existem (ex.: `币安人生USDT`) e são tratados normalmente.
+
 ## 2. Fase 5 (gratuitas)
 
 | Fonte | Dados | Limites / termos | Status |
