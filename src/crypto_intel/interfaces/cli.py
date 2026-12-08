@@ -39,7 +39,9 @@ from crypto_intel.data.ingest.universe import (
     load_daily_bars,
     load_exclusions,
     load_universe_history,
+    universe_symbols,
 )
+from crypto_intel.data.quality_report import build_quality_report
 from crypto_intel.data.storage import data_dir
 from crypto_intel.data.universe import (
     RenameCheck,
@@ -429,3 +431,23 @@ def universe_bars(
         f"já existiam: {report.files_already_present}"
     )
     typer.echo(f"Candles {interval.value} gravados: {report.rows_written:,}")
+
+
+@data_app.command("quality")
+def data_quality(
+    interval: BarInterval = BarInterval.H1, config: Path = DEFAULT_UNIVERSE_CONFIG
+) -> None:
+    """Relatório de qualidade dos candles de todas as moedas do universo."""
+    cfg = load_universe_config(config)
+    history = load_universe_history()
+    if history.is_empty():
+        typer.echo("Nenhum universo guardado. Rode antes: ci universe build")
+        raise typer.Exit(code=1)
+    report = build_quality_report(universe_symbols(history, cfg), SystemClock(), interval=interval)
+    if report.symbols == 0:
+        typer.echo(f"Nenhum candle de {interval.value}. Rode antes: ci universe bars")
+        raise typer.Exit(code=1)
+    typer.echo(f"Moedas: {report.symbols}  Candles: {report.candles:,}")
+    for check, n in report.issues.group_by("check").len().sort("check").iter_rows():
+        typer.echo(f"  - {check}: {n}")
+    typer.echo(f"Relatório completo: {report.path}")
