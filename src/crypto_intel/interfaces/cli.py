@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import date
+import asyncio
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -32,6 +33,7 @@ from crypto_intel.data.ingest.binance_vision import (
     summarize_funding,
     summarize_metrics,
 )
+from crypto_intel.data.ingest.live import run_live
 from crypto_intel.data.ingest.universe import (
     UniverseBuildError,
     build_universe,
@@ -58,6 +60,8 @@ data_app = typer.Typer(help="Dados de mercado.")
 app.add_typer(data_app, name="data")
 universe_app = typer.Typer(help="Universo de ativos acompanhados (até 15).")
 app.add_typer(universe_app, name="universe")
+live_app = typer.Typer(help="Preços ao vivo (WebSocket público da Binance).")
+app.add_typer(live_app, name="live")
 
 DEFAULT_CONFIG = Path("configs/base.yaml")
 DEFAULT_UNIVERSE_CONFIG = Path("configs/universe.yaml")
@@ -451,3 +455,44 @@ def data_quality(
     for check, n in report.issues.group_by("check").len().sort("check").iter_rows():
         typer.echo(f"  - {check}: {n}")
     typer.echo(f"Relatório completo: {report.path}")
+
+
+@live_app.command("record")
+def live_record(
+    interval: BarInterval = BarInterval.H1,
+    minutes: float = typer.Option(
+        0, min=0, help="Por quantos minutos gravar (0 = sem parar; Ctrl+C encerra)"
+    ),
+    lookback_days: float = typer.Option(3, min=0, help="Quantos dias para trás conferir buracos"),
+) -> None:
+    """Grava candles fechados ao vivo das moedas do universo atual e conserta buracos."""
+    _setup("live_record", "ALL")
+    history = load_universe_history()
+    if history.is_empty():
+        typer.echo("Nenhum universo guardado. Rode antes: ci universe build")
+        raise typer.Exit(code=1)
+    latest = history.filter(pl.col("rebalance_time") == pl.col("rebalance_time").max())
+    symbols = [str(i).split(":", 1)[1] for i in latest.sort("rank")["instrument_id"]]
+    duration = timedelta(minutes=minutes) if minutes else None
+    how_long = f"por {minutes:g} min" if duration else "sem parar (Ctrl+C para encerrar)"
+    typer.echo(f"Gravando candles de {interval.value} de {len(symbols)} moedas {how_long}...")
+    try:
+        stats = asyncio.run(
+            run_live(
+                symbols,
+                interval=interval,
+                client=BinanceMarketClient(),
+                clock=SystemClock(),
+                duration=duration,
+                lookback=timedelta(days=lookback_days),
+            )
+        )
+    except KeyboardInterrupt:
+        typer.echo("Encerrado pelo usuário. O que já chegou foi gravado.")
+        return
+    typer.echo(f"Conexões abertas: {stats.connections}  mensagens recebidas: {stats.messages:,}")
+    typer.echo(f"Candles fechados gravados ao vivo: {stats.closed_bars}")
+    typer.echo(f"Candles que faltavam e foram buscados na API: {stats.repaired_bars}")
+    typer.echo(f"Quedas de conexão: {len(stats.errors)}")
+    for error in stats.errors[:5]:
+        typer.echo(f"  - {error}")

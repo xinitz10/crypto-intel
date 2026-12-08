@@ -152,3 +152,39 @@ def find_gaps(bars: pl.DataFrame, interval: BarInterval) -> pl.DataFrame:
         pl.col("curr").alias("gap_end"),
         ((pl.col("curr") - pl.col("prev")) / step - 1).cast(pl.Int64).alias("missing_bars"),
     )
+
+
+def raw_klines_frame(rows: list[list[object]]) -> pl.DataFrame:
+    """REST ``/api/v3/klines`` rows (12 fields, same order as the archives) as a raw frame."""
+    if not rows:
+        return pl.DataFrame(schema=dict.fromkeys(RAW_COLUMNS, pl.String()))
+    frame = pl.DataFrame(
+        [[str(v) for v in row[:12]] for row in rows], schema=RAW_COLUMNS, orient="row"
+    )
+    return frame.with_columns(
+        pl.col("open_time").cast(pl.Int64),
+        pl.col("close_time").cast(pl.Int64),
+        pl.col("trades").cast(pl.Int64),
+    )
+
+
+def ws_kline_to_row(k: dict[str, object]) -> list[object]:
+    """The ``k`` object of a WebSocket kline event, in the archive column order.
+
+    Fields verified 2026-12-08: t start, T close, o/h/l/c prices, v base volume, n trades,
+    q quote volume, V/Q taker buy base/quote volume, x = candle closed.
+    """
+    return [
+        k["t"],
+        k["o"],
+        k["h"],
+        k["l"],
+        k["c"],
+        k["v"],
+        k["T"],
+        k["q"],
+        k["n"],
+        k["V"],
+        k["Q"],
+        "0",
+    ]

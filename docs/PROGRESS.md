@@ -80,8 +80,18 @@ Resultado real (69 moedas, 2.249.854 candles 1h):
 - Funding BTC sem lacunas; open interest BTC com 4 lacunas e 354 valores inválidos (já conhecidos).
 Ainda não coberto: divergência entre exchanges (só Binance por enquanto) e feed congelado em tempo real (entrega 5).
 
+### Entrega 5 — preços ao vivo e reparo de buracos (2026-12-08)
+`ci live record --interval 1h --minutes N` (0 = sem parar; Ctrl+C encerra), módulo `data/ingest/live.py`.
+| Tarefa | Status | Evidência |
+|---|---|---|
+| F1.10 WebSocket de klines com reconexão | ✅ (klines) | stream combinado em `wss://data-stream.binance.vision`; guarda só candles fechados; reconecta com espera exponencial + aleatória (até 60 s). bookTicker e depth top-20 ficam para quando a estratégia precisar |
+| F1.11 reparo de gaps via REST | ✅ | antes de cada conexão confere os últimos 3 dias e busca o que falta em `/api/v3/klines` (páginas de 1000, descarta o candle em andamento). Teste: gap de 1 dia (1.440 candles 1m) preenchido; candles reparados ficam marcados com `source = binance_api`, os ao vivo com `binance_ws` |
+| Point-in-time | ✅ | `available_time` do candle ao vivo = o instante em que ele realmente chegou (nunca antes do fechamento + latência) |
+| Não sobrescreve | ✅ | candle já guardado sempre vence (arquivos oficiais continuam sendo a fonte principal) |
+| F1.12 gravação contínua 72 h | ⏳ | depende de deixar rodando no PC; combinar com o Fellipe |
+
 ### Próximas entregas da Fase 1
 3b. ✅ Testado ao vivo no PC do Fellipe em 2026-12-08: 3.763 pares lidos; 11 de 13 aprovados (PEPE 27,7 bps e ENA 11,1 bps reprovados por spread, ambos limitados pelo tamanho do passo de preço). Depois do teste, o `check` passou a medir 3 vezes e usar a mediana. Regras por par via exchangeInfo (F1.05: passo de preço, lote, valor mínimo, em Decimal), spread/profundidade e renomeações de token.
 3c. ✅ Candles de 1h para todos os ativos que já passaram pelo universo.
 4. ✅ Relatório de qualidade.
-5. WebSockets, reparo de gaps e gravação contínua.
+5. ✅ WebSockets e reparo de gaps (gravação contínua de 72 h pendente).

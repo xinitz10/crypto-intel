@@ -71,6 +71,20 @@ class BinanceMarketClient:
         params = {"symbols": json.dumps(symbols, separators=(",", ":"))} if symbols else None
         return self._get("/api/v3/exchangeInfo", params)
 
+    def klines_raw(
+        self, symbol: str, interval: str, start_ms: int, end_ms: int, limit: int = 1000
+    ) -> bytes:
+        """Klines in [start_ms, end_ms] (weight 2, up to 1000 rows). The answer can include
+        the candle still in progress: callers must drop candles that have not closed."""
+        params = {
+            "symbol": symbol,
+            "interval": interval,
+            "startTime": str(start_ms),
+            "endTime": str(end_ms),
+            "limit": str(limit),
+        }
+        return self._get("/api/v3/klines", params)
+
     def depth_raw(self, symbol: str, limit: int = DEPTH_LIMIT) -> bytes:
         return self._get("/api/v3/depth", {"symbol": symbol, "limit": str(limit)})
 
