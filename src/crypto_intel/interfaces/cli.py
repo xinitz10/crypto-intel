@@ -35,6 +35,7 @@ from crypto_intel.data.ingest.binance_vision import (
 from crypto_intel.data.ingest.universe import (
     UniverseBuildError,
     build_universe,
+    ingest_universe_bars,
     load_daily_bars,
     load_exclusions,
     load_universe_history,
@@ -400,3 +401,31 @@ def universe_check(
     )
     if approved < len(symbols):
         raise typer.Exit(code=2)
+
+
+@universe_app.command("bars")
+def universe_bars(
+    interval: BarInterval = BarInterval.H1, config: Path = DEFAULT_UNIVERSE_CONFIG
+) -> None:
+    """Baixa candles (padrão 1h) de todas as moedas que já passaram pelo universo."""
+    _setup("universe_bars", "ALL")
+    cfg = load_universe_config(config)
+    try:
+        report = ingest_universe_bars(
+            BinanceVisionLister(), BinanceVisionClient(), SystemClock(), cfg, interval=interval
+        )
+    except UniverseBuildError as exc:
+        typer.echo(f"ERRO: {len(exc.failures)} par(es) não puderam ser baixados ou validados.")
+        for symbol, reason in sorted(exc.failures.items()):
+            typer.echo(f"  - {symbol}: {reason}")
+        typer.echo("Rode o comando de novo; se repetir, me avise.")
+        raise typer.Exit(code=1) from exc
+    if not report.symbols:
+        typer.echo("Nenhum universo guardado. Rode antes: ci universe build")
+        raise typer.Exit(code=1)
+    typer.echo(f"Moedas (inclui nomes antigos): {len(report.symbols)}")
+    typer.echo(
+        f"Arquivos baixados agora: {report.files_downloaded}  "
+        f"já existiam: {report.files_already_present}"
+    )
+    typer.echo(f"Candles {interval.value} gravados: {report.rows_written:,}")

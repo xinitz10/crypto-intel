@@ -137,7 +137,9 @@ uv run ci universe show --month 2024-06
 uv run ci universe show --exclusions
 uv run ci universe renames
 uv run ci universe check
+uv run ci universe bars --interval 1h
 ```
+O `bars` baixa candles de 1h de todas as moedas que já fizeram parte do universo (cerca de 190 MB, de 5 a 15 minutos na primeira vez).
 O `check` consulta a Binance **ao vivo** (só dados públicos, sem chave e sem ordens): lê as regras de cada par e o livro de ofertas das moedas do universo, e mostra quais passam nos filtros de spread e profundidade.
 O `build` lista todos os pares em USDT que já existiram na Binance (inclusive os que saíram), baixa os candles diários de cada um e escolhe, mês a mês, até 15 ativos. **Na primeira vez leva de 20 a 40 minutos** e ocupa uns 350 MB; depois só baixa o que falta. Se aparecer `ERRO: ... O universo NÃO foi salvo`, rode de novo; se repetir, me mande a mensagem.
 

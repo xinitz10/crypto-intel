@@ -7,21 +7,25 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import httpx
+import polars as pl
 import pytest
 from typer.testing import CliRunner
 
 from crypto_intel.core.clock import SimulatedClock
+from crypto_intel.core.market import BarInterval
 from crypto_intel.data.connectors.binance_vision import BinanceVisionClient
 from crypto_intel.data.connectors.binance_vision_listing import BinanceVisionLister
 from crypto_intel.data.ingest.universe import (
     UniverseBuildError,
     UniverseBuildReport,
     build_universe,
+    ingest_universe_bars,
     load_exclusions,
     load_universe_history,
     rebalance_times,
+    universe_symbols,
 )
-from crypto_intel.data.universe import UniverseConfig
+from crypto_intel.data.universe import Rename, UniverseConfig
 from crypto_intel.interfaces import cli
 
 LIST_URL = "https://list.test/bucket"
@@ -266,3 +270,48 @@ def test_cli_universe_build_prints_summary_and_fails_closed(
     assert failed.exit_code == 1
     assert "NÃO foi salvo" in failed.output
     assert "ALPHAUSDT" in failed.output
+
+
+def test_universe_symbols_include_old_names() -> None:
+    month = datetime(2024, 10, 1, tzinfo=UTC)
+    history = pl.DataFrame({"rebalance_time": [month], "instrument_id": ["BINANCE:POLUSDT"]})
+    renamed = cfg().model_copy(
+        update={"renames": (Rename(old="MATIC", new="POL", ratio=1, evidence="teste"),)}
+    )
+    assert universe_symbols(history, renamed) == ["MATICUSDT", "POLUSDT"]
+
+
+def test_ingest_universe_bars_downloads_only_members(tmp_path: Path) -> None:
+    transport, requested = fake_exchange()
+    http = httpx.Client(transport=transport)
+    lister = BinanceVisionLister(client=http, list_url=LIST_URL)
+    files = BinanceVisionClient(client=http, base_url="https://files.test", backoff_seconds=0)
+    build_universe(
+        lister, files, CLOCK, cfg(), start=date(2024, 4, 1), end=date(2024, 7, 1), root=tmp_path
+    )
+    requested.clear()
+    report = ingest_universe_bars(
+        lister, files, CLOCK, cfg(), interval=BarInterval.D1, root=tmp_path
+    )
+    # BTC, DEAD (in April) and ALPHA were members; excluded pairs are never requested
+    assert report.symbols == ["ALPHAUSDT", "BTCUSDT", "DEADUSDT"]
+    assert report.files_already_present > 0  # stored by the build: no new download
+    # only July 1-7 (current month for this clock) is new: 7 daily files x 2 active pairs
+    assert report.files_downloaded == 14
+    # June and July come from daily archives for the two pairs still trading
+    assert report.months_from_daily == 4
+    assert not any("USDCUSDT" in k for k in requested)
+
+
+def test_ingest_universe_bars_without_universe(tmp_path: Path) -> None:
+    transport, _ = fake_exchange()
+    http = httpx.Client(transport=transport)
+    report = ingest_universe_bars(
+        BinanceVisionLister(client=http, list_url=LIST_URL),
+        BinanceVisionClient(client=http, base_url="https://files.test", backoff_seconds=0),
+        CLOCK,
+        cfg(),
+        interval=BarInterval.D1,
+        root=tmp_path,
+    )
+    assert report.symbols == []

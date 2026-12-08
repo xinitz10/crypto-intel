@@ -92,12 +92,15 @@ def rebalance_times(start: date, end: date, clock: Clock) -> list[datetime]:
 
 
 def plan_downloads(
-    lister: BinanceVisionLister, candidates: list[str], cfg: UniverseConfig
+    lister: BinanceVisionLister,
+    candidates: list[str],
+    cfg: UniverseConfig,
+    interval: BarInterval = BarInterval.D1,
 ) -> list[SymbolPlan]:
-    """Which months of 1d klines exist for each candidate since ``history_start``."""
+    """Which months of klines exist for each candidate since ``history_start``."""
 
     def months_of(symbol: str) -> tuple[str, list[str]]:
-        return symbol, lister.kline_months(symbol, BarInterval.D1.value)
+        return symbol, lister.kline_months(symbol, interval.value)
 
     with ThreadPoolExecutor(max_workers=DOWNLOAD_WORKERS) as pool:
         listed = list(pool.map(months_of, candidates))
@@ -117,6 +120,7 @@ def _download(
     *,
     data_until: date,
     root: Path,
+    interval: BarInterval = BarInterval.D1,
 ) -> list[IngestReport]:
     def one(plan: SymbolPlan) -> IngestReport | str:
         # Active symbols: monthly archives up to ``data_until``, with the daily fallback for
@@ -127,7 +131,7 @@ def _download(
                 client,
                 clock,
                 symbol=plan.symbol,
-                interval=BarInterval.D1,
+                interval=interval,
                 start=plan.first_month,
                 end=end,
                 root=root,
@@ -218,3 +222,55 @@ def load_universe_history(root: Path | None = None) -> pl.DataFrame:
 def load_exclusions(root: Path | None = None) -> pl.DataFrame:
     path = universe_dir(root or data_dir()) / "exclusions.parquet"
     return pl.read_parquet(path) if path.exists() else pl.DataFrame(schema=EXCLUSIONS_SCHEMA)
+
+
+def universe_symbols(history: pl.DataFrame, cfg: UniverseConfig) -> list[str]:
+    """Every symbol that was ever in the universe, plus the older names of renamed tokens
+    (MATIC for POL), so their whole history can be downloaded."""
+    symbols = {str(i).split(":", 1)[1] for i in history["instrument_id"].unique()}
+    quote = cfg.quote_asset
+    changed = True
+    while changed:
+        changed = False
+        for r in cfg.renames:
+            if f"{r.new}{quote}" in symbols and f"{r.old}{quote}" not in symbols:
+                symbols.add(f"{r.old}{quote}")
+                changed = True
+    return sorted(symbols)
+
+
+@dataclass
+class BarsReport:
+    symbols: list[str] = field(default_factory=list[str])
+    files_downloaded: int = 0
+    files_already_present: int = 0
+    rows_written: int = 0
+    months_from_daily: int = 0
+
+
+def ingest_universe_bars(
+    lister: BinanceVisionLister,
+    client: BinanceVisionClient,
+    clock: Clock,
+    cfg: UniverseConfig,
+    *,
+    interval: BarInterval,
+    root: Path | None = None,
+) -> BarsReport:
+    """Download ``interval`` klines (e.g. 1h) for every symbol that was ever in the universe,
+    from ``history_start`` until yesterday (daily archives for the months not yet published)."""
+    root = root or data_dir()
+    history = load_universe_history(root)
+    report = BarsReport(symbols=universe_symbols(history, cfg) if history.height else [])
+    if not report.symbols:
+        return report
+    plans = plan_downloads(lister, report.symbols, cfg, interval)
+    today = clock.now().date()
+    for ingest in _download(
+        client, clock, plans, data_until=today.replace(day=1), root=root, interval=interval
+    ):
+        report.files_downloaded += ingest.files_downloaded
+        report.files_already_present += ingest.files_already_present
+        report.rows_written += ingest.rows_written
+        report.months_from_daily += len(ingest.months_from_daily)
+    return report
