@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 import re
 from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime, timedelta
@@ -28,8 +29,16 @@ from crypto_intel.backtest.leakage import (
     check_no_lookahead,
     spread_cutoffs,
 )
-from crypto_intel.backtest.screening import ScreenResult, m1_parity, screen_m1
+from crypto_intel.backtest.screening import ScreenResult, m1_parity, screen_m1, screen_matrix
 from crypto_intel.backtest.strategy_runner import StrategyResult, run_strategy
+from crypto_intel.backtest.validation import (
+    block_bootstrap,
+    deflated_sharpe,
+    moments,
+    pbo,
+    probabilistic_sharpe,
+    walk_forward_select,
+)
 from crypto_intel.core.clock import SimulatedClock, SystemClock
 from crypto_intel.core.config import config_hash, load_config
 from crypto_intel.core.costs import CostModel, cost_to_risk, load_fee_schedule
@@ -1768,4 +1777,165 @@ def research_screen(
         f"Cada variação foi anotada no registro de experimentos ({len(sets)} tentativas):"
         " testar muitas e ficar com a melhor aumenta a chance de o resultado ser sorte."
         " Repetir exatamente a mesma variação não conta de novo."
+    )
+
+
+GRID_SHORT = (5, 10, 20)
+GRID_MID = (30, 60)
+GRID_LONG = (90, 120, 180)
+
+
+def _m1_grid() -> list[M1Params]:
+    return [M1Params(lookbacks=(a, b, c)) for a in GRID_SHORT for b in GRID_MID for c in GRID_LONG]
+
+
+def _ann(sr: float) -> str:
+    return pt(sr * math.sqrt(365))
+
+
+def _registry_sharpes(name: str) -> tuple[int, list[float]]:
+    entries = verify_registry(data_dir() / "research")
+    trials = trial_counts(entries).get(name, 0)
+    values = [registry_metric(e, "sharpe") for e in entries if e["strategy"] == name]
+    return trials, [v / math.sqrt(365) for v in values if v is not None]
+
+
+def _validate_m1_engine(
+    insts: list[str], t0: datetime, t1: datetime
+) -> tuple[list[float], datetime, datetime]:
+    project = load_config(DEFAULT_CONFIG)
+    result = run_strategy(
+        M1Trend(),
+        source=HistoricalBarSource(insts, BarInterval.D1, t0, t1),
+        rules=latest_symbol_rules(),
+        costs=CostModel(load_fee_schedule(DEFAULT_FEES)),
+        sizing=SizingConfig.from_project(project),
+        limits=RiskLimits.from_project(project),
+        capital=Decimal(4000),
+    )
+    days = daily_points(result.curve)
+    return period_returns(days), result.curve[0].time, result.curve[-1].time
+
+
+def _dsr_lines(rets: list[float], grid_sharpes: list[float]) -> tuple[list[str], bool]:
+    sr, skew, kurt = moments(rets)
+    recorded, past = _registry_sharpes("m1-trend")
+    trials = max(recorded, len(grid_sharpes), 1)
+    pool = past if len(past) >= 2 else grid_sharpes
+    mean = sum(pool) / len(pool)
+    variance = sum((x - mean) ** 2 for x in pool) / (len(pool) - 1)
+    dsr = deflated_sharpe(
+        sr, trials=trials, trial_variance=variance, n_obs=len(rets), skew=skew, kurtosis=kurt
+    )
+    psr = probabilistic_sharpe(sr, 0.0, len(rets), skew, kurt)
+    verdict = "passa (acima de 95%)" if dsr >= 0.95 else "NÃO passa (precisa de 95%)"
+    return [
+        "1) Sharpe corrigido pelo número de tentativas (Deflated Sharpe)",
+        f"   Sharpe da M1 no simulador: {_ann(sr)} ao ano, em {len(rets)} dias",
+        f"   Chance de o Sharpe verdadeiro ser maior que zero, sem correção: {pt(psr * 100, 1)}%",
+        f"   Tentativas consideradas: {trials} (o maior entre as {recorded} do registro e as"
+        f" {len(grid_sharpes)} variações de janelas avaliadas aqui, para não ser otimista)",
+        f"   Corrigindo pelas tentativas: {pt(dsr * 100, 1)}% -> {verdict}",
+    ], dsr >= 0.95
+
+
+def _pbo_lines(matrix: list[list[float]], count: int) -> tuple[list[str], bool]:
+    res = pbo(matrix, partitions=10)
+    verdict = "baixo (bom)" if res.pbo < 0.2 else "ALTO: escolher a melhor variação é quase sorte"
+    return [
+        "2) Probabilidade de sobreajuste (PBO)",
+        f"   {count} variações de janelas (curtas {'/'.join(map(str, GRID_SHORT))}, médias"
+        f" {'/'.join(map(str, GRID_MID))}, longas {'/'.join(map(str, GRID_LONG))} dias;"
+        " calculadas pela triagem), "
+        f"{res.splits} divisões do período em duas metades",
+        f"   Em {pt(res.pbo * 100, 0)}% das divisões, a melhor variação da 1ª metade ficou na"
+        f" metade de baixo da 2ª -> {verdict}",
+    ], res.pbo < 0.2
+
+
+def _walk_forward_lines(
+    matrix: list[list[float]], grid: list[M1Params], times: list[datetime]
+) -> list[str]:
+    title = (
+        "3) Walk-forward (escolhe a melhor variação nos 365 dias anteriores e usa nos 90 seguintes)"
+    )
+    try:
+        wf = walk_forward_select(matrix, train=365, test=90)
+    except ValueError:
+        return [title, "   período curto demais: são precisos pelo menos 455 dias"]
+    default = next(i for i, g in enumerate(grid) if g.lookbacks == M1Params().lookbacks)
+    tested = [t for s in wf.splits for t in s.test]
+    fixed = [matrix[t][default] for t in tested]
+    picks = ", ".join(
+        f"{times[s.test[0]]:%Y-%m-%d}: {','.join(str(n) for n in grid[c].lookbacks)}"
+        for s, c in zip(wf.splits, wf.choices, strict=True)
+    )
+    first = times[wf.splits[0].test[0]]
+    return [
+        title,
+        f"   Medido de {first:%Y-%m-%d} em diante (o primeiro ano serve só para escolher), na"
+        " triagem (peso igual), por isso não bate com o Sharpe do item 1",
+        "   Sharpe fora da amostra escolhendo sempre a melhor do passado:"
+        f" {_ann(moments(wf.returns)[0])}",
+        "   Sharpe no mesmo período mantendo a M1 configurada (20,60,120):"
+        f" {_ann(moments(fixed)[0])}",
+        f"   Escolhas: {picks}",
+    ]
+
+
+def _bootstrap_lines(rets: list[float]) -> list[str]:
+    boot = block_bootstrap(rets, block=20, paths=2000, seed=1)
+    q = boot.quantile
+    return [
+        "4) Monte Carlo em blocos de 20 dias (2.000 histórias alternativas da M1)",
+        f"   Retorno total: 5% das histórias abaixo de {pt(q(boot.total_returns, 0.05) * 100, 1)}%,"
+        f" mediana {pt(q(boot.total_returns, 0.5) * 100, 1)}%,"
+        f" 5% acima de {pt(q(boot.total_returns, 0.95) * 100, 1)}%",
+        f"   Pior queda: mediana {pt(q(boot.max_drawdowns, 0.5) * 100, 1)}%; em 5% das histórias"
+        f" passa de {pt(q(boot.max_drawdowns, 0.95) * 100, 1)}%",
+    ]
+
+
+@research_app.command("validate")
+def research_validate(
+    symbols: str = typer.Option("BTCUSDT,ETHUSDT", help="Pares separados por vírgula"),
+    start: str = typer.Option("2023-01", help="Primeiro mês, formato AAAA-MM"),
+    end: str = typer.Option("2026-11", help="Último mês (inclusive), formato AAAA-MM"),
+) -> None:
+    """Validação da M1: o resultado é estratégia de verdade ou sorte?"""
+    first, last = _parse_month(start), _parse_month(end)
+    t0 = datetime(first.year, first.month, 1, tzinfo=UTC)
+    t1 = datetime(last.year + last.month // 12, last.month % 12 + 1, 1, tzinfo=UTC)
+    insts = [instrument_id(EXCHANGE, p.strip().upper()) for p in symbols.split(",") if p.strip()]
+    grid = _m1_grid()
+    warm = max(g.warmup for g in grid)
+    try:
+        rets, first_day, last_day = _validate_m1_engine(insts, t0, t1)
+        frame = HistoricalBarSource(insts, BarInterval.D1, t0 - timedelta(days=warm), t1).frame()
+        costs = CostModel(load_fee_schedule(DEFAULT_FEES))
+        side = float(costs.estimate(insts[0].split(":")[1], Decimal(1000)).total / 1000)
+        times, matrix = screen_matrix(frame, grid, side, t0)
+    except (MissingDataError, ValueError, RegistryError) as exc:
+        typer.echo(f"ERRO: {exc}.")
+        raise typer.Exit(code=1) from exc
+    grid_sharpes = [moments([row[j] for row in matrix])[0] for j in range(len(grid))]
+    typer.echo(f"Validação da M1, {first_day:%Y-%m-%d} a {last_day:%Y-%m-%d} UTC (velas diárias)")
+    dsr, dsr_ok = _dsr_lines(rets, grid_sharpes)
+    pbo_block, pbo_ok = _pbo_lines(matrix, len(grid))
+    for block in (dsr, pbo_block, _walk_forward_lines(matrix, grid, times), _bootstrap_lines(rets)):
+        typer.echo("")
+        for line in block:
+            typer.echo(line)
+    typer.echo("")
+    if dsr_ok and pbo_ok:
+        typer.echo("Conclusão: a M1 passou nas duas provas principais (Sharpe corrigido e PBO).")
+    else:
+        typer.echo(
+            "Conclusão: a M1 ainda NÃO tem evidência suficiente de que o resultado não é sorte"
+            f" (Sharpe corrigido: {'passa' if dsr_ok else 'não passa'};"
+            f" sobreajuste: {'baixo' if pbo_ok else 'alto'}). Não vale aumentar o risco com base"
+            " neste histórico."
+        )
+    typer.echo(
+        "Nada aqui muda a configuração nem conta como nova tentativa: só mede o que já foi testado."
     )

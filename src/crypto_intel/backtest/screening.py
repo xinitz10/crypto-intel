@@ -10,8 +10,10 @@ computed here are exactly the ones the event-driven strategy emits.
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from itertools import pairwise
 
 import polars as pl
 
@@ -157,3 +159,18 @@ def m1_parity(source: HistoricalBarSource, params: M1Params, limit: int = 5) -> 
 def _open_time(event_id: str) -> datetime:
     stamp = event_id.rsplit(":", 1)[1]
     return datetime.strptime(stamp, "%Y%m%d%H%M").replace(tzinfo=UTC)
+
+
+def screen_matrix(
+    bars: pl.DataFrame, variations: Sequence[M1Params], cost_per_side: float, start: datetime
+) -> tuple[list[datetime], list[list[float]]]:
+    """Daily returns of every variation from ``start`` on: ``matrix[t][j]``."""
+    curves = [screen_m1(bars, v, cost_per_side) for v in variations]
+    times = curves[0].times
+    keep = [i for i, t in enumerate(times) if t >= start]
+    columns: list[list[float]] = []
+    for c in curves:
+        eq = [c.equity[i] for i in keep]
+        columns.append([b / a - 1 for a, b in pairwise(eq)])
+    rows = [list(r) for r in zip(*columns, strict=True)]
+    return [times[i] for i in keep[1:]], rows

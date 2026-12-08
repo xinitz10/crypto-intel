@@ -82,6 +82,10 @@ def write(root: Path, symbol: str, prices: list[float]) -> None:
 def setup_data(root: Path) -> None:
     write(root, "BTCUSDT", path(40_000, 0.01))
     write(root, "ETHUSDT", path(2_000, 0.015))
+    write_rules(root)
+
+
+def write_rules(root: Path) -> None:
     info = json.loads((FIXTURE / "exchange_info_btc_pepe.json").read_text())
     btc = next(s for s in info["symbols"] if s["symbol"] == "BTCUSDT")
     eth = json.loads(json.dumps(btc))
