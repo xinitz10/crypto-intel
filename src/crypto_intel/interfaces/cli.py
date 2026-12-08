@@ -28,6 +28,7 @@ from crypto_intel.backtest.leakage import (
     check_no_lookahead,
     spread_cutoffs,
 )
+from crypto_intel.backtest.screening import ScreenResult, m1_parity, screen_m1
 from crypto_intel.backtest.strategy_runner import StrategyResult, run_strategy
 from crypto_intel.core.clock import SimulatedClock, SystemClock
 from crypto_intel.core.config import config_hash, load_config
@@ -116,7 +117,7 @@ from crypto_intel.reporting.registry import record as record_run
 from crypto_intel.reporting.registry import verify as verify_registry
 from crypto_intel.reporting.summary import equity_lines, monthly_table, trade_lines
 from crypto_intel.risk.engine import RiskEngine, RiskLimits, RiskState
-from crypto_intel.strategies.medium.m1_trend import M1Trend
+from crypto_intel.strategies.medium.m1_trend import M1Params, M1Trend
 
 app = typer.Typer(help="crypto-intel: inteligência de mercado e trading quantitativo.")
 config_app = typer.Typer(help="Configuração do projeto.")
@@ -127,7 +128,7 @@ universe_app = typer.Typer(help="Universo de ativos acompanhados (até 15).")
 app.add_typer(universe_app, name="universe")
 backtest_app = typer.Typer(help="Simulador de estratégias (backtest).")
 app.add_typer(backtest_app, name="backtest")
-research_app = typer.Typer(help="Pesquisa: registro de experimentos.")
+research_app = typer.Typer(help="Pesquisa: triagem rápida e registro de experimentos.")
 app.add_typer(research_app, name="research")
 DEMO_STRATEGY = "comprar-e-segurar"
 live_app = typer.Typer(help="Preços ao vivo (WebSocket público da Binance).")
@@ -1636,3 +1637,135 @@ def backtest_size(
         typer.echo(f"ATENÇÃO: abaixo do valor mínimo de ordem da Binance ({minimum:g} USDT)")
     limits = RiskLimits.from_project(project, max_asset_fraction=cap_override)
     _risk_verdict(limits, result.target, price, Decimal(equity), rules[symbol])
+
+
+def _parse_lookbacks(text: str) -> list[tuple[int, ...]]:
+    sets: list[tuple[int, ...]] = []
+    for part in text.split(";"):
+        try:
+            values = tuple(int(v) for v in part.split(",") if v.strip())
+        except ValueError:
+            values = ()
+        if not values or min(values) < 2:
+            typer.echo(f"ERRO: conjunto de janelas inválido: '{part}' (ex.: 20,60,120)")
+            raise typer.Exit(code=1)
+        sets.append(values)
+    return sets
+
+
+def _screen_points(res: ScreenResult, t0: datetime) -> list[EquityPoint]:
+    """The screening curve from ``t0`` on, rebased so every variation starts at 1."""
+    kept = [(t, e) for t, e in zip(res.times, res.equity, strict=True) if t >= t0]
+    base = kept[0][1]
+    return [EquityPoint(t, e / base) for t, e in kept]
+
+
+def _variation_data_hash(
+    insts: list[str], lookbacks: tuple[int, ...], t0: datetime, t1: datetime
+) -> str:
+    warm = M1Params(lookbacks=lookbacks).warmup
+    return data_hash(
+        _bars_bytes(HistoricalBarSource(insts, BarInterval.D1, t0 - timedelta(days=warm), t1))
+    )
+
+
+@research_app.command("screen")
+def research_screen(
+    symbols: str = typer.Option("BTCUSDT,ETHUSDT", help="Pares separados por vírgula"),
+    start: str = typer.Option("2023-01", help="Primeiro mês avaliado, formato AAAA-MM"),
+    end: str = typer.Option("2026-11", help="Último mês (inclusive), formato AAAA-MM"),
+    lookbacks: str = typer.Option(
+        "10,30,60;20,60,120;30,90,180;50,100,200",
+        help="Variações das janelas de tendência (dias), separadas por ponto e vírgula",
+    ),
+) -> None:
+    """Triagem rápida da M1: testa várias janelas em segundos (sem o simulador completo)."""
+    sets = _parse_lookbacks(lookbacks)
+    first, last = _parse_month(start), _parse_month(end)
+    t0 = datetime(first.year, first.month, 1, tzinfo=UTC)
+    t1 = datetime(last.year + last.month // 12, last.month % 12 + 1, 1, tzinfo=UTC)
+    warm = max(M1Params(lookbacks=lb).warmup for lb in sets)
+    pairs = [p.strip().upper() for p in symbols.split(",") if p.strip()]
+    insts = [instrument_id(EXCHANGE, p) for p in pairs]
+    source = HistoricalBarSource(insts, BarInterval.D1, t0 - timedelta(days=warm), t1)
+    try:
+        frame = source.frame()
+        default = M1Params()
+        parity = m1_parity(
+            HistoricalBarSource(insts, BarInterval.D1, t0 - timedelta(days=default.warmup), t1),
+            default,
+        )
+    except MissingDataError as exc:
+        typer.echo(f"ERRO: {exc}.")
+        raise typer.Exit(code=1) from exc
+    costs = CostModel(load_fee_schedule(DEFAULT_FEES))
+    probe = Decimal(1000)
+    side = float(costs.estimate(pairs[0], probe).total / probe)
+    typer.echo(
+        f"Conferência com o simulador (M1 configurada, {t0:%Y-%m-%d} a {t1:%Y-%m-%d}):"
+        f" {parity.engine_signals} sinais,"
+        f" {'todos idênticos' if parity.ok else 'DIFERENÇAS ENCONTRADAS'}"
+    )
+    for line in parity.mismatches:
+        typer.echo(f"  {line}")
+    if not parity.ok:
+        raise typer.Exit(code=2)
+    typer.echo("")
+    typer.echo(
+        f"Período avaliado: {t0:%Y-%m-%d} a {t1:%Y-%m-%d}, o mesmo para todas as variações"
+        f" (os dados começam {warm} dias antes, para o aquecimento das janelas)."
+    )
+    typer.echo(
+        f"Como a triagem calcula: metade do dinheiro em cada par quando o sinal é de compra;"
+        f" custo de {pt(side * 100, 2)}% por compra ou venda."
+    )
+    typer.echo(
+        "ATENÇÃO: estes números NÃO são o que a M1 renderia. A M1 de verdade usa o tamanho"
+        " por risco e fica muito menos investida (veja ci backtest strategy). A triagem"
+        " serve só para comparar as variações entre si."
+    )
+    typer.echo(
+        f"{'Janelas (dias)':<20}{'Ao ano':>9}{'Sharpe':>8}{'Queda':>8}"
+        f"{'Investido':>11}{'Trocas':>8}"
+    )
+    now = SystemClock().now()
+    for lb in sets:
+        res = screen_m1(frame, M1Params(lookbacks=lb), side)
+        eq = equity_metrics(_screen_points(res, t0))
+        label = ",".join(str(n) for n in lb)
+        shown = f"{label} (padrão)" if lb == M1Params().lookbacks else label
+        typer.echo(
+            f"{shown:<20}{pt(eq.cagr * 100, 1) + '%':>9}"
+            f"{'n/d' if eq.sharpe is None else pt(eq.sharpe):>8}"
+            f"{pt(eq.max_drawdown.depth * 100, 1) + '%':>8}"
+            f"{pt(res.exposure * 100, 0) + '%':>11}{res.changes:>8}"
+        )
+        params = {
+            "modo": "triagem",
+            "pares": ",".join(pairs),
+            "janelas": label,
+            "início": start,
+            "fim": end,
+        }
+        record_run(
+            Entry(
+                now,
+                "m1-trend",
+                params,
+                "triagem",
+                # only the bars this variation uses: re-running it is not a new attempt
+                fingerprints={"data_hash": _variation_data_hash(insts, lb, t0, t1)},
+                metrics={
+                    "cagr": eq.cagr,
+                    "sharpe": eq.sharpe,
+                    "max_drawdown": eq.max_drawdown.depth,
+                },
+            ),
+            data_dir() / "research",
+        )
+    typer.echo("")
+    typer.echo(
+        f"Cada variação foi anotada no registro de experimentos ({len(sets)} tentativas):"
+        " testar muitas e ficar com a melhor aumenta a chance de o resultado ser sorte."
+        " Repetir exatamente a mesma variação não conta de novo."
+    )

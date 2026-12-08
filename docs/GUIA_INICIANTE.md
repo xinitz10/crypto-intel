@@ -205,6 +205,12 @@ Precisa das velas diárias (1d) de BTC e ETH baixadas (`uv run ci data download 
 
 Simular outro risco por operação (só simulação, não muda o `configs/base.yaml`): acrescente `--risco-por-operacao 1` (para 1%). Cada valor testado conta como uma nova tentativa no registro de experimentos, de propósito: testar muitas variações e escolher a melhor aumenta a chance de enganar a si mesmo.
 
+Triagem rápida (testar variações em segundos):
+```bash
+uv run ci research screen
+```
+Primeiro confere que a triagem dá exatamente os mesmos sinais que o simulador ("todos idênticos"). Depois mostra uma linha por variação das janelas da M1. Os números são aproximados (sem o tamanho por risco) e servem para comparar variações entre si. Cada variação conta como tentativa no registro.
+
 Registro de experimentos:
 ```bash
 uv run ci research registry
@@ -283,6 +289,8 @@ Mostra as taxas em uso, um exemplo de custo/risco e compara o custo estimado com
 | Seguir tendência | Comprar o que vem subindo e sair quando a subida acaba. Ganha nas grandes altas e perde um pouco em mercados que andam de lado. |
 | ATR | "Average True Range": o tamanho médio do movimento de um dia. Serve para pôr a saída de proteção a uma distância proporcional à agitação do mercado. |
 | Whipsaw (serrote) | Quando o preço sobe e desce sem direção e a estratégia compra e vende várias vezes seguidas, perdendo um pouco (e pagando custo) em cada vez. É o principal risco de seguir tendência. |
+| Triagem (screening) | Um teste simplificado e muito rápido para descartar ideias ruins antes de gastar tempo com o teste completo. |
+| Paridade | Conferir que dois jeitos de calcular a mesma coisa dão exatamente o mesmo resultado. Aqui: a triagem e o simulador têm de gerar os mesmos sinais. |
 | DCA | Aportar um valor fixo em datas fixas (ex.: todo mês), sem tentar acertar o melhor momento. |
 | Rebalancear | Voltar a carteira para as proporções combinadas (ex.: 50/50), vendendo o que subiu demais e comprando o que ficou para trás. |
 | Ordem a mercado / limitada | A mercado executa na hora, pelo melhor preço disponível (paga spread e slippage). Limitada fica esperando no livro até alguém aceitar o seu preço; pode nunca executar. |
