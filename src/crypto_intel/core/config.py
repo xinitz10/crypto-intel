@@ -76,6 +76,7 @@ class CapitalConfig(_Frozen):
     perda_maxima_diaria: Fraction
     risco_maximo_por_trade: Fraction
     custo_maximo_por_trade_em_R: Fraction  # noqa: N815 - mirrors SPEC key
+    maximo_por_ativo_na_subcarteira: Fraction  # DECISIONS_LOG #13
 
 
 class MarketConfig(_Frozen):

@@ -900,7 +900,9 @@ def backtest_size(
     symbol: str = typer.Option("BTCUSDT", help="Par"),
     equity: str = typer.Option("700", help="Capital da subcarteira em USDT"),
     stop_pct: str = typer.Option("5", help="Distância do stop abaixo do preço, em %"),
-    max_asset: str = typer.Option("0.30", help="Máximo da subcarteira num ativo (0.30 = 30%)"),
+    max_asset: str | None = typer.Option(
+        None, help="Simular outro máximo por ativo (0.30 = 30%); padrão: configs/base.yaml"
+    ),
     config: Path = DEFAULT_CONFIG,
 ) -> None:
     """Mostra o tamanho de posição calculado pelo risco, com o último preço guardado."""
@@ -917,7 +919,8 @@ def backtest_size(
     stop = price * (1 - Decimal(stop_pct) / 100)
     when: datetime = last["available_time"]
     project = load_config(config)
-    cfg = SizingConfig.from_project(project, max_asset_fraction=Decimal(max_asset))
+    cap_override = Decimal(max_asset) if max_asset is not None else None
+    cfg = SizingConfig.from_project(project, max_asset_fraction=cap_override)
     max_ratio = Decimal(str(project.capital.custo_maximo_por_trade_em_R))
     sig = Signal(
         event_id="demo",
@@ -979,5 +982,5 @@ def backtest_size(
     minimum = rules[symbol].min_notional
     if notional < minimum:
         typer.echo(f"ATENÇÃO: abaixo do valor mínimo de ordem da Binance ({minimum:g} USDT)")
-    limits = RiskLimits.from_project(project, max_asset_fraction=Decimal(max_asset))
+    limits = RiskLimits.from_project(project, max_asset_fraction=cap_override)
     _risk_verdict(limits, result.target, price, Decimal(equity), rules[symbol])

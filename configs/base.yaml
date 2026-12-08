@@ -18,6 +18,7 @@ capital:
   perda_maxima_diaria: 0.01
   risco_maximo_por_trade: 0.0025
   custo_maximo_por_trade_em_R: 0.20
+  maximo_por_ativo_na_subcarteira: 0.20   # DECISIONS_LOG #13: 20% em qualquer ativo
 
 mercado:
   exchanges_para_operar: [binance]

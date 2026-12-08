@@ -138,13 +138,13 @@ Demonstração: `ci backtest sim-demo` liga tudo (candles → relógio → ordem
 |---|---|---|
 | F2.07 OMS v1 | ✅ | `execution/oms.py`: máquina de estados `NEW → SUBMITTED → ACCEPTED → PARTIALLY_FILLED → FILLED / CANCELED / REJECTED / EXPIRED`; transição impossível ⇒ erro (falha fechada); `client_order_id` determinístico (mesma decisão = mesmo id; só letras, números e `-`, até 32 caracteres; regra exata da Binance a confirmar no testnet); execução contada uma vez por trade; salva e recarrega em JSON (reinício não duplica ordem) |
 | F2.08 dimensionamento v1 | ✅ | `portfolio/sizing.py`: menor entre risco por operação (`0,25% × capital da subcarteira ÷ distância até o stop`), teto por ativo e, opcional, alvo de volatilidade; arredondado para baixo no lote; LONG sem stop abaixo do preço ⇒ sem posição. Hypothesis (200 casos): perda no stop nunca passa de 0,25% e posição nunca passa do teto |
-**Pendente de decisão do Fellipe:** teto por ativo (fração máxima da subcarteira num só ativo). A demonstração `ci backtest size` usa 30%, o exemplo da SPEC §11 para BTC/ETH.
+**Decidido (DECISIONS_LOG #13):** teto de 20% da subcarteira em qualquer ativo, em `configs/base.yaml`.
 
 ### Entrega 6 — controle de risco v1 (2026-12-08)
 | Tarefa | Status | Evidência |
 |---|---|---|
 | F2.09 `RiskEngine` v1 | ✅ | `risk/engine.py`: reduzir posição é sempre aprovado (mesmo sem preço ou regras); aumentar passa por: par negociável e acima do mínimo, stop abaixo do preço, custo/risco ≤ 0,20, perda do dia < 1%, queda desde o pico < 15% (médio + curto; o longo tem limite próprio); o teto por ativo **reduz** a quantidade em vez de recusar. Limites lidos de `configs/base.yaml`. Hypothesis (300 casos): quando a exposição cresce, todos os limites valem e nunca se aprova mais do que o pedido |
-`ci backtest size` agora mostra o veredito do controle de risco (código de saída 2 quando recusa). Teto por ativo ainda aguarda decisão; a demonstração usa 30%.
+`ci backtest size` agora mostra o veredito do controle de risco (código de saída 2 quando recusa). Teto por ativo: 20% (DECISIONS_LOG #13).
 
 ### Entrega 7 — métricas de desempenho (2026-12-08)
 | Tarefa | Status | Evidência |

@@ -44,8 +44,14 @@ class SizingConfig:
             raise SizingError("vol_target must be positive")
 
     @classmethod
-    def from_project(cls, project: ProjectConfig, *, max_asset_fraction: Decimal) -> SizingConfig:
-        risk = Decimal(str(project.capital.risco_maximo_por_trade))
+    def from_project(
+        cls, project: ProjectConfig, *, max_asset_fraction: Decimal | None = None
+    ) -> SizingConfig:
+        """Limits from the config; ``max_asset_fraction`` overrides the cap (simulations only)."""
+        cap = project.capital
+        risk = Decimal(str(cap.risco_maximo_por_trade))
+        if max_asset_fraction is None:
+            max_asset_fraction = Decimal(str(cap.maximo_por_ativo_na_subcarteira))
         return cls(risk_per_trade=risk, max_asset_fraction=max_asset_fraction)
 
 
