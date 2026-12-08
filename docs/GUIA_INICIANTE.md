@@ -139,6 +139,12 @@ uv run ci universe renames
 uv run ci universe check
 uv run ci universe bars --interval 1h
 ```
+Relatório de qualidade dos dados:
+```bash
+uv run ci data quality --interval 1h
+```
+Mostra um resumo na tela e grava o relatório completo em `data/reports/quality/`.
+
 O `bars` baixa candles de 1h de todas as moedas que já fizeram parte do universo (cerca de 190 MB, de 5 a 15 minutos na primeira vez).
 O `check` consulta a Binance **ao vivo** (só dados públicos, sem chave e sem ordens): lê as regras de cada par e o livro de ofertas das moedas do universo, e mostra quais passam nos filtros de spread e profundidade.
 O `build` lista todos os pares em USDT que já existiram na Binance (inclusive os que saíram), baixa os candles diários de cada um e escolhe, mês a mês, até 15 ativos. **Na primeira vez leva de 20 a 40 minutos** e ocupa uns 350 MB; depois só baixa o que falta. Se aparecer `ERRO: ... O universo NÃO foi salvo`, rode de novo; se repetir, me mande a mensagem.
@@ -171,6 +177,9 @@ O `build` lista todos os pares em USDT que já existiram na Binance (inclusive o
 | bps (ponto-base) | 1 bps = 0,01%. Um spread de 10 bps é 0,10% do preço. |
 | Profundidade (±1%) | Quanto dinheiro está esperando no livro de ofertas até 1% acima ou abaixo do preço atual. Livro raso faz uma ordem maior "andar" o preço contra você. |
 | Regras do par (exchangeInfo) | Limites da Binance para cada par: passo de preço, tamanho mínimo e passo da quantidade e valor mínimo da ordem (ex.: 5 USDT no BTCUSDT). Ordem fora das regras é recusada. |
+| Bad tick | Um preço errado ou absurdo num candle, que volta ao normal logo em seguida. Pode ser erro de dado ou manipulação (pump-and-dump). |
+| Pump-and-dump | Alguém infla o preço de uma moeda de repente e vende no topo; o preço despenca logo depois. |
+| Wash trading | Volume falso: a mesma pessoa compra e vende para si mesma, para parecer que a moeda é muito negociada. |
 | Deslistado | Par que a Binance parou de negociar. Continua no histórico de propósito. |
 | Viés de sobrevivência | Erro de testar uma estratégia só com as moedas que existem hoje: as que quebraram somem do teste e o resultado parece melhor do que seria. Por isso guardamos os deslistados. |
 | Point-in-time | Cada decisão usa só o que já era conhecido naquele instante. Evita "espiar o futuro" no backtest. |
