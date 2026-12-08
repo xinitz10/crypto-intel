@@ -32,6 +32,13 @@ Legenda: ✔ verificado nesta data (link/observação) · ⚠ a verificar na doc
 - PEPEUSDT: o passo de preço (1e-8) num preço de ~3,6e-6 obriga um spread mínimo de ~28 bps (0,28%), mesmo com liquidez enorme. BTCUSDT: valor mínimo de ordem 5 USDT; PEPE: 1 USDT.
 - Não há arquivo histórico grátis de livro de ofertas spot; spread/profundidade passam a ter histórico a partir das nossas próprias medições. Testei um estimador de spread a partir de candles diários (Abdi-Ranaldo): ruidoso demais (0 bps para BTC e PEPE), descartado.
 
+### WebSocket público (wss://data-stream.binance.vision), documentação conferida em 2026-12-08
+- Host só de dados de mercado; stream combinado `/stream?streams=btcusdt@kline_1h/...`, cada mensagem vem como `{"stream": ..., "data": ...}`. Fonte: <https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams>.
+- O servidor manda ping a cada 20 s (a biblioteca responde sozinha) e derruba a conexão após 24 h. Limites: 1024 streams por conexão, 5 mensagens recebidas por segundo, 300 tentativas de conexão a cada 5 min por IP.
+- Kline chega a cada ~2 s com o candle em andamento; `x = true` marca o candle fechado (só esse é guardado).
+- REST `/api/v3/klines` (peso 2, até 1000 linhas) pode devolver o candle ainda aberto: o reparo descarta todo candle com `close_time` no futuro.
+- Ainda não testado na rede do Fellipe (o ambiente de desenvolvimento não alcança a Binance).
+
 ## 2. Fase 5 (gratuitas)
 
 | Fonte | Dados | Limites / termos | Status |

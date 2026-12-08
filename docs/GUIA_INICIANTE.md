@@ -145,6 +145,12 @@ uv run ci data quality --interval 1h
 ```
 Mostra um resumo na tela e grava o relatório completo em `data/reports/quality/`.
 
+Preços ao vivo (só dados públicos, sem chave e sem ordens):
+```bash
+uv run ci live record --interval 1m --minutes 3
+```
+Fica conectado à Binance pelo tempo pedido e grava cada candle que fecha. Antes de conectar, confere os últimos 3 dias e busca na API qualquer candle que esteja faltando. Com `--minutes 0` roda sem parar; para encerrar, aperte Ctrl+C (o que já chegou fica gravado).
+
 O `bars` baixa candles de 1h de todas as moedas que já fizeram parte do universo (cerca de 190 MB, de 5 a 15 minutos na primeira vez).
 O `check` consulta a Binance **ao vivo** (só dados públicos, sem chave e sem ordens): lê as regras de cada par e o livro de ofertas das moedas do universo, e mostra quais passam nos filtros de spread e profundidade.
 O `build` lista todos os pares em USDT que já existiram na Binance (inclusive os que saíram), baixa os candles diários de cada um e escolhe, mês a mês, até 15 ativos. **Na primeira vez leva de 20 a 40 minutos** e ocupa uns 350 MB; depois só baixa o que falta. Se aparecer `ERRO: ... O universo NÃO foi salvo`, rode de novo; se repetir, me mande a mensagem.
@@ -183,6 +189,8 @@ O `build` lista todos os pares em USDT que já existiram na Binance (inclusive o
 | Deslistado | Par que a Binance parou de negociar. Continua no histórico de propósito. |
 | Viés de sobrevivência | Erro de testar uma estratégia só com as moedas que existem hoje: as que quebraram somem do teste e o resultado parece melhor do que seria. Por isso guardamos os deslistados. |
 | Point-in-time | Cada decisão usa só o que já era conhecido naquele instante. Evita "espiar o futuro" no backtest. |
+| WebSocket | Uma conexão que fica aberta: a Binance "empurra" os preços assim que mudam, em vez de o sistema ficar perguntando toda hora. A Binance derruba cada conexão depois de 24 h; o sistema reconecta sozinho. |
+| Reparo de buracos | Se a conexão cair, alguns candles podem não chegar. Antes de reconectar, o sistema confere o que falta e busca esses candles pela API normal. |
 | Sleeve | Uma "subcarteira" com capital, limites e resultado próprios (longo, médio, curto). |
 
 ---
