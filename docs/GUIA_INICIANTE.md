@@ -185,6 +185,12 @@ uv run ci backtest metrics --symbol BTCUSDT --start 2023-01 --end 2026-11
 ```
 Mostra retorno, risco (quedas, volatilidade, VaR), números por trade e uma tabela de retorno por mês. No fim há uma conferência feita direto dos preços, sem o simulador, para você comparar. Também grava um relatório em HTML; o caminho aparece no fim da saída. Para abrir no navegador, rode no terminal `explorer.exe data/reports/backtests` e dê dois cliques no arquivo `.html` mais recente.
 
+Benchmarks (as referências que toda estratégia precisa superar):
+```bash
+uv run ci backtest benchmarks --start 2023-01 --end 2026-11
+```
+Compara três jeitos simples de investir: comprar BTC e segurar, aportar todo mês em BTC (DCA) e manter metade em BTC e metade em ETH, reequilibrando todo mês. Uma estratégia só vale a pena se, depois dos custos, for melhor que esses três.
+
 Registro de experimentos:
 ```bash
 uv run ci research registry
@@ -258,6 +264,9 @@ Mostra as taxas em uso, um exemplo de custo/risco e compara o custo estimado com
 | Giro (turnover) | Quantas vezes o patrimônio foi comprado e vendido por ano. Mais giro = mais custo. |
 | Beta / correlação | Beta: quanto a estratégia costuma se mover quando o BTC move 1%. Correlação: o quanto andam juntos (1 = sempre juntos, 0 = sem relação). |
 | Registro de experimentos / tentativas | Caderno que anota todo teste feito, inclusive os ruins. Quanto mais tentativas, mais fácil achar um bom resultado por sorte; por isso o número de tentativas entra na correção estatística (Deflated Sharpe). |
+| Benchmark | Uma referência simples para comparar. Se uma estratégia complicada não ganha de "comprar BTC e esquecer", não vale o risco nem o trabalho. |
+| DCA | Aportar um valor fixo em datas fixas (ex.: todo mês), sem tentar acertar o melhor momento. |
+| Rebalancear | Voltar a carteira para as proporções combinadas (ex.: 50/50), vendendo o que subiu demais e comprando o que ficou para trás. |
 | Ordem a mercado / limitada | A mercado executa na hora, pelo melhor preço disponível (paga spread e slippage). Limitada fica esperando no livro até alguém aceitar o seu preço; pode nunca executar. |
 | Tick | O menor passo de preço permitido no par (no BTCUSDT, 0,01 USDT). |
 | Stop | Preço abaixo da compra em que a operação é encerrada para limitar a perda. O tamanho da posição é calculado a partir dele. |
