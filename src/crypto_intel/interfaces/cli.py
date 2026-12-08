@@ -14,7 +14,8 @@ from crypto_intel import __version__
 from crypto_intel.backtest.event_loop import EventLoop
 from crypto_intel.core.clock import SimulatedClock, SystemClock
 from crypto_intel.core.config import config_hash, load_config
-from crypto_intel.core.events import Bar, Event
+from crypto_intel.core.events import Bar, Event, Fill, OrderSide, SleeveId
+from crypto_intel.core.ledger import Ledger
 from crypto_intel.core.logging import bind_correlation_id, configure_logging, get_logger
 from crypto_intel.core.market import BarInterval, instrument_id
 from crypto_intel.data.connectors.binance_market import BinanceMarketClient
@@ -546,4 +547,73 @@ def backtest_replay(
     same = all(r[:3] == runs[0][:3] for r in runs)
     typer.echo("Rodadas idênticas: " + ("sim" if same else "NÃO"))
     if early or not same:
+        raise typer.Exit(code=2)
+
+
+def _brl_like(value: Decimal) -> str:
+    """12345.678 -> 12.345,68 (separadores pt-BR)."""
+    text = f"{value:,.2f}"
+    return text.replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+@backtest_app.command("ledger-demo")
+def backtest_ledger_demo(
+    symbol: str = typer.Option("BTCUSDT", help="Par a comprar e vender"),
+    start: str = typer.Option("2023-01", help="Mês da compra, formato AAAA-MM"),
+    end: str = typer.Option("2026-11", help="Mês da venda, formato AAAA-MM"),
+    capital: str = typer.Option("1000", help="Capital em USDT"),
+    fee_rate: str = typer.Option("0.001", help="Taxa por operação (0.001 = 0,1%)"),
+) -> None:
+    """Compra no primeiro candle e vende no último, mostrando a contabilidade."""
+    first = _parse_month(start)
+    last = _parse_month(end)
+    t0 = datetime(first.year, first.month, 1, tzinfo=UTC)
+    t1 = datetime(last.year + last.month // 12, last.month % 12 + 1, 1, tzinfo=UTC)
+    inst = instrument_id(EXCHANGE, symbol)
+    try:
+        bars = list(HistoricalBarSource([inst], BarInterval.D1, t0, t1).events())
+    except MissingDataError as exc:
+        typer.echo(f"ERRO: {exc}. Rode antes: ci universe build")
+        raise typer.Exit(code=1) from exc
+    buy_bar, sell_bar = bars[0], bars[-1]
+    rate = Decimal(fee_rate)
+    ledger = Ledger(SleeveId.MEDIUM)
+    ledger.deposit(buy_bar.available_time, "USDT", Decimal(capital))
+    qty = (ledger.cash / (buy_bar.close * (1 + rate))).quantize(Decimal("0.00001"), "ROUND_DOWN")
+    fills = [
+        (OrderSide.BUY, buy_bar, qty),
+        (OrderSide.SELL, sell_bar, qty),
+    ]
+    for i, (side, bar, q) in enumerate(fills):
+        ledger.apply_fill(
+            Fill(
+                event_id=f"demo-{i}",
+                event_time=bar.available_time,
+                available_time=bar.available_time,
+                client_order_id=f"demo-{i}",
+                trade_id=str(i),
+                sleeve=SleeveId.MEDIUM,
+                instrument=inst,
+                side=side,
+                quantity=q,
+                price=bar.close,
+                fee=(q * bar.close * rate).quantize(Decimal("0.00000001")),
+                fee_asset="USDT",
+                is_maker=False,
+            )
+        )
+    typer.echo(
+        f"Compra: {qty} {symbol} a {_brl_like(buy_bar.close)} em {buy_bar.open_time:%Y-%m-%d}"
+    )
+    typer.echo(
+        f"Venda:  {qty} {symbol} a {_brl_like(sell_bar.close)} em {sell_bar.open_time:%Y-%m-%d}"
+    )
+    typer.echo(f"Capital inicial:   {_brl_like(ledger.net_deposits)} USDT")
+    typer.echo(f"Caixa final:       {_brl_like(ledger.cash)} USDT")
+    typer.echo(f"Taxas pagas:       {_brl_like(ledger.fees_quote)} USDT")
+    typer.echo(f"Resultado:         {_brl_like(ledger.realized_pnl)} USDT")
+    ok = ledger.reconcile() == {} and ledger.cash - ledger.net_deposits == ledger.realized_pnl
+    verdict = "sim" if ok else "NÃO"
+    typer.echo(f"Contas fecham (caixa - capital = resultado; diário confere): {verdict}")
+    if not ok:
         raise typer.Exit(code=2)
