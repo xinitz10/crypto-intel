@@ -97,7 +97,7 @@ def check_stop(target: TargetPosition, price: Decimal) -> RiskCheckResult:
 
 def check_cost(cost: Decimal, at_risk: Decimal, limit: Decimal) -> RiskCheckResult:
     ratio = cost_to_risk(cost, at_risk)
-    detail = f"custo/risco {ratio:.2f} (limite {limit})"
+    detail = f"{ratio:.2f} (limite {limit:.2f})"
     return _ok("cost_to_risk", detail) if ratio <= limit else _fail("cost_to_risk", detail)
 
 
