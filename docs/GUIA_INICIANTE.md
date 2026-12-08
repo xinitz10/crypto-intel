@@ -167,6 +167,12 @@ uv run ci backtest ledger-demo
 ```
 Compra BTC com 1.000 USDT no primeiro dia de 2023-01 e vende no último dia de 2026-11, pagando 0,1% de taxa em cada operação. Mostra caixa final, taxas e resultado; deve terminar com "Contas fecham ...: sim".
 
+Simulador de ponta a ponta (compra no início, vende no fim, sem estratégia):
+```bash
+uv run ci backtest sim-demo
+```
+Deve mostrar a compra decidida no fechamento de um candle e executada no candle seguinte, e terminar com "Execuções no próprio candle da decisão: 0" e "Duas rodadas idênticas e contas fecham: sim". Precisa das regras dos pares guardadas (`ci universe check`).
+
 Modelo de custos:
 ```bash
 uv run ci backtest costs
@@ -216,6 +222,8 @@ Mostra as taxas em uso, um exemplo de custo/risco e compara o custo estimado com
 | Realizado / não realizado | Realizado é o lucro (ou prejuízo) de vendas já feitas. Não realizado é o que você ganharia ou perderia se vendesse agora o que ainda tem. |
 | Slippage | Quanto o preço anda contra você enquanto a sua ordem é executada. Ordem pequena num livro fundo quase não tem; ordem grande num livro raso tem bastante. |
 | Custo/risco | Quanto a operação custa (ida e volta) dividido por quanto você perderia se o stop fosse atingido. Acima de 0,20 a operação é recusada: os custos comeriam a vantagem. |
+| Ordem a mercado / limitada | A mercado executa na hora, pelo melhor preço disponível (paga spread e slippage). Limitada fica esperando no livro até alguém aceitar o seu preço; pode nunca executar. |
+| Tick | O menor passo de preço permitido no par (no BTCUSDT, 0,01 USDT). |
 | Sleeve | Uma "subcarteira" com capital, limites e resultado próprios (longo, médio, curto). |
 
 ---
