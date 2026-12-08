@@ -86,6 +86,12 @@ def test_cli_screen(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "todos idênticos" in out
     assert "10,30,60" in out and "20,60,120" in out
     assert "(2 tentativas)" in out
+    assert "20,60,120 (padrão)" in out
+    assert "NÃO são o que a M1 renderia" in out
+    again = run.invoke(cli.app, [*args, "--lookbacks", "10,30,60;20,60,120;100,150"])
+    assert "todos idênticos" in again.output
+    first_count = out.split("simulador")[1].split(" sinais")[0]
+    assert first_count == again.output.split("simulador")[1].split(" sinais")[0]
     reg = run.invoke(cli.app, ["research", "registry"])
     assert "triagem" in reg.output
-    assert "Tentativas distintas de 'm1-trend': 2" in reg.output
+    assert "Tentativas distintas de 'm1-trend': 3" in reg.output  # repeats not counted

@@ -1660,6 +1660,15 @@ def _screen_points(res: ScreenResult, t0: datetime) -> list[EquityPoint]:
     return [EquityPoint(t, e / base) for t, e in kept]
 
 
+def _variation_data_hash(
+    insts: list[str], lookbacks: tuple[int, ...], t0: datetime, t1: datetime
+) -> str:
+    warm = M1Params(lookbacks=lookbacks).warmup
+    return data_hash(
+        _bars_bytes(HistoricalBarSource(insts, BarInterval.D1, t0 - timedelta(days=warm), t1))
+    )
+
+
 @research_app.command("screen")
 def research_screen(
     symbols: str = typer.Option("BTCUSDT,ETHUSDT", help="Pares separados por vírgula"),
@@ -1681,7 +1690,11 @@ def research_screen(
     source = HistoricalBarSource(insts, BarInterval.D1, t0 - timedelta(days=warm), t1)
     try:
         frame = source.frame()
-        parity = m1_parity(source, M1Params())
+        default = M1Params()
+        parity = m1_parity(
+            HistoricalBarSource(insts, BarInterval.D1, t0 - timedelta(days=default.warmup), t1),
+            default,
+        )
     except MissingDataError as exc:
         typer.echo(f"ERRO: {exc}.")
         raise typer.Exit(code=1) from exc
@@ -1689,7 +1702,8 @@ def research_screen(
     probe = Decimal(1000)
     side = float(costs.estimate(pairs[0], probe).total / probe)
     typer.echo(
-        f"Conferência com o simulador (janelas padrão): {parity.engine_signals} sinais,"
+        f"Conferência com o simulador (M1 configurada, {t0:%Y-%m-%d} a {t1:%Y-%m-%d}):"
+        f" {parity.engine_signals} sinais,"
         f" {'todos idênticos' if parity.ok else 'DIFERENÇAS ENCONTRADAS'}"
     )
     for line in parity.mismatches:
@@ -1698,22 +1712,30 @@ def research_screen(
         raise typer.Exit(code=2)
     typer.echo("")
     typer.echo(
-        f"Triagem: peso igual em cada par quando o sinal é de compra; custo de"
-        f" {pt(side * 100, 2)}% por compra ou venda. Não usa o tamanho por risco: serve para"
-        " comparar variações entre si, não para prever o resultado."
+        f"Período avaliado: {t0:%Y-%m-%d} a {t1:%Y-%m-%d}, o mesmo para todas as variações"
+        f" (os dados começam {warm} dias antes, para o aquecimento das janelas)."
     )
     typer.echo(
-        f"{'Janelas (dias)':<18}{'Ao ano':>9}{'Sharpe':>8}{'Queda':>8}"
+        f"Como a triagem calcula: metade do dinheiro em cada par quando o sinal é de compra;"
+        f" custo de {pt(side * 100, 2)}% por compra ou venda."
+    )
+    typer.echo(
+        "ATENÇÃO: estes números NÃO são o que a M1 renderia. A M1 de verdade usa o tamanho"
+        " por risco e fica muito menos investida (veja ci backtest strategy). A triagem"
+        " serve só para comparar as variações entre si."
+    )
+    typer.echo(
+        f"{'Janelas (dias)':<20}{'Ao ano':>9}{'Sharpe':>8}{'Queda':>8}"
         f"{'Investido':>11}{'Trocas':>8}"
     )
-    data_fp = data_hash(_bars_bytes(source))
     now = SystemClock().now()
     for lb in sets:
         res = screen_m1(frame, M1Params(lookbacks=lb), side)
         eq = equity_metrics(_screen_points(res, t0))
         label = ",".join(str(n) for n in lb)
+        shown = f"{label} (padrão)" if lb == M1Params().lookbacks else label
         typer.echo(
-            f"{label:<18}{pt(eq.cagr * 100, 1) + '%':>9}"
+            f"{shown:<20}{pt(eq.cagr * 100, 1) + '%':>9}"
             f"{'n/d' if eq.sharpe is None else pt(eq.sharpe):>8}"
             f"{pt(eq.max_drawdown.depth * 100, 1) + '%':>8}"
             f"{pt(res.exposure * 100, 0) + '%':>11}{res.changes:>8}"
@@ -1731,7 +1753,8 @@ def research_screen(
                 "m1-trend",
                 params,
                 "triagem",
-                fingerprints={"data_hash": data_fp},
+                # only the bars this variation uses: re-running it is not a new attempt
+                fingerprints={"data_hash": _variation_data_hash(insts, lb, t0, t1)},
                 metrics={
                     "cagr": eq.cagr,
                     "sharpe": eq.sharpe,
@@ -1744,4 +1767,5 @@ def research_screen(
     typer.echo(
         f"Cada variação foi anotada no registro de experimentos ({len(sets)} tentativas):"
         " testar muitas e ficar com a melhor aumenta a chance de o resultado ser sorte."
+        " Repetir exatamente a mesma variação não conta de novo."
     )
