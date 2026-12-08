@@ -67,3 +67,37 @@ def measure(symbol: str, depth: dict[str, Any]) -> LiquiditySnapshot:
         truncated=truncated,
         levels=min(len(bids), len(asks)),
     )
+
+
+@dataclass(frozen=True)
+class BookWalk:
+    """Result of buying ``notional`` USDT by taking asks from the best price up."""
+
+    notional: Decimal
+    average_price: Decimal | None  # None when the book read ran out first
+    mid: Decimal
+
+    @property
+    def cost_fraction(self) -> Decimal | None:
+        """Average price paid above mid, as a fraction (half spread + slippage)."""
+        if self.average_price is None:
+            return None
+        return self.average_price / self.mid - 1
+
+
+def walk_book(depth: dict[str, Any], notional: Decimal) -> BookWalk:
+    """Buy ``notional`` USDT against the asks of a depth snapshot."""
+    bids = _levels(depth.get("bids", []))
+    asks = _levels(depth.get("asks", []))
+    if not bids or not asks:
+        raise EmptyBookError("book")
+    mid = (bids[0][0] + asks[0][0]) / 2
+    remaining = notional
+    bought = Decimal(0)
+    for price, qty in asks:
+        take = min(remaining, price * qty)
+        bought += take / price
+        remaining -= take
+        if remaining <= 0:
+            return BookWalk(notional, notional / bought, mid)
+    return BookWalk(notional, None, mid)

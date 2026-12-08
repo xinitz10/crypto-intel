@@ -14,6 +14,7 @@ from crypto_intel import __version__
 from crypto_intel.backtest.event_loop import EventLoop
 from crypto_intel.core.clock import SimulatedClock, SystemClock
 from crypto_intel.core.config import config_hash, load_config
+from crypto_intel.core.costs import CostModel, cost_to_risk, load_fee_schedule
 from crypto_intel.core.events import Bar, Event, Fill, OrderSide, SleeveId
 from crypto_intel.core.ledger import Ledger
 from crypto_intel.core.logging import bind_correlation_id, configure_logging, get_logger
@@ -21,6 +22,7 @@ from crypto_intel.core.market import BarInterval, instrument_id
 from crypto_intel.data.connectors.binance_market import BinanceMarketClient
 from crypto_intel.data.connectors.binance_vision import BinanceVisionClient
 from crypto_intel.data.connectors.binance_vision_listing import BinanceVisionLister
+from crypto_intel.data.cost_calibration import calibrate, pt
 from crypto_intel.data.ingest.binance_market import median_liquidity, snapshot_symbol_rules
 from crypto_intel.data.ingest.binance_vision import (
     EXCHANGE,
@@ -71,6 +73,7 @@ app.add_typer(live_app, name="live")
 
 DEFAULT_CONFIG = Path("configs/base.yaml")
 DEFAULT_UNIVERSE_CONFIG = Path("configs/universe.yaml")
+DEFAULT_FEES = Path("configs/fees/binance.yaml")
 
 
 @app.command()
@@ -617,3 +620,40 @@ def backtest_ledger_demo(
     typer.echo(f"Contas fecham (caixa - capital = resultado; diário confere): {verdict}")
     if not ok:
         raise typer.Exit(code=2)
+
+
+@backtest_app.command("costs")
+def backtest_costs(fees: Path = DEFAULT_FEES) -> None:
+    """Modelo de custos: taxas, exemplo de custo/risco e calibração com livros reais."""
+    schedule = load_fee_schedule(fees)
+    typer.echo(
+        f"Taxas (configs/fees): maker {pt(float(schedule.maker) * 100, 3)}%  "
+        f"taker {pt(float(schedule.taker) * 100, 3)}%"
+    )
+    model = CostModel(schedule)
+    notional, entry, stop = Decimal(1000), Decimal(100), Decimal(95)
+    cost = model.round_trip("EXEMPLO", notional).total
+    risk = notional / entry * (entry - stop)
+    ratio = cost_to_risk(cost, risk)
+    typer.echo(
+        f"Exemplo: entrar e sair com {pt(float(notional), 0)} USDT, stop 5% abaixo -> "
+        f"custo {pt(float(cost))} USDT para um risco de {pt(float(risk))} USDT "
+        f"(custo/risco {pt(float(ratio))}; limite 0,20)"
+    )
+    report = calibrate(SystemClock())
+    if report.path is None:
+        typer.echo("Nenhum livro de ofertas guardado. Rode antes: ci universe check")
+        raise typer.Exit(code=1)
+    at_1000 = report.table.filter(pl.col("size_usdt") == 1000.0)
+    typer.echo("Compra de 1.000 USDT, custo acima do preço médio (bps):")
+    typer.echo(f"{'Ativo':<12} {'Real':>8} {'Modelo':>8} {'Real/modelo':>12}")
+    for r in at_1000.iter_rows(named=True):
+        real = "-" if r["real_bps"] is None else pt(r["real_bps"])
+        ratio_txt = "-" if r["ratio"] is None else pt(r["ratio"])
+        typer.echo(f"{r['symbol']:<12} {real:>8} {pt(r['model_bps']):>8} {ratio_txt:>12}")
+    over = report.table.filter(pl.col("ratio") > 1)
+    typer.echo(
+        f"Casos em que o modelo cobrou menos que a realidade: {over.height} de "
+        f"{report.table.filter(pl.col('ratio').is_not_null()).height}"
+    )
+    typer.echo(f"Relatório completo: {report.path}")

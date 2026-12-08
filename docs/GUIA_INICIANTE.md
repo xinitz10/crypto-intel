@@ -167,6 +167,12 @@ uv run ci backtest ledger-demo
 ```
 Compra BTC com 1.000 USDT no primeiro dia de 2023-01 e vende no último dia de 2026-11, pagando 0,1% de taxa em cada operação. Mostra caixa final, taxas e resultado; deve terminar com "Contas fecham ...: sim".
 
+Modelo de custos:
+```bash
+uv run ci backtest costs
+```
+Mostra as taxas em uso, um exemplo de custo/risco e compara o custo estimado com o custo real de comprar nos livros de ofertas guardados pelo `ci universe check`. O relatório completo vai para `data/reports/costs/`.
+
 ## Parte 3 — Glossário rápido
 
 | Termo | Explicação curta |
@@ -208,6 +214,8 @@ Compra BTC com 1.000 USDT no primeiro dia de 2023-01 e vende no último dia de 2
 | Impressão digital (hash) | Um código curto calculado a partir de uma sequência inteira; se um único evento mudar de lugar, o código muda. |
 | Custo médio | Quanto, em média, você pagou por cada unidade que ainda tem, já somando as taxas da compra. O lucro de uma venda é o preço de venda menos esse custo. |
 | Realizado / não realizado | Realizado é o lucro (ou prejuízo) de vendas já feitas. Não realizado é o que você ganharia ou perderia se vendesse agora o que ainda tem. |
+| Slippage | Quanto o preço anda contra você enquanto a sua ordem é executada. Ordem pequena num livro fundo quase não tem; ordem grande num livro raso tem bastante. |
+| Custo/risco | Quanto a operação custa (ida e volta) dividido por quanto você perderia se o stop fosse atingido. Acima de 0,20 a operação é recusada: os custos comeriam a vantagem. |
 | Sleeve | Uma "subcarteira" com capital, limites e resultado próprios (longo, médio, curto). |
 
 ---
