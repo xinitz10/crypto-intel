@@ -7,6 +7,7 @@ Sistema de inteligência de mercado e trading quantitativo de criptoativos (Bina
 - Especificação: [`docs/SPEC.md`](docs/SPEC.md)
 - Arquitetura: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · ADRs: [`docs/adr/`](docs/adr/)
 - Roadmap: [`docs/ROADMAP.md`](docs/ROADMAP.md) · Progresso: [`docs/PROGRESS.md`](docs/PROGRESS.md)
+- **Primeira vez? Comece por [`docs/GUIA_INICIANTE.md`](docs/GUIA_INICIANTE.md).**
 
 ## Começando (WSL2 / Linux)
 

@@ -10,8 +10,8 @@ Valores definidos para este projeto; ajuste-os quando algo mudar. Eles são a fo
 
 ```yaml
 perfil:
-  experiencia_programacao: avancado           # iniciante | intermediario | avancado
-  experiencia_mercado: iniciante              # explique bem os conceitos de mercado e quant; programação básica, não
+  experiencia_programacao: iniciante          # iniciante | intermediario | avancado  (alterado em 2026-12-08: era avancado)
+  experiencia_mercado: iniciante              # explique bem os conceitos de mercado, quant e também de programação
   tempo_diario_para_acompanhar: "1h"
 
 capital:

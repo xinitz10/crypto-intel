@@ -14,6 +14,14 @@ Sistema de inteligência de mercado e trading quantitativo de cripto. Binance **
 - Nunca inventar dados, endpoints ou resultados. Verificar APIs na documentação oficial.
 - Perguntar antes de: serviço pago, mudar limites de risco, alavancagem/derivativos/operação real, apagar dados, mudança grande de arquitetura.
 
+## Como trabalhar com o Fellipe (perfil: iniciante em programação E em mercado)
+- Explique cada conceito novo de programação e de mercado na primeira vez que aparecer, em 2 a 4 frases simples (ex.: o que é um commit, um teste, o CI, um drawdown).
+- Toda entrega termina com **"Como verificar"**: comandos prontos para copiar e colar, o que deve aparecer na tela e o que fazer se algo der errado.
+- Não peça para ele ler ou revisar código. Mostre evidência: saída de comandos, relatórios, gráficos.
+- Decisões técnicas: recomende uma opção e explique a consequência prática, sem jargão. Pergunte só o que depende dele (dinheiro, risco, custo).
+- Mudanças pequenas e frequentes; uma coisa por vez.
+- Guia de ambiente e glossário: `docs/GUIA_INICIANTE.md` (mantenha atualizado).
+
 ## Idioma
 Docs, relatórios, UI e conversa em pt-BR. Código e identificadores em inglês.
 
@@ -39,6 +47,7 @@ docker compose up -d postgres
 - Teto de R$ 35 mil/mês em vendas: só alertas (70% e 90%), sem bloqueio.
 - Sleeve longo fica na Binance. A conta tem posições pessoais: isolar o capital alocado (subconta recomendada).
 - Moeda de caixa: a definir (F0.23).
+- Perfil de programação alterado para iniciante (2026-12-08).
 
 ## Status
 Ver `docs/PROGRESS.md`.

@@ -16,7 +16,7 @@ A SPEC exige (§4, §5.2, §10.1):
 6. Custos realistas e simulação conservadora de execução.
 7. Explicabilidade completa (cadeia sinal → ordem → fill).
 
-Restrições do projeto: Binance spot, ≤ 15 ativos, barras de 5m a 1W, sem alavancagem, uma pessoa com programação avançada e mercado iniciante, orçamento zero.
+Restrições do projeto: Binance spot, ≤ 15 ativos, barras de 5m a 1W, sem alavancagem, uma pessoa iniciante em programação e em mercado (perfil alterado em 2026-12-08), orçamento zero.
 
 ## 2. Opções
 
@@ -92,3 +92,14 @@ No fim da Fase 2, revisar esta ADR com dados:
 - <https://pypi.org/project/nautilus-trader>
 - <https://raw.githubusercontent.com/nautechsystems/nautilus_trader/master/RELEASES.md>
 - <https://github.com/freqtrade/freqtrade/releases>
+
+## 8. Revisão após mudança de perfil (2026-12-08)
+
+O perfil passou de programação avançada para **iniciante**. Reavaliamos a escolha:
+
+- **Continua C.** NautilusTrader é *mais* difícil para quem começa: API grande, em transição para a 2.0, erros que surgem de dentro de Rust. Freqtrade é mais amigável, mas não atende a arquitetura (sleeves, risco central).
+- **Novo risco:** com engine própria, você depende do agente para manter o código que mexe com dinheiro. Mitigações adicionais:
+  - código da engine pequeno e comentado em inglês, com explicação em pt-BR em `docs/` para cada componente;
+  - toda entrega traz **comandos prontos e relatórios** para você verificar o comportamento sem ler código;
+  - testes de propriedade e cenários conhecidos (ex.: "comprar 0,01 BTC a 100 mil com taxa 0,1% deixa o saldo em X") escritos em linguagem que você consegue conferir;
+  - nenhuma ida para dinheiro real sem o checklist da seção 13 da SPEC, que você executa seguindo um runbook passo a passo.

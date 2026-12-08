@@ -44,7 +44,7 @@
 | Universo ≤ 15 ativos, barras 5m–1W | Volume de dados pequeno. Python puro + Polars é suficiente; não precisamos de engine em Rust/C++ por desempenho. |
 | Orçamento zero para dados e IA | Só fontes gratuitas; camada LLM com interfaces e implementação determinística (`RuleBasedNewsClassifier`, `TemplateReportWriter`). |
 | 1h/dia de acompanhamento | Operação por exceção: alertas acionáveis, relatório diário curto, tudo o mais automático e com falha fechada. |
-| Experiência de mercado iniciante | Documentação e relatórios explicam conceitos; strategy cards com linguagem simples. |
+| Iniciante em mercado e em programação | Documentação, relatórios e cada entrega explicam conceitos de mercado e de código; você verifica tudo por comandos prontos e relatórios, sem precisar ler o código. |
 | Dev: Windows 11 + WSL2 + Docker; prod: VPS Linux | Tudo roda em Linux (WSL2) desde o primeiro dia; Docker Compose idêntico em dev e prod. |
 
 ### 2.1 A matemática de custos que restringe o curto prazo

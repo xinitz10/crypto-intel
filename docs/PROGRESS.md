@@ -25,5 +25,5 @@
 | F0.23 moeda de caixa + isolamento do capital | ⏳ | decisão do Fellipe |
 
 ## Próximos passos
-1. Fellipe: rodar `make check` e `docker compose up -d postgres` no WSL2.
+1. Fellipe: seguir `docs/GUIA_INICIANTE.md` (instalar o ambiente, rodar `make check` e subir o Postgres).
 2. Concluir F0.20–F0.23 e fechar a Fase 0 com aprovação.

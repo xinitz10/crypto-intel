@@ -1,7 +1,7 @@
 # Fonte da verdade: docs/SPEC.md seção 0 + docs/DECISIONS_LOG.md.
 # Mudanças em limites de risco exigem aprovação registrada.
 perfil:
-  experiencia_programacao: avancado
+  experiencia_programacao: iniciante   # alterado em 2026-12-08
   experiencia_mercado: iniciante
   tempo_diario_para_acompanhar: "1h"
 

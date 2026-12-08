@@ -1,0 +1,135 @@
+# Guia do iniciante — ambiente e conceitos
+
+Este guia leva você do zero até rodar os testes do projeto no seu computador. Siga na ordem. Cada passo diz o que deve aparecer na tela. Se algo der diferente, copie a mensagem de erro inteira e me envie.
+
+---
+
+## Parte 1 — Preparar o Windows (uma vez só)
+
+### 1.1 Instalar o WSL2 (Linux dentro do Windows)
+**O que é:** o WSL2 roda um Linux de verdade dentro do Windows. O projeto roda em Linux, igual ao servidor (VPS) onde ele vai rodar 24h no futuro.
+
+1. Abra o menu Iniciar, digite **PowerShell**, clique com o botão direito e escolha **Executar como administrador**.
+2. Digite e aperte Enter:
+   ```powershell
+   wsl --install -d Ubuntu
+   ```
+3. Reinicie o computador quando pedir.
+4. Depois de reiniciar, abra **Ubuntu** pelo menu Iniciar. Ele pede um nome de usuário e uma senha (do Linux, pode ser diferente da do Windows). Guarde essa senha.
+
+✅ Deu certo se aparecer algo como `seunome@PC:~$`. Esse é o **terminal**: o lugar onde você digita comandos.
+
+> A partir daqui, **todos os comandos são digitados no terminal do Ubuntu**, não no PowerShell.
+
+### 1.2 Instalar o Docker Desktop
+**O que é:** o Docker roda programas em "caixas" isoladas (contêineres). Vamos usá-lo para o banco de dados PostgreSQL, sem precisar instalar o banco no seu Windows.
+
+1. Baixe o Docker Desktop em <https://www.docker.com/products/docker-desktop/> e instale.
+2. Abra o Docker Desktop → **Settings** → **Resources** → **WSL integration** → ligue a opção do **Ubuntu** → **Apply & restart**.
+3. No terminal do Ubuntu:
+   ```bash
+   docker --version
+   ```
+✅ Deu certo se mostrar `Docker version ...`.
+
+### 1.3 Instalar ferramentas básicas
+```bash
+sudo apt update && sudo apt install -y git make
+```
+(Ele pede a senha do Linux que você criou. Ao digitar, nada aparece na tela; é normal.)
+
+### 1.4 Instalar o uv
+**O que é:** o `uv` instala a versão certa do Python e todas as bibliotecas do projeto, sempre nas mesmas versões. Isso garante que o projeto funcione igual no seu PC, no CI e no servidor.
+
+Siga a instrução para Linux em <https://docs.astral.sh/uv/getting-started/installation/>. Depois **feche e abra o terminal** e confira:
+```bash
+uv --version
+```
+✅ Deu certo se mostrar `uv 0.x.x`.
+
+### 1.5 Conectar o git ao GitHub
+**O que é:** o **git** guarda o histórico de todas as mudanças do código. Cada "foto" desse histórico é um **commit**. O **GitHub** guarda uma cópia na nuvem; o repositório `crypto-intel` é privado (só você vê).
+
+```bash
+git config --global user.name "Seu Nome"
+git config --global user.email "seu-email-do-github"
+```
+Para baixar o repositório privado, a forma mais simples é o GitHub CLI:
+```bash
+sudo apt install -y gh
+gh auth login
+```
+Escolha: **GitHub.com → HTTPS → Login with a web browser** e siga o código que aparece.
+
+---
+
+## Parte 2 — Baixar e testar o projeto
+
+```bash
+cd ~
+gh repo clone xinitz10/crypto-intel
+cd crypto-intel
+uv sync --frozen
+```
+✅ `uv sync` termina sem erro vermelho (pode levar 1–2 minutos na primeira vez).
+
+### Rodar todas as verificações
+```bash
+make check
+```
+**O que acontece:** quatro verificadores rodam em sequência:
+| Ferramenta | O que verifica |
+|---|---|
+| `ruff` | estilo e erros comuns no código |
+| `pyright` | se os tipos de dados batem (ex.: não misturar texto com número) |
+| `lint-imports` | se as regras de arquitetura estão sendo respeitadas (ex.: estratégia não pode mandar ordem) |
+| `pytest` | os testes automáticos |
+
+✅ Deu certo se a última linha for parecida com `19 passed`.
+
+### Validar a configuração
+```bash
+uv run ci config check
+```
+✅ Aparece uma linha com `"event": "config_valid"` e um `config_hash` (uma "impressão digital" da configuração; muda se qualquer parâmetro mudar).
+
+### Subir o banco de dados
+```bash
+cp .env.example .env
+nano .env        # troque change-me por uma senha sua; salve com Ctrl+O, Enter, Ctrl+X
+docker compose up -d postgres
+docker compose ps
+```
+✅ A coluna STATUS do `postgres` mostra `healthy` (pode levar uns 20 segundos).
+
+Para desligar: `docker compose down` (os dados ficam guardados).
+
+> O arquivo `.env` guarda senhas e **nunca** vai para o GitHub (ele está no `.gitignore`).
+
+---
+
+## Parte 3 — Glossário rápido
+
+| Termo | Explicação curta |
+|---|---|
+| Terminal | Janela onde você digita comandos. |
+| Repositório (repo) | A pasta do projeto com todo o histórico de mudanças. |
+| Commit | Uma "foto" das mudanças, com uma mensagem dizendo o que mudou. |
+| Branch | Uma linha paralela de trabalho; `main` é a principal. |
+| Pull request (PR) | Um pedido para juntar mudanças na `main`, onde dá para revisar antes. |
+| CI (GitHub Actions) | Um robô que roda os testes no GitHub a cada mudança. Verde = tudo passou. |
+| Teste automático | Um pequeno programa que confere se outro pedaço do código faz o que deveria. |
+| Configuração (`configs/base.yaml`) | Os parâmetros do projeto (capital, limites de risco etc.). Mudar limites de risco exige a sua aprovação registrada. |
+| ADR | Documento curto que registra uma decisão técnica e o porquê. |
+| Backtest | Simular uma estratégia no passado, com custos, para ver como teria se saído. |
+| Paper trading | Operar com dados reais, mas dinheiro de mentira. |
+| Drawdown | Quanto o patrimônio caiu desde o maior valor já atingido. |
+| Sleeve | Uma "subcarteira" com capital, limites e resultado próprios (longo, médio, curto). |
+
+---
+
+## Parte 4 — Quando algo der errado
+
+1. Copie **a mensagem de erro inteira** (no terminal do Ubuntu, selecione com o mouse e use Ctrl+Shift+C).
+2. Me envie dizendo qual comando você rodou.
+3. Não apague pastas nem arquivos tentando consertar: quase tudo se resolve sem isso.

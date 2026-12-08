@@ -9,6 +9,7 @@ Registro das decisões do Fellipe. Data: 2026-12-08.
 | 3 | Isenção de R$ 35 mil/mês | **Não é limite operacional por ora.** O sistema deve **avisar** quando as vendas do mês se aproximarem do teto. | Monitor `monthly_sales_brl` com alertas (ex.: 70% e 90% de R$ 35 mil) no Telegram e no relatório diário. Sem bloqueio. |
 | 4 | Onde fica o sleeve longo | **Na Binance.** | Risco de contraparte concentrado: limite por exchange, monitor de saúde da Binance com prioridade máxima e saque de lucros periódico continuam valendo. |
 | 5 | Repositório | GitHub conectado; criação de repositório privado `crypto-intel` autorizada. | Criação na Fase 0b, após aprovação das ADRs e do ROADMAP. |
+| 6 | Perfil de programação | **Iniciante** (era avançado). | Processo de trabalho muda: explicações de conceitos de código, "Como verificar" com comandos prontos em cada entrega, `docs/GUIA_INICIANTE.md`. ADR-0002 revisada e mantida. |
 
 ## Pendências abertas
 - F0.23: definir moeda de caixa (USDT, USDC ou BRL) e como separar o capital alocado das posições pessoais (subconta recomendada).
