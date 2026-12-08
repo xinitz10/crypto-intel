@@ -132,3 +132,10 @@ Limite conhecido: só há livros de ofertas a partir de 2026-12-08 (não existe 
 | F2.06 `SimBroker` conservador | ✅ | `execution/adapters/sim_broker.py`: nunca executa no candle da decisão (só em candles que ainda estavam abertos quando a ordem foi conhecida); mercado = abertura piorada por meio spread + slippage do `CostModel`, arredondada contra nós no passo de preço; limitada só executa se o preço **atravessar** o limite em ≥ 1 tick (taxa maker); no máximo 10% do volume do candle por candle (execuções parciais); filtros reais da Binance (passo, lote, valor mínimo) no envio; par sem regras ou sem preço de referência ⇒ recusada |
 | Porta `Broker` | ✅ | `core/ports.py`: `submit`, `cancel`, `on_bar` (mesma interface para paper e live na Fase 4) |
 Demonstração: `ci backtest sim-demo` liga tudo (candles → relógio → ordem → SimBroker → contabilidade), duas vezes.
+
+### Entrega 5 — controle de ordens e tamanho das posições (2026-12-08)
+| Tarefa | Status | Evidência |
+|---|---|---|
+| F2.07 OMS v1 | ✅ | `execution/oms.py`: máquina de estados `NEW → SUBMITTED → ACCEPTED → PARTIALLY_FILLED → FILLED / CANCELED / REJECTED / EXPIRED`; transição impossível ⇒ erro (falha fechada); `client_order_id` determinístico (mesma decisão = mesmo id; só letras, números e `-`, até 32 caracteres; regra exata da Binance a confirmar no testnet); execução contada uma vez por trade; salva e recarrega em JSON (reinício não duplica ordem) |
+| F2.08 dimensionamento v1 | ✅ | `portfolio/sizing.py`: menor entre risco por operação (`0,25% × capital da subcarteira ÷ distância até o stop`), teto por ativo e, opcional, alvo de volatilidade; arredondado para baixo no lote; LONG sem stop abaixo do preço ⇒ sem posição. Hypothesis (200 casos): perda no stop nunca passa de 0,25% e posição nunca passa do teto |
+**Pendente de decisão do Fellipe:** teto por ativo (fração máxima da subcarteira num só ativo). A demonstração `ci backtest size` usa 30%, o exemplo da SPEC §11 para BTC/ETH.
