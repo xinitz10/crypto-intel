@@ -104,5 +104,8 @@ def test_cli_size(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "custo/risco" in result.output
     tiny = runner.invoke(cli.app, ["backtest", "size", "--equity", "100", "--stop-pct", "20"])
     assert "ATENÇÃO: abaixo do valor mínimo" in tiny.output
+    near = runner.invoke(cli.app, ["backtest", "size", "--equity", "4000", "--stop-pct", "0.2"])
+    assert "ACIMA DO LIMITE" in near.output
+    assert "ACIMA DO LIMITE" not in result.output
     bad = runner.invoke(cli.app, ["backtest", "size", "--stop-pct", "0"])
     assert bad.exit_code == 1

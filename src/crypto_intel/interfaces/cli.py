@@ -750,7 +750,9 @@ def backtest_size(
     price = Decimal(repr(last["close"]))
     stop = price * (1 - Decimal(stop_pct) / 100)
     when: datetime = last["available_time"]
-    cfg = SizingConfig.from_project(load_config(config), max_asset_fraction=Decimal(max_asset))
+    project = load_config(config)
+    cfg = SizingConfig.from_project(project, max_asset_fraction=Decimal(max_asset))
+    max_ratio = Decimal(str(project.capital.custo_maximo_por_trade_em_R))
     sig = Signal(
         event_id="demo",
         event_time=when,
@@ -787,7 +789,10 @@ def backtest_size(
         "cap": "pelo máximo por ativo",
         "vol": "pela volatilidade",
     }
-    typer.echo(f"Preço ({last['open_time']:%Y-%m-%d}): {pt(float(price))}  stop: {pt(float(stop))}")
+    exponent = rules[symbol].tick_size.normalize().as_tuple().exponent
+    places = max(2, -exponent if isinstance(exponent, int) else 2)
+    day = f"{last['open_time']:%Y-%m-%d}"
+    typer.echo(f"Preço ({day}): {pt(float(price), places)}  stop: {pt(float(stop), places)}")
     cash = Decimal(equity)
     budget = cfg.risk_per_trade * cash
     typer.echo(
@@ -798,10 +803,16 @@ def backtest_size(
     typer.echo(f"Quantidade: {qty} ({pt(float(notional))} USDT), limitada {limit}")
     typer.echo(f"Perda se o stop for atingido: {pt(float(risk))} USDT")
     if risk > 0:
+        ratio = cost_to_risk(costs, risk)
         typer.echo(
             f"Custo estimado ida e volta: {pt(float(costs))} USDT "
-            f"(custo/risco {pt(float(cost_to_risk(costs, risk)))}; limite 0,20)"
+            f"(custo/risco {pt(float(ratio))}; limite {pt(float(max_ratio))})"
         )
+        if ratio > max_ratio:
+            typer.echo(
+                "ACIMA DO LIMITE: os custos comeriam a vantagem; o controle de risco "
+                "recusaria esta operação (stop perto demais ou posição pequena demais)"
+            )
     minimum = rules[symbol].min_notional
     if notional < minimum:
         typer.echo(f"ATENÇÃO: abaixo do valor mínimo de ordem da Binance ({minimum:g} USDT)")
