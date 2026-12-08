@@ -1,3 +1,4 @@
+import zipfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -58,8 +59,6 @@ def test_time_gaps_detected(vision_fixtures: Path) -> None:
 
 
 def test_empty_fields_become_null_not_zero(tmp_path: Path) -> None:
-    import zipfile
-
     header = (
         "create_time,symbol,sum_open_interest,sum_open_interest_value,"
         "count_toptrader_long_short_ratio,sum_toptrader_long_short_ratio,"
