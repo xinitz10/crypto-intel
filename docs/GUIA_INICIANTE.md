@@ -203,6 +203,8 @@ uv run ci backtest strategy --strategy m1 --symbols BTCUSDT,ETHUSDT --start 2023
 ```
 Precisa das velas diárias (1d) de BTC e ETH baixadas (`uv run ci data download BTCUSDT --interval 1d --start 2022-06 --end 2026-11` e o mesmo para ETHUSDT; começar antes de 2023 dá os 120 dias de aquecimento). Mostra os mesmos números do `ci backtest metrics`, quanto tempo a estratégia ficou comprada e uma comparação com os três benchmarks. Para testar só a M1 no anti-vazamento: `uv run ci backtest leakage --cases m1`.
 
+Simular outro risco por operação (só simulação, não muda o `configs/base.yaml`): acrescente `--risco-por-operacao 1` (para 1%). Cada valor testado conta como uma nova tentativa no registro de experimentos, de propósito: testar muitas variações e escolher a melhor aumenta a chance de enganar a si mesmo.
+
 Registro de experimentos:
 ```bash
 uv run ci research registry

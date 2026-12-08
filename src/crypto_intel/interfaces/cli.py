@@ -28,7 +28,7 @@ from crypto_intel.backtest.leakage import (
     check_no_lookahead,
     spread_cutoffs,
 )
-from crypto_intel.backtest.strategy_runner import run_strategy
+from crypto_intel.backtest.strategy_runner import StrategyResult, run_strategy
 from crypto_intel.core.clock import SimulatedClock, SystemClock
 from crypto_intel.core.config import config_hash, load_config
 from crypto_intel.core.costs import CostModel, cost_to_risk, load_fee_schedule
@@ -98,6 +98,7 @@ from crypto_intel.reporting.html_report import (
     write_report,
 )
 from crypto_intel.reporting.metrics import (
+    EquityMetrics,
     EquityPoint,
     beta_correlation,
     daily_points,
@@ -1157,6 +1158,44 @@ def _benchmark_rows(
         )
 
 
+def _strategy_comparison(
+    eq: EquityMetrics,
+    result: StrategyResult,
+    risk: Decimal,
+    bench_args: tuple[
+        Mapping[str, SymbolRules], CostModel, Decimal, BarInterval, datetime, datetime
+    ],
+) -> None:
+    """The strategy next to the three benchmarks on the same data."""
+    typer.echo("Comparação com os benchmarks no mesmo período (mesmo capital, mesmo intervalo):")
+    typer.echo(f"{'':<38}{'Ao ano':>9}{'Sharpe':>8}{'Queda':>8}{'Exposição':>11}")
+    typer.echo(
+        f"{'M1 (esta estratégia)':<38}{pt(eq.cagr * 100, 1) + '%':>9}"
+        f"{'n/d' if eq.sharpe is None else pt(eq.sharpe):>8}"
+        f"{pt(eq.max_drawdown.depth * 100, 1) + '%':>8}"
+        f"{pt(result.average_exposure * 100, 1) + '%':>11}"
+    )
+    _benchmark_rows(*bench_args)
+    typer.echo(
+        f"A M1 fica pouco exposta por causa do risco de {pt(float(risk) * 100, 2)}% por operação:"
+        " compare Sharpe e"
+        " queda, não o valor final (veja docs/strategy_cards/M1_trend.md)."
+    )
+    typer.echo(
+        f"Os benchmarks aqui usam velas de {bench_args[3].value}, por isso a queda máxima"
+        " pode diferir um pouco da do comando ci backtest benchmarks (que usa velas de 1h)."
+    )
+
+
+def _simulated_risk(risk_pct: str, configured: Decimal) -> Decimal:
+    """Risk per trade for a simulation: the config value unless overridden (in %)."""
+    risk = Decimal(risk_pct.replace(",", ".")) / 100 if risk_pct else configured
+    if not Decimal(0) < risk < Decimal("0.05"):
+        typer.echo("ERRO: --risco-por-operacao tem de ficar entre 0 e 5 (por cento).")
+        raise typer.Exit(code=1)
+    return risk
+
+
 @backtest_app.command("strategy")
 def backtest_strategy(
     name: str = typer.Option("m1", "--strategy", help="Estratégia (por enquanto: m1)"),
@@ -1166,6 +1205,11 @@ def backtest_strategy(
     interval: BarInterval = BarInterval.D1,
     capital: str = typer.Option(
         "4000", help="Capital em USDT (padrão: subcarteira média, 40% de R$ 10 mil)"
+    ),
+    risk_pct: str = typer.Option(
+        "",
+        "--risco-por-operacao",
+        help="Só simulação: risco por operação em %, no lugar do configs/base.yaml (ex.: 1)",
     ),
 ) -> None:
     """Roda uma estratégia pela cadeia completa (sinal, tamanho, risco, ordens, simulador)."""
@@ -1181,6 +1225,8 @@ def backtest_strategy(
     costs = CostModel(load_fee_schedule(DEFAULT_FEES))
     project = load_config(DEFAULT_CONFIG)
     source = HistoricalBarSource([instrument_id(EXCHANGE, p) for p in pairs], interval, t0, t1)
+    configured = Decimal(str(project.capital.risco_maximo_por_trade))
+    risk = _simulated_risk(risk_pct, configured)
     strategy = M1Trend()
     params = {
         "estratégia": f"{strategy.strategy_id} v{strategy.version}",
@@ -1189,14 +1235,21 @@ def backtest_strategy(
         "início": start,
         "fim": end,
         "capital (USDT)": capital,
+        "risco por operação": f"{pt(float(risk) * 100, 2)}%",
     }
+    if risk != configured:
+        typer.echo(
+            f"SIMULAÇÃO: risco por operação de {pt(float(risk) * 100, 2)}% (o configurado é"
+            f" {pt(float(configured) * 100, 2)}%; nada foi alterado no configs/base.yaml)."
+        )
+        typer.echo("")
     try:
         result = run_strategy(
             strategy,
             source=source,
             rules=rules,
             costs=costs,
-            sizing=SizingConfig.from_project(project),
+            sizing=SizingConfig.from_project(project, risk_per_trade=risk),
             limits=RiskLimits.from_project(project),
             capital=Decimal(capital),
         )
@@ -1236,23 +1289,7 @@ def backtest_strategy(
         for line in block:
             typer.echo(line)
     typer.echo("")
-    typer.echo("Comparação com os benchmarks no mesmo período (mesmo capital, mesmo intervalo):")
-    typer.echo(f"{'':<38}{'Ao ano':>9}{'Sharpe':>8}{'Queda':>8}{'Exposição':>11}")
-    typer.echo(
-        f"{'M1 (esta estratégia)':<38}{pt(eq.cagr * 100, 1) + '%':>9}"
-        f"{'n/d' if eq.sharpe is None else pt(eq.sharpe):>8}"
-        f"{pt(eq.max_drawdown.depth * 100, 1) + '%':>8}"
-        f"{pt(result.average_exposure * 100, 1) + '%':>11}"
-    )
-    _benchmark_rows(rules, costs, Decimal(capital), interval, t0, t1)
-    typer.echo(
-        "A M1 fica pouco exposta por causa do risco de 0,25% por operação: compare Sharpe e"
-        " queda, não o valor final (veja docs/strategy_cards/M1_trend.md)."
-    )
-    typer.echo(
-        f"Os benchmarks aqui usam velas de {interval.value}, por isso a queda máxima pode diferir"
-        " um pouco da do comando ci backtest benchmarks (que usa velas de 1h)."
-    )
+    _strategy_comparison(eq, result, risk, (rules, costs, Decimal(capital), interval, t0, t1))
     fingerprints = Fingerprints(
         config_hash=config_hash(project),
         data_hash=data_hash(_bars_bytes(source)),
