@@ -13,8 +13,8 @@ Registro das decisões do Fellipe. Data: 2026-12-08.
 
 | 7 | Separar o dinheiro do robô (F0.23) | **Criar uma subconta Binance** (respondido no painel, 2026-12-08). | A subconta só é necessária na Fase 4 (paper com conta real) e na Fase 7 (live). Até lá nada muda. |
 | 8 | Pasta antiga `raw/binance_vision/spot/klines` | **Manter por enquanto** (painel, 2026-12-08). | Nada é apagado. |
-| 10 | Fechar a Fase 0 com pendências? | **Não.** A Fase 0 fica aberta até F0.21 (contador) e F0.23 (subconta) estarem concluídas (painel, 2026-12-08). | A Fase 1 continua normalmente. |
 | 9 | Lista de ativos da entrega 3 | **Pode baixar direto**, sem revisão prévia (painel, 2026-12-08). | Universo construído e apresentado depois, com evidência. |
+| 10 | Fechar a Fase 0 com pendências? | **Não.** A Fase 0 fica aberta até F0.21 (contador) e F0.23 (subconta) estarem concluídas (painel, 2026-12-08). | A Fase 1 continua normalmente. |
 
 ## Pendências abertas
 - F0.23: subconta decidida; criar quando chegarmos à Fase 4.
