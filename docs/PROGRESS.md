@@ -193,3 +193,9 @@ Demonstração: `ci research screen` (confere a paridade com dados reais e compa
 |---|---|---|
 | F2.18 validação | ✅ (aguarda rodada com dados reais) | `backtest/validation.py`: walk-forward (rolante e ancorado), Purged K-Fold com embargo, CPCV (combinações e número de caminhos), PBO por CSCV, Deflated Sharpe (Bailey & López de Prado 2014), Monte Carlo em blocos. Testes com respostas conhecidas: ruído puro dá PBO ≈ 50%, uma variação com vantagem real dá PBO < 10%; o máximo esperado de 1.000 Sharpes nulos ≈ 3,26 (valor do artigo); a purga remove exatamente as amostras vizinhas ao teste |
 Demonstração: `ci research validate` aplica as quatro medidas à M1 (as tentativas vêm do registro de experimentos).
+
+### Entrega 15 — estratégia C1, rompimento de volatilidade (2026-12-08)
+| Tarefa | Status | Evidência |
+|---|---|---|
+| F2.17 C1 | ✅ (aguarda rodada com dados reais) | Ficha escrita antes de qualquer teste: `docs/strategy_cards/C1_breakout.md`. `strategies/short/c1_breakout.py`: velas de 4h; entra quando uma compressão (bandas de Bollinger estreitas) rompe para cima com volume ≥ 1,5× a média, compras a mercado > 55% e preço acima da média de 180 velas; saída móvel que só sobe e tempo máximo de 30 velas. O candle agora traz o volume comprado a mercado (`taker_buy_volume`). Testes com preços sintéticos: entra exatamente na vela do rompimento, não entra sem compradores nem sem compressão, a saída só sobe, passa na cadeia completa e no anti-vazamento |
+Demonstração: `ci backtest strategy --strategy c1` e `ci backtest leakage --cases c1` (precisam das velas de 4h de BTC e ETH).

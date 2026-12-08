@@ -6,6 +6,7 @@ import asyncio
 import math
 import re
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -126,7 +127,9 @@ from crypto_intel.reporting.registry import record as record_run
 from crypto_intel.reporting.registry import verify as verify_registry
 from crypto_intel.reporting.summary import equity_lines, monthly_table, trade_lines
 from crypto_intel.risk.engine import RiskEngine, RiskLimits, RiskState
+from crypto_intel.strategies.base import Strategy
 from crypto_intel.strategies.medium.m1_trend import M1Params, M1Trend
+from crypto_intel.strategies.short.c1_breakout import C1Breakout
 
 app = typer.Typer(help="crypto-intel: inteligência de mercado e trading quantitativo.")
 config_app = typer.Typer(help="Configuração do projeto.")
@@ -167,6 +170,13 @@ def config_check(path: Path = DEFAULT_CONFIG) -> None:
         capital=str(cfg.capital.capital_inicial_alocado),
         ai_enabled=cfg.ia.habilitada,
     )
+
+
+def _period(start: str, end: str) -> tuple[datetime, datetime]:
+    """From the first day of ``start`` to the first day after the month ``end``."""
+    first, last = _parse_month(start), _parse_month(end)
+    t0 = datetime(first.year, first.month, 1, tzinfo=UTC)
+    return t0, datetime(last.year + last.month // 12, last.month % 12 + 1, 1, tzinfo=UTC)
 
 
 def _parse_month(value: str) -> date:
@@ -1168,7 +1178,29 @@ def _benchmark_rows(
         )
 
 
+@dataclass(frozen=True)
+class _StrategyInfo:
+    make: Callable[[], Strategy]
+    interval: BarInterval
+    label: str
+    card: str
+
+
+STRATEGIES: dict[str, _StrategyInfo] = {
+    "m1": _StrategyInfo(
+        M1Trend, BarInterval.D1, "M1 seguir tendência", "docs/strategy_cards/M1_trend.md"
+    ),
+    "c1": _StrategyInfo(
+        C1Breakout,
+        BarInterval.H4,
+        "C1 rompimento de volatilidade",
+        "docs/strategy_cards/C1_breakout.md",
+    ),
+}
+
+
 def _strategy_comparison(
+    info: _StrategyInfo,
     eq: EquityMetrics,
     result: StrategyResult,
     risk: Decimal,
@@ -1180,16 +1212,16 @@ def _strategy_comparison(
     typer.echo("Comparação com os benchmarks no mesmo período (mesmo capital, mesmo intervalo):")
     typer.echo(f"{'':<38}{'Ao ano':>9}{'Sharpe':>8}{'Queda':>8}{'Exposição':>11}")
     typer.echo(
-        f"{'M1 (esta estratégia)':<38}{pt(eq.cagr * 100, 1) + '%':>9}"
+        f"{info.label.split()[0] + ' (esta estratégia)':<38}{pt(eq.cagr * 100, 1) + '%':>9}"
         f"{'n/d' if eq.sharpe is None else pt(eq.sharpe):>8}"
         f"{pt(eq.max_drawdown.depth * 100, 1) + '%':>8}"
         f"{pt(result.average_exposure * 100, 1) + '%':>11}"
     )
     _benchmark_rows(*bench_args)
     typer.echo(
-        f"A M1 fica pouco exposta por causa do risco de {pt(float(risk) * 100, 2)}% por operação:"
-        " compare Sharpe e"
-        " queda, não o valor final (veja docs/strategy_cards/M1_trend.md)."
+        f"Com risco de {pt(float(risk) * 100, 2)}% por operação a estratégia fica pouco"
+        " exposta: compare Sharpe e queda, não o valor final (veja"
+        f" {info.card})."
     )
     typer.echo(
         f"Os benchmarks aqui usam velas de {bench_args[3].value}, por isso a queda máxima"
@@ -1208,11 +1240,13 @@ def _simulated_risk(risk_pct: str, configured: Decimal) -> Decimal:
 
 @backtest_app.command("strategy")
 def backtest_strategy(
-    name: str = typer.Option("m1", "--strategy", help="Estratégia (por enquanto: m1)"),
+    name: str = typer.Option("m1", "--strategy", help="Estratégia: m1 ou c1"),
     symbols: str = typer.Option("BTCUSDT,ETHUSDT", help="Pares separados por vírgula"),
     start: str = typer.Option("2023-01", help="Primeiro mês, formato AAAA-MM"),
     end: str = typer.Option("2026-11", help="Último mês (inclusive), formato AAAA-MM"),
-    interval: BarInterval = BarInterval.D1,
+    interval_text: str = typer.Option(
+        "", "--interval", help="Velas (padrão: as da ficha da estratégia; m1 = 1d, c1 = 4h)"
+    ),
     capital: str = typer.Option(
         "4000", help="Capital em USDT (padrão: subcarteira média, 40% de R$ 10 mil)"
     ),
@@ -1223,13 +1257,12 @@ def backtest_strategy(
     ),
 ) -> None:
     """Roda uma estratégia pela cadeia completa (sinal, tamanho, risco, ordens, simulador)."""
-    if name != "m1":
-        typer.echo(f"ERRO: estratégia desconhecida '{name}'. Disponível: m1")
+    info = STRATEGIES.get(name)
+    if info is None:
+        typer.echo(f"ERRO: estratégia desconhecida '{name}'. Disponíveis: {', '.join(STRATEGIES)}")
         raise typer.Exit(code=1)
-    first = _parse_month(start)
-    last = _parse_month(end)
-    t0 = datetime(first.year, first.month, 1, tzinfo=UTC)
-    t1 = datetime(last.year + last.month // 12, last.month % 12 + 1, 1, tzinfo=UTC)
+    interval = BarInterval(interval_text) if interval_text else info.interval
+    t0, t1 = _period(start, end)
     pairs = [p.strip().upper() for p in symbols.split(",") if p.strip()]
     rules = latest_symbol_rules()
     costs = CostModel(load_fee_schedule(DEFAULT_FEES))
@@ -1237,7 +1270,7 @@ def backtest_strategy(
     source = HistoricalBarSource([instrument_id(EXCHANGE, p) for p in pairs], interval, t0, t1)
     configured = Decimal(str(project.capital.risco_maximo_por_trade))
     risk = _simulated_risk(risk_pct, configured)
-    strategy = M1Trend()
+    strategy = info.make()
     params = {
         "estratégia": f"{strategy.strategy_id} v{strategy.version}",
         "pares": ",".join(pairs),
@@ -1299,7 +1332,7 @@ def backtest_strategy(
         for line in block:
             typer.echo(line)
     typer.echo("")
-    _strategy_comparison(eq, result, risk, (rules, costs, Decimal(capital), interval, t0, t1))
+    _strategy_comparison(info, eq, result, risk, (rules, costs, Decimal(capital), interval, t0, t1))
     fingerprints = Fingerprints(
         config_hash=config_hash(project),
         data_hash=data_hash(_bars_bytes(source)),
@@ -1375,7 +1408,7 @@ def backtest_leakage(
     only: str = typer.Option(
         "",
         "--cases",
-        help="Só estes casos, separados por vírgula: demo, bh-btc, dca-btc, 5050-btc-eth, m1",
+        help="Só estes casos, separados por vírgula: demo, bh-btc, dca-btc, 5050-btc-eth, m1, c1",
     ),
 ) -> None:
     """Teste anti-vazamento: bagunça os preços do futuro e confere que o passado não muda."""
@@ -1401,17 +1434,20 @@ def backtest_leakage(
 
     project = load_config(DEFAULT_CONFIG)
 
-    def m1(src: HistoricalBarSource) -> Trace:
-        res = run_strategy(
-            M1Trend(),
-            source=src,
-            rules=rules,
-            costs=costs,
-            sizing=SizingConfig.from_project(project),
-            limits=RiskLimits.from_project(project),
-            capital=capital,
-        )
-        return Trace(res.intents, res.fills, res.curve)
+    def strategy_runner(make: Callable[[], Strategy]) -> Callable[[HistoricalBarSource], Trace]:
+        def run(src: HistoricalBarSource) -> Trace:
+            res = run_strategy(
+                make(),
+                source=src,
+                rules=rules,
+                costs=costs,
+                sizing=SizingConfig.from_project(project),
+                limits=RiskLimits.from_project(project),
+                capital=capital,
+            )
+            return Trace(res.intents, res.fills, res.curve)
+
+        return run
 
     btc = [instrument_id(EXCHANGE, "BTCUSDT")]
     all_cases: list[
@@ -1422,12 +1458,15 @@ def backtest_leakage(
             (b.value, b.label, list(instruments_for(b, EXCHANGE)), interval, bench_runner(b))
             for b in Benchmark
         ),
-        (
-            "m1",
-            "Estratégia M1: seguir tendência (velas diárias)",
-            [instrument_id(EXCHANGE, s) for s in ("BTCUSDT", "ETHUSDT")],
-            BarInterval.D1,
-            m1,
+        *(
+            (
+                key,
+                f"Estratégia {info.label} (velas de {info.interval.value})",
+                [instrument_id(EXCHANGE, s) for s in ("BTCUSDT", "ETHUSDT")],
+                info.interval,
+                strategy_runner(info.make),
+            )
+            for key, info in STRATEGIES.items()
         ),
     ]
     wanted = {w.strip() for w in only.split(",") if w.strip()}

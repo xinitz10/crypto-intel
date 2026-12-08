@@ -203,6 +203,8 @@ uv run ci backtest strategy --strategy m1 --symbols BTCUSDT,ETHUSDT --start 2023
 ```
 Precisa das velas diárias (1d) de BTC e ETH baixadas (`uv run ci data download BTCUSDT --interval 1d --start 2022-06 --end 2026-11` e o mesmo para ETHUSDT; começar antes de 2023 dá os 120 dias de aquecimento). Mostra os mesmos números do `ci backtest metrics`, quanto tempo a estratégia ficou comprada e uma comparação com os três benchmarks. Para testar só a M1 no anti-vazamento: `uv run ci backtest leakage --cases m1`.
 
+Estratégia C1 (rompimento de volatilidade, velas de 4 horas): baixe antes as velas de 4h (`uv run ci data download BTCUSDT --interval 4h --start 2022-12 --end 2026-11` e o mesmo para ETHUSDT) e rode `uv run ci backtest strategy --strategy c1`.
+
 Simular outro risco por operação (só simulação, não muda o `configs/base.yaml`): acrescente `--risco-por-operacao 1` (para 1%). Cada valor testado conta como uma nova tentativa no registro de experimentos, de propósito: testar muitas variações e escolher a melhor aumenta a chance de enganar a si mesmo.
 
 Triagem rápida (testar variações em segundos):
@@ -302,6 +304,9 @@ Mostra as taxas em uso, um exemplo de custo/risco e compara o custo estimado com
 | Deflated Sharpe | O Sharpe corrigido pelo número de tentativas feitas: quanto mais variações testadas, mais alto o Sharpe precisa ser para não ser sorte. |
 | PBO | Probabilidade de sobreajuste: em quantas divisões do período a melhor variação da primeira metade foi mal na segunda. |
 | Monte Carlo em blocos | Embaralhar pedaços do histórico de retornos para criar milhares de "histórias alternativas" e ver a faixa de resultados que a mesma estratégia poderia ter tido. |
+| Rompimento (breakout) | Quando o preço passa da máxima recente. A C1 só compra rompimentos que vêm depois de um período calmo e com volume alto. |
+| Bandas de Bollinger / compressão | Faixa em volta da média que se alarga quando o preço oscila muito e se estreita quando fica calmo. Bandas estreitas = compressão. |
+| Compras a mercado (taker) / CVD | Quem compra "a mercado" aceita o preço do momento, mostrando pressa. Quando a maior parte do volume é desse tipo de compra, há pressão compradora. O CVD acumula essa diferença entre compras e vendas a mercado. |
 | DCA | Aportar um valor fixo em datas fixas (ex.: todo mês), sem tentar acertar o melhor momento. |
 | Rebalancear | Voltar a carteira para as proporções combinadas (ex.: 50/50), vendendo o que subiu demais e comprando o que ficou para trás. |
 | Ordem a mercado / limitada | A mercado executa na hora, pelo melhor preço disponível (paga spread e slippage). Limitada fica esperando no livro até alguém aceitar o seu preço; pode nunca executar. |

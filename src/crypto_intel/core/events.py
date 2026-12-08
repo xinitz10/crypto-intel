@@ -110,6 +110,7 @@ class Bar(Event):
     volume: NonNegativeDecimal
     quote_volume: NonNegativeDecimal
     trades: int = Field(ge=0)
+    taker_buy_volume: NonNegativeDecimal | None = None  # base volume bought at market
 
     @field_validator("open_time")
     @classmethod
