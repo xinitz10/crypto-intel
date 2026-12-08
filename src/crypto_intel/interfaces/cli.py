@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -11,8 +11,10 @@ import polars as pl
 import typer
 
 from crypto_intel import __version__
-from crypto_intel.core.clock import SystemClock
+from crypto_intel.backtest.event_loop import EventLoop
+from crypto_intel.core.clock import SimulatedClock, SystemClock
 from crypto_intel.core.config import config_hash, load_config
+from crypto_intel.core.events import Bar, Event
 from crypto_intel.core.logging import bind_correlation_id, configure_logging, get_logger
 from crypto_intel.core.market import BarInterval, instrument_id
 from crypto_intel.data.connectors.binance_market import BinanceMarketClient
@@ -44,6 +46,7 @@ from crypto_intel.data.ingest.universe import (
     universe_symbols,
 )
 from crypto_intel.data.quality_report import build_quality_report
+from crypto_intel.data.sources import HistoricalBarSource, MissingDataError
 from crypto_intel.data.storage import data_dir
 from crypto_intel.data.universe import (
     RenameCheck,
@@ -60,6 +63,8 @@ data_app = typer.Typer(help="Dados de mercado.")
 app.add_typer(data_app, name="data")
 universe_app = typer.Typer(help="Universo de ativos acompanhados (até 15).")
 app.add_typer(universe_app, name="universe")
+backtest_app = typer.Typer(help="Simulador de estratégias (backtest).")
+app.add_typer(backtest_app, name="backtest")
 live_app = typer.Typer(help="Preços ao vivo (WebSocket público da Binance).")
 app.add_typer(live_app, name="live")
 
@@ -496,3 +501,49 @@ def live_record(
     typer.echo(f"Quedas de conexão: {len(stats.errors)}")
     for error in stats.errors[:5]:
         typer.echo(f"  - {error}")
+
+
+def _replay_once(source: HistoricalBarSource, start: datetime) -> tuple[int, int, str, datetime]:
+    clock = SimulatedClock(start)
+    loop = EventLoop(clock)
+    early = 0
+
+    def on_bar(event: Event) -> None:
+        nonlocal early
+        early += clock.now() < event.available_time
+
+    loop.subscribe(Bar, on_bar)
+    loop.add_source(source)
+    handled = loop.run()
+    return handled, early, loop.log_hash(), clock.now()
+
+
+@backtest_app.command("replay")
+def backtest_replay(
+    start: str = typer.Option("2023-01", help="Primeiro mês, formato AAAA-MM"),
+    end: str = typer.Option("2026-11", help="Último mês (inclusive), formato AAAA-MM"),
+    symbols: str = typer.Option("BTCUSDT,ETHUSDT", help="Pares separados por vírgula"),
+    interval: BarInterval = BarInterval.H1,
+) -> None:
+    """Reproduz candles guardados no relógio do simulador, duas vezes, e compara."""
+    first = _parse_month(start)
+    last = _parse_month(end)
+    t0 = datetime(first.year, first.month, 1, tzinfo=UTC)
+    t1 = datetime(last.year + last.month // 12, last.month % 12 + 1, 1, tzinfo=UTC)
+    insts = [instrument_id(EXCHANGE, s.strip()) for s in symbols.split(",") if s.strip()]
+    source = HistoricalBarSource(insts, interval, t0, t1)
+    try:
+        runs = [_replay_once(source, t0) for _ in range(2)]
+    except MissingDataError as exc:
+        typer.echo(f"ERRO: {exc}. Rode antes: ci universe bars --interval {interval.value}")
+        raise typer.Exit(code=1) from exc
+    handled, early, digest, finished = runs[0]
+    typer.echo(f"Candles reproduzidos: {handled:,} ({len(insts)} pares, {interval.value})")
+    typer.echo(f"Período: {t0:%Y-%m-%d} até {finished:%Y-%m-%d %H:%M} UTC")
+    typer.echo(f"Entregues antes da hora: {early}")
+    typer.echo(f"Impressão digital, 1ª rodada: {digest[:16]}")
+    typer.echo(f"Impressão digital, 2ª rodada: {runs[1][2][:16]}")
+    same = all(r[:3] == runs[0][:3] for r in runs)
+    typer.echo("Rodadas idênticas: " + ("sim" if same else "NÃO"))
+    if early or not same:
+        raise typer.Exit(code=2)

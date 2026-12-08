@@ -155,6 +155,12 @@ O `bars` baixa candles de 1h de todas as moedas que já fizeram parte do univers
 O `check` consulta a Binance **ao vivo** (só dados públicos, sem chave e sem ordens): lê as regras de cada par e o livro de ofertas das moedas do universo, e mostra quais passam nos filtros de spread e profundidade.
 O `build` lista todos os pares em USDT que já existiram na Binance (inclusive os que saíram), baixa os candles diários de cada um e escolhe, mês a mês, até 15 ativos. **Na primeira vez leva de 20 a 40 minutos** e ocupa uns 350 MB; depois só baixa o que falta. Se aparecer `ERRO: ... O universo NÃO foi salvo`, rode de novo; se repetir, me mande a mensagem.
 
+Simulador (backtest), primeira peça:
+```bash
+uv run ci backtest replay
+```
+Passa os candles de 1h de BTC e ETH (2023-01 a 2026-11) pelo relógio do simulador, duas vezes. Deve terminar com "Entregues antes da hora: 0" e "Rodadas idênticas: sim". Leva menos de um minuto.
+
 ## Parte 3 — Glossário rápido
 
 | Termo | Explicação curta |
@@ -191,6 +197,9 @@ O `build` lista todos os pares em USDT que já existiram na Binance (inclusive o
 | Point-in-time | Cada decisão usa só o que já era conhecido naquele instante. Evita "espiar o futuro" no backtest. |
 | WebSocket | Uma conexão que fica aberta: a Binance "empurra" os preços assim que mudam, em vez de o sistema ficar perguntando toda hora. A Binance derruba cada conexão depois de 24 h; o sistema reconecta sozinho. |
 | Reparo de buracos | Se a conexão cair, alguns candles podem não chegar. Antes de reconectar, o sistema confere o que falta e busca esses candles pela API normal. |
+| Evento | Cada "mensagem" que circula no sistema: um candle que fechou, um sinal de uma estratégia, uma ordem, uma execução. Cada uma diz quando aconteceu e a partir de quando podia ser conhecida. |
+| Determinístico | Rodar duas vezes com os mesmos dados dá exatamente o mesmo resultado. Sem isso não dá para confiar em comparação entre estratégias. |
+| Impressão digital (hash) | Um código curto calculado a partir de uma sequência inteira; se um único evento mudar de lugar, o código muda. |
 | Sleeve | Uma "subcarteira" com capital, limites e resultado próprios (longo, médio, curto). |
 
 ---
