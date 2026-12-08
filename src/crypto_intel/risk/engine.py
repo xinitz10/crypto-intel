@@ -41,8 +41,13 @@ class RiskLimits:
     max_asset_fraction: Decimal
 
     @classmethod
-    def from_project(cls, project: ProjectConfig, *, max_asset_fraction: Decimal) -> RiskLimits:
+    def from_project(
+        cls, project: ProjectConfig, *, max_asset_fraction: Decimal | None = None
+    ) -> RiskLimits:
+        """Limits from the config; ``max_asset_fraction`` overrides the cap (simulations only)."""
         cap = project.capital
+        if max_asset_fraction is None:
+            max_asset_fraction = Decimal(str(cap.maximo_por_ativo_na_subcarteira))
         return cls(
             max_cost_to_risk=Decimal(str(cap.custo_maximo_por_trade_em_R)),
             daily_loss=Decimal(str(cap.perda_maxima_diaria)),

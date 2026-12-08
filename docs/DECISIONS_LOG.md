@@ -16,6 +16,7 @@ Registro das decisões do Fellipe. Data: 2026-12-08.
 | 10 | Fechar a Fase 0 com pendências? | **Não.** A Fase 0 fica aberta até F0.21 (contador) e F0.23 (subconta) estarem concluídas (painel, 2026-12-08). | A Fase 1 continua normalmente. |
 | 11 | Limite de spread do universo | **Manter 10 bps** (cartão, 2026-12-08), mesmo tirando PEPE (~28 bps) e ENA (~11 bps). | `max_spread_bps: 10` em `configs/universe.yaml`; universo ao vivo de 2026-12 fica com 11 moedas. |
 | 12 | Fechar a Fase 1 com 4 tarefas pendentes? | **Sim, fechar e seguir para a Fase 2** (cartão, 2026-12-08). | F1.12 (gravação 72 h), F1.13 (rotinas automáticas), F1.14 (disco real vs. previsto) e F1.09 (CCXT) ficam para antes do paper trading (Fase 4). |
+| 13 | Máximo de uma subcarteira num único ativo | **20% em qualquer ativo** (cartão, 2026-12-08), inclusive BTC e ETH. | `maximo_por_ativo_na_subcarteira: 0.20` em `configs/base.yaml`; usado pelo dimensionamento e pelo controle de risco (que reduz a quantidade até o teto). `ci backtest size --max-asset` só simula outro valor. |
 
 ## Pendências abertas
 - F0.23: subconta decidida; criar quando chegarmos à Fase 4.

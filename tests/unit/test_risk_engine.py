@@ -119,11 +119,14 @@ def test_unknown_pair_and_full_cap() -> None:
 
 
 def test_limits_from_project(base_config_path: Path) -> None:
-    limits = RiskLimits.from_project(load_config(base_config_path), max_asset_fraction=D("0.3"))
+    limits = RiskLimits.from_project(load_config(base_config_path))
     assert limits.max_cost_to_risk == D("0.2")
     assert limits.daily_loss == D("0.01")
     assert limits.max_drawdown == D("0.15")
     assert limits.drawdown_scope == {SleeveId.MEDIUM, SleeveId.SHORT}
+    assert limits.max_asset_fraction == D("0.2")  # DECISIONS_LOG #13
+    override = RiskLimits.from_project(load_config(base_config_path), max_asset_fraction=D("0.3"))
+    assert override.max_asset_fraction == D("0.3")
 
 
 @settings(max_examples=300, deadline=None)

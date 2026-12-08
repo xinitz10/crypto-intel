@@ -126,8 +126,9 @@ def test_flat_and_fail_closed() -> None:
 
 
 def test_reads_risk_from_project_config(base_config_path: Path) -> None:
-    cfg = SizingConfig.from_project(load_config(base_config_path), max_asset_fraction=D("0.3"))
+    cfg = SizingConfig.from_project(load_config(base_config_path))
     assert cfg.risk_per_trade == D("0.0025")
+    assert cfg.max_asset_fraction == D("0.2")  # DECISIONS_LOG #13
 
 
 @settings(max_examples=200, deadline=None)

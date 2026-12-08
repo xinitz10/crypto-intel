@@ -48,6 +48,7 @@ docker compose up -d postgres
 - Sleeve longo fica na Binance. A conta tem posições pessoais: isolar o capital alocado (subconta recomendada).
 - Caixa e pares em USDT, com monitor de depeg (2026-12-08).
 - Perfil de programação alterado para iniciante (2026-12-08).
+- Máximo de 20% de uma subcarteira em qualquer ativo (2026-12-08, DECISIONS_LOG #13).
 
 ## Status
 Ver `docs/PROGRESS.md`.
