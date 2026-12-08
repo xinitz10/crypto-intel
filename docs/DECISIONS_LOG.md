@@ -1,0 +1,14 @@
+# DECISIONS_LOG.md — respostas às perguntas bloqueantes (Fase 0)
+
+Registro das decisões do Fellipe. Data: 2026-12-08.
+
+| # | Tema | Decisão | Consequência no projeto |
+|---|---|---|---|
+| 1 | Conta e moeda de caixa | Conta Binance verificada, **já com posições spot em diversos ativos**. Moeda de caixa/cotação: **a definir** no planejamento. | O sistema precisa isolar o capital alocado das posições pessoais já existentes (subconta dedicada ou contabilidade por "capital alocado" com reconciliação que ignora saldos não alocados). Moeda de caixa decidida antes da Fase 2 (F0.23). |
+| 2 | Escopo do drawdown | **Aprovado:** os 15% de drawdown total valem para médio + curto; o sleeve longo tem limite próprio e não é zerado pelo kill switch global. | Atualizar `configs/risk.yaml` e o RiskEngine: `max_total_drawdown` com escopo `[medium, short]`; novo `long.max_drawdown_alert` (só alerta/pausa de novos aportes). |
+| 3 | Isenção de R$ 35 mil/mês | **Não é limite operacional por ora.** O sistema deve **avisar** quando as vendas do mês se aproximarem do teto. | Monitor `monthly_sales_brl` com alertas (ex.: 70% e 90% de R$ 35 mil) no Telegram e no relatório diário. Sem bloqueio. |
+| 4 | Onde fica o sleeve longo | **Na Binance.** | Risco de contraparte concentrado: limite por exchange, monitor de saúde da Binance com prioridade máxima e saque de lucros periódico continuam valendo. |
+| 5 | Repositório | GitHub conectado; criação de repositório privado `crypto-intel` autorizada. | Criação na Fase 0b, após aprovação das ADRs e do ROADMAP. |
+
+## Pendências abertas
+- F0.23: definir moeda de caixa (USDT, USDC ou BRL) e como separar o capital alocado das posições pessoais (subconta recomendada).

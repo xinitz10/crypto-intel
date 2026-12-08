@@ -1,0 +1,94 @@
+# ADR-0002 — Engine de backtest e operação
+
+- Status: **Aceita** (2026-12-08, aprovada por Fellipe)
+- Data: 2026-12-08
+- Recomendação: **Opção C — engine própria orientada a eventos**, com ponto de reavaliação do NautilusTrader no fim da Fase 2.
+
+## 1. Contexto
+
+A SPEC exige (§4, §5.2, §10.1):
+
+1. Mesmo código de estratégia, portfólio e risco em backtest, paper e real.
+2. Point-in-time por `available_time` (não só por timestamp do evento), com teste anti-vazamento.
+3. Separação estrita: estratégia → sinal; portfólio → posição-alvo; risco → veto; execução → como negociar.
+4. Sleeves por horizonte com capital, limites e P&L próprios, e netting só na execução.
+5. Determinismo e reprodutibilidade (dados + config + commit + seed).
+6. Custos realistas e simulação conservadora de execução.
+7. Explicabilidade completa (cadeia sinal → ordem → fill).
+
+Restrições do projeto: Binance spot, ≤ 15 ativos, barras de 5m a 1W, sem alavancagem, uma pessoa com programação avançada e mercado iniciante, orçamento zero.
+
+## 2. Opções
+
+### A. NautilusTrader
+
+Plataforma de trading com núcleo em Rust, API em Python, backtest e live com o mesmo código, adapter Binance (spot e futuros).
+
+Fatos verificados em 2026-12-08:
+- PyPI: 1.231.0 (02/08/2026), "4 - Beta", Python 3.12–3.14, LGPL-3.0, wheels Linux/macOS/Windows (Windows só com precisão padrão).
+- Linha 2.0 em release candidate: rc8 (28/10), rc9 (10/11), rc10 (30/11/2026), cada uma com mudanças incompatíveis, inclusive na configuração do adapter Binance.
+- A própria documentação diz que a API ainda pode quebrar entre versões e que o processo formal de depreciação só virá com a API estável v2.
+
+| Prós | Contras |
+|---|---|
+| Paridade backtest/live real, já resolvida e testada por muitos usuários | Transição 1.x → 2.0 em curso: breaking changes a cada 2–3 semanas; adotar agora significa migrar logo depois |
+| Simulação de execução madura (book L1/L2, latência, fills parciais) | O modelo de domínio é "estratégia envia ordens"; sinal → portfólio → risco → execução vira uma camada nossa por cima (Actors + Strategy executora) |
+| Desempenho alto (irrelevante para 15 ativos em barras ≥ 5m) | Sleeves com contabilidade separada e netting não são nativos; seriam portfolios/contas virtuais nossos |
+| Adapter Binance pronto, com reconciliação | `available_time` por registro (dados on-chain/macro com atraso de publicação, vintages) não é conceito nativo; teríamos de embutir nos timestamps |
+| Comunidade ativa | Curva de aprendizado grande; depurar dentro de Rust/Cython é difícil; LGPL (aceitável para uso próprio) |
+
+### B. Freqtrade
+
+Bot de trading maduro, configurável, com backtest, dry-run, hyperopt e FreqAI. Última release vista: 2026.9 (29/09/2026). GPL-3.0.
+
+| Prós | Contras |
+|---|---|
+| Muito maduro na Binance spot; dry-run e Telegram prontos | Um bot = uma estratégia = uma carteira; não modela três sleeves com risco e P&L separados nem meta-alocação |
+| Começar a operar seria rápido | Backtest baseado em candles e vetorizado na geração de sinais; parte do realismo de execução e do point-in-time fica fora do nosso controle |
+| Hyperopt e FreqAI integrados | Hyperopt incentiva exatamente o overfitting que a SPEC combate (sem contagem de trials, DSR, PBO, CPCV) |
+| | Motor de risco limitado (protections, stoploss); veto central e kill switch em camadas exigiriam fork |
+| | A estratégia dimensiona e decide entradas, o que viola a separação da SPEC |
+
+### C. Engine própria orientada a eventos (recomendada)
+
+Núcleo pequeno em Python: `EventLoop` com fila ordenada por `(available_time, priority, seq)`, ports & adapters (`Clock`, `MarketDataSource`, `Broker`), `SimBroker` conservador, OMS com máquina de estados persistida, adapter Binance via CCXT.
+
+| Prós | Contras |
+|---|---|
+| Modela a SPEC diretamente: sinais, sleeves, ledger em Decimal, veto de risco, `available_time`, audit log | Temos de escrever e manter o simulador de execução e o OMS (risco de bugs sutis) |
+| Código simples de ler e depurar; você domina tudo o que roda com dinheiro | Mais lento que Rust; irrelevante aqui (estimativa: 5 anos × 15 ativos × barras 1h ≈ 660 mil eventos/ano; segundos a minutos em Python) |
+| Sem dependência de uma API em transição | Sem a "sabedoria acumulada" de casos de borda da exchange: precisamos de fixtures reais e testes de propriedade |
+| Determinismo e anti-vazamento testáveis por construção | Esforço inicial maior na Fase 2 (estimativa: 2–3 semanas a mais que adotar Nautilus) |
+
+## 3. Por que C
+
+1. **O valor do projeto está nas partes que nenhuma engine pronta entrega:** sleeves, `available_time`, veto de risco em camadas, explicabilidade, validação estatística. Em A teríamos de escrevê-las de qualquer forma, por cima de uma API instável.
+2. **O que A faz melhor (microestrutura, L2, latência) é o que menos importa aqui:** a SPEC exclui HFT; a matemática de custos (ARCHITECTURE §2.1) empurra o curto prazo para barras de 1h–4h, onde um simulador por barra com fila conservadora é suficiente.
+3. **Risco de manutenção:** adotar Nautilus agora (2.0 em RC, quebras a cada RC) significa migrar no meio da Fase 2 ou ficar preso na 1.x.
+4. **B não atende a arquitetura** (sleeves, separação, risco central) sem um fork extenso.
+
+## 4. Como mitigamos os contras de C
+
+- `SimBroker` **pessimista por padrão**: fill na barra seguinte à decisão, limit só se o preço atravessar ≥ 1 tick, participação máxima de X% do volume da barra, slippage por tamanho calibrado com snapshots de book gravados, taxas pelo tier real.
+- Testes de propriedade (Hypothesis) para OMS e ledger: invariantes de saldo, quantidade nunca negativa no spot, soma dos fills = quantidade executada, idempotência de `client_order_id`.
+- Fixtures reais da Binance (respostas e eventos WS gravados), incluindo rejeições e fills parciais.
+- Paper trading longo (Fase 4) comparando fills simulados com o book real; o implementation shortfall realimenta o modelo de custos.
+- Engine pequena, com escopo fechado: nada de L2 tick-a-tick na v1.
+
+## 5. Ponto de reavaliação
+
+No fim da Fase 2, revisar esta ADR com dados:
+- Se a v2 do NautilusTrader estiver estável (release final + 2 meses sem breaking changes no adapter Binance) **e** o nosso `SimBroker` exigir trabalho desproporcional, avaliar trocar o `Broker`/execução por Nautilus mantendo nosso domínio (sinais, portfólio, risco). A arquitetura de ports & adapters mantém essa porta aberta.
+- Freqtrade continua útil só como **referência de comparação** (rodar a mesma regra simples e comparar resultados como teste de sanidade), não como dependência.
+
+## 6. Consequências
+
+- Fase 2 inclui construir `EventLoop`, `SimBroker`, `OMS` básico, `Ledger` e `CostModel` (ver ROADMAP).
+- Contrato estável `Strategy.generate_signals(snapshot, ctx) -> list[Signal]` desde a Fase 2.
+- Teste de paridade backtest × replay de paper obrigatório antes da Fase 4.
+
+## 7. Fontes
+
+- <https://pypi.org/project/nautilus-trader>
+- <https://raw.githubusercontent.com/nautechsystems/nautilus_trader/master/RELEASES.md>
+- <https://github.com/freqtrade/freqtrade/releases>

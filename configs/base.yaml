@@ -1,0 +1,53 @@
+# Fonte da verdade: docs/SPEC.md seção 0 + docs/DECISIONS_LOG.md.
+# Mudanças em limites de risco exigem aprovação registrada.
+perfil:
+  experiencia_programacao: avancado
+  experiencia_mercado: iniciante
+  tempo_diario_para_acompanhar: "1h"
+
+capital:
+  moeda_base: BRL
+  capital_inicial_alocado: 10000
+  divisao_por_horizonte:
+    longo: 0.20
+    medio: 0.40
+    curto: 0.40
+  drawdown_maximo_total: 0.15
+  drawdown_maximo_total_escopo: [medio, curto]   # DECISIONS_LOG #2
+  perda_maxima_diaria: 0.01
+  risco_maximo_por_trade: 0.0025
+  custo_maximo_por_trade_em_R: 0.20
+
+mercado:
+  exchanges_para_operar: [binance]
+  instrumentos: [spot]
+  alavancagem_maxima: 1
+  universo_maximo_ativos: 15
+
+automacao_alvo:
+  longo: alertas
+  medio: automatico
+  curto: automatico
+
+dados:
+  orcamento_mensal_apis_usd: 0
+
+ia:
+  habilitada: false
+  modelo_llm_principal: claude-opus-5-5
+  modelo_llm_classificacao_em_massa: claude-opus-5-5
+  orcamento_mensal_llm_usd: 0
+
+infraestrutura:
+  desenvolvimento: "Windows 11 + WSL2 + Docker"
+  producao_24x7: "VPS Linux"
+  fuso_exibicao: America/Sao_Paulo
+
+fiscal:
+  jurisdicao: BR
+  alerta_vendas_mensais_brl: 35000          # DECISIONS_LOG #3: só alerta, sem bloqueio
+  alerta_vendas_limiares: [0.7, 0.9]
+
+idioma:
+  comunicacao_docs_relatorios: pt-BR
+  codigo_e_identificadores: en

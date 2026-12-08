@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+!.env.example
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+.import_linter_cache/
+dist/
+build/
+*.egg-info/
+# data never goes to git
+data/
+*.parquet
+*.duckdb
+mlruns/
+requirements-audit.txt
