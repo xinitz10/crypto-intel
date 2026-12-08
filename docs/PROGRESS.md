@@ -13,7 +13,7 @@
 | F0.11 pyproject + uv.lock (Python 3.12) | ✅ | `uv sync --frozen` |
 | F0.12 ruff, pyright strict, pytest, hypothesis, pre-commit | ✅ | `make check` verde |
 | F0.13 contratos import-linter | ✅ | 3 contratos; teste prova que violação quebra o build |
-| F0.14 CI GitHub Actions | ✅ (aguardando 1ª execução) | `.github/workflows/ci.yml` |
+| F0.14 CI GitHub Actions | ✅ | `.github/workflows/ci.yml`; verde desde 9f3b4a1 (dois pushes anteriores falharam no lint e foram corrigidos) |
 | F0.15 config pydantic + config_hash | ✅ | `uv run ci config check` |
 | F0.16 Clock + proibição de `datetime.now()` | ✅ | teste de arquitetura TID251 |
 | F0.17 logging JSON com correlation_id | ✅ | `tests/unit/test_logging.py` |
@@ -25,7 +25,7 @@
 | F0.23 moeda de caixa + isolamento do capital | ⚠ parcial | caixa em USDT decidido; subconta pendente |
 
 ## Próximos passos
-1. Concluir F0.20–F0.23 e fechar a Fase 0 com aprovação.
+1. Fase 0 continua **aberta** por decisão do Fellipe (painel, 2026-12-08): só fecha quando F0.21 (validar COMPLIANCE com contador) e F0.23 (criar a subconta) estiverem concluídas. A Fase 1 segue normalmente em paralelo.
 
 ## Fase 1 — Dados de mercado (em andamento)
 
@@ -62,10 +62,17 @@ Mudança de layout do raw: agora `raw/binance_vision/<mercado>/<monthly|daily>/<
 | Testes | ✅ | 71 testes: futuro não vaza, JUP não é "alavancado", relistagem tipo LUNA zera a idade, deslistado sai, falha em um par impede salvar |
 
 Universo de 2026-12: BTC, ETH, ZEC, SOL, XRP, NEAR, BNB, PEPE, UNI, DOGE, TRX, ENA, SUI (13 ativos com volume mediano ≥ US$ 20 mi/dia).
+Verificado no PC do Fellipe em 2026-12-08: resultado idêntico (776 pares, 78 excluídos, 673 candidatos, 48 meses, mesma lista de 2026-12); 35.070 arquivos baixados do zero.
 Limitação: como o download começa em 2022-06, "dias de histórico" fica limitado a esse início (214 dias em 2023-01). Não afeta a regra de 180 dias.
 Filtros por símbolo (exchangeInfo: lote mínimo, passo de preço) ficam para a F1.05, que precisa rodar no PC do Fellipe.
 
+Pendências do universo (auditoria de 2026-12-08, SPEC §6.2):
+- renomeações/migrações de token (ex.: MATIC→POL) ainda são tratadas como ativos diferentes;
+- faltam filtros de spread máximo, profundidade a ±1% e sinais de manipulação (precisam de dados ao vivo da API; entram com a F1.05);
+- candles de 1h existem só para BTCUSDT; o portão da Fase 1 (F1.07) exige o universo inteiro.
+
 ### Próximas entregas da Fase 1
-3b. Filtros por símbolo via exchangeInfo (F1.05).
+3b. Filtros por símbolo via exchangeInfo (F1.05), spread/profundidade e renomeações de token.
+3c. Candles de 1h para todos os ativos que já passaram pelo universo.
 4. Relatório de qualidade (inclui os problemas acima).
 5. WebSockets, reparo de gaps e gravação contínua.

@@ -75,6 +75,9 @@ markers = ["network: test needs network (never run in CI by default)"]
 source = ["src/crypto_intel"]
 branch = true
 
+[tool.coverage.report]
+fail_under = 85  # the build fails if test coverage drops below 85%
+
 [tool.importlinter]
 root_package = "crypto_intel"
 

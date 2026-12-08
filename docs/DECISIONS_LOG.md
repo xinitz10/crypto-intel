@@ -10,10 +10,10 @@ Registro das decisões do Fellipe. Data: 2026-12-08.
 | 4 | Onde fica o sleeve longo | **Na Binance.** | Risco de contraparte concentrado: limite por exchange, monitor de saúde da Binance com prioridade máxima e saque de lucros periódico continuam valendo. |
 | 5 | Repositório | GitHub conectado; criação de repositório privado `crypto-intel` autorizada. | Criação na Fase 0b, após aprovação das ADRs e do ROADMAP. |
 | 6 | Perfil de programação | **Iniciante** (era avançado). | Processo de trabalho muda: explicações de conceitos de código, "Como verificar" com comandos prontos em cada entrega, `docs/GUIA_INICIANTE.md`. ADR-0002 revisada e mantida. |
-
 | 7 | Separar o dinheiro do robô (F0.23) | **Criar uma subconta Binance** (respondido no painel, 2026-12-08). | A subconta só é necessária na Fase 4 (paper com conta real) e na Fase 7 (live). Até lá nada muda. |
 | 8 | Pasta antiga `raw/binance_vision/spot/klines` | **Manter por enquanto** (painel, 2026-12-08). | Nada é apagado. |
 | 9 | Lista de ativos da entrega 3 | **Pode baixar direto**, sem revisão prévia (painel, 2026-12-08). | Universo construído e apresentado depois, com evidência. |
+| 10 | Fechar a Fase 0 com pendências? | **Não.** A Fase 0 fica aberta até F0.21 (contador) e F0.23 (subconta) estarem concluídas (painel, 2026-12-08). | A Fase 1 continua normalmente. |
 
 ## Pendências abertas
 - F0.23: subconta decidida; criar quando chegarmos à Fase 4.
