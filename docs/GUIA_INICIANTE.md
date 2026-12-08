@@ -191,6 +191,12 @@ uv run ci backtest benchmarks --start 2023-01 --end 2026-11
 ```
 Compara três jeitos simples de investir: comprar BTC e segurar, aportar todo mês em BTC (DCA) e manter metade em BTC e metade em ETH, reequilibrando todo mês. Uma estratégia só vale a pena se, depois dos custos, for melhor que esses três.
 
+Teste anti-vazamento (o simulador não "espia" o futuro):
+```bash
+uv run ci backtest leakage
+```
+Troca os preços depois de alguns pontos de corte por preços inventados e confere que nada do que foi decidido antes de cada corte mudou. Deve terminar com "Nenhum vazamento".
+
 Registro de experimentos:
 ```bash
 uv run ci research registry
@@ -265,6 +271,7 @@ Mostra as taxas em uso, um exemplo de custo/risco e compara o custo estimado com
 | Beta / correlação | Beta: quanto a estratégia costuma se mover quando o BTC move 1%. Correlação: o quanto andam juntos (1 = sempre juntos, 0 = sem relação). |
 | Registro de experimentos / tentativas | Caderno que anota todo teste feito, inclusive os ruins. Quanto mais tentativas, mais fácil achar um bom resultado por sorte; por isso o número de tentativas entra na correção estatística (Deflated Sharpe). |
 | Benchmark | Uma referência simples para comparar. Se uma estratégia complicada não ganha de "comprar BTC e esquecer", não vale o risco nem o trabalho. |
+| Vazamento (look-ahead) | Quando uma simulação usa, sem querer, uma informação que só existiria depois (ex.: o preço de fechamento do dia para decidir no meio do dia). Faz o resultado parecer ótimo no teste e falhar na vida real. |
 | DCA | Aportar um valor fixo em datas fixas (ex.: todo mês), sem tentar acertar o melhor momento. |
 | Rebalancear | Voltar a carteira para as proporções combinadas (ex.: 50/50), vendendo o que subiu demais e comprando o que ficou para trás. |
 | Ordem a mercado / limitada | A mercado executa na hora, pelo melhor preço disponível (paga spread e slippage). Limitada fica esperando no livro até alguém aceitar o seu preço; pode nunca executar. |

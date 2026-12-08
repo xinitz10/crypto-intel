@@ -76,6 +76,7 @@ class BenchmarkResult:
     rebalances: int = 0
     same_bar_fills: int = 0
     traded_notional: Decimal = field(default=ZERO)
+    intents: list[OrderIntent] = field(default_factory=list[OrderIntent])
 
 
 @dataclass
@@ -128,6 +129,7 @@ class _Runner:
         # Orders whose fills are not all booked yet. Fills of a bar are booked after the
         # bars of that time, so the broker's own list empties one step too early.
         self.outstanding: set[str] = set()
+        self.intents: list[OrderIntent] = []
 
     # -- money ---------------------------------------------------------------------
 
@@ -158,7 +160,7 @@ class _Runner:
         coid = f"{SLEEVE.value}-{self.benchmark.value}-{n}"
         self.decided_at[coid] = time
         self.outstanding.add(coid)
-        return OrderIntent(
+        intent = OrderIntent(
             event_id=f"intent:{coid}",
             event_time=time,
             available_time=time,
@@ -170,6 +172,8 @@ class _Runner:
             quantity=qty,
             risk_decision_id=f"benchmark-{n}",
         )
+        self.intents.append(intent)
+        return intent
 
     def _tradable(self, inst: str, qty: Decimal) -> bool:
         rules = self.rules[self.symbols[inst]]
@@ -303,6 +307,7 @@ class _Runner:
             rebalances=self.rebalances,
             same_bar_fills=self.same_bar,
             traded_notional=self.traded,
+            intents=self.intents,
         )
 
 
