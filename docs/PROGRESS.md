@@ -240,6 +240,12 @@ Demonstração: `ci research regimes --salvar`.
 ### Entrega 5 — texto explicativo (2026-12-09)
 | Tarefa | Status | Evidência |
 |---|---|---|
-| F3.05 Texto por template (pt-BR) | 🟡 aguarda revisão do Fellipe em 3 exemplos | `intelligence/narrative.py`: frases fixas preenchidas só com os números do retrato (sem LLM): regime e o que ele significa, cada dimensão em palavras (leve/forte/muito forte), os 2 indicadores que mais pesaram em linguagem simples (retornos mostrados como variação do preço), confiança e um resumo do mercado com aviso de que não é recomendação. O retrato passou para o formato v4 e agora inclui o regime e os textos (pasta `snapshots/v4/1d`), então o texto também é reconstruível byte a byte. Quando a confiança não é alta, o texto diz o motivo específico (histórico curto, indicador único, indicadores discordando), a partir das partes da confiança guardadas no retrato. Testes de cada frase e de determinismo |
+| F3.05 Texto por template (pt-BR) | ✅ (3 exemplos aprovados pelo Fellipe em 2026-12-09) | `intelligence/narrative.py`: frases fixas preenchidas só com os números do retrato (sem LLM): regime e o que ele significa, cada dimensão em palavras (leve/forte/muito forte), os 2 indicadores que mais pesaram em linguagem simples (retornos mostrados como variação do preço), confiança e um resumo do mercado com aviso de que não é recomendação. O retrato passou para o formato v4 e agora inclui o regime e os textos (pasta `snapshots/v4/1d`), então o texto também é reconstruível byte a byte. Quando a confiança não é alta, o texto diz o motivo específico (histórico curto, indicador único, indicadores discordando), a partir das partes da confiança guardadas no retrato. Testes de cada frase e de determinismo |
 Demonstração: `ci research snapshot --date 2026-11-30`.
+
+### Entrega 6 — painel no navegador (2026-12-09)
+| Tarefa | Status | Evidência |
+|---|---|---|
+| F3.06 Dashboard Streamlit v1 | ✅ | `interfaces/dashboard.py` + `dashboard_data.py`, aberto com `ci ui`: só em 127.0.0.1, com senha da variável `CI_UI_PASSWORD` (sem senha configurada, não abre: falha fechada; comparação em tempo constante). Só leitura. Mostra o retrato do mercado do dia escolhido (notas, confiança, textos; mesmo SHA-256 do `ci research snapshot`), preço em escala log com faixas coloridas por regime e os sinais de pesquisa da M1, as notas de tendência e volatilidade no tempo, e a saúde dos dados (última vela de cada ativo; atrasado após 48 h). Cores dos regimes conferidas para daltonismo. Testes: senha, dados do painel, página rodando sem navegador (AppTest) e o comando `ci ui` |
+Demonstração: `ci ui`.
 
