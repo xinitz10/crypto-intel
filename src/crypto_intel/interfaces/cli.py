@@ -2063,7 +2063,8 @@ def _l2_report(res: L2Result, dca: BenchmarkResult) -> None:
     monthly = res.result.deposited / len(res.decisions) if res.decisions else Decimal(1)
     typer.echo(
         "Mês      Mayer   Regra  Comprado de fato  Efetivo  Venda"
-        "   (Efetivo = comprado ÷ aporte do mês; menor que a regra = faltou caixa)"
+        "   (Efetivo = comprado ÷ aporte do mês. Bem menor que a regra = faltou caixa;"
+        " 0,95x a 0,99x é só taxa, reserva de 2% e arredondamento da quantidade)"
     )
     for d in res.decisions:
         mayer = "   n/d" if d.mayer is None else f"{pt(d.mayer, 3):>6}"
