@@ -2175,7 +2175,7 @@ def research_features(
         "n/d = histórico insuficiente para esse indicador (ex.: 200 dias para a média de 200)."
     )
     typer.echo(
-        "Retornos = variação do preço no período. As três volatilidades diferem porque as de"
+        "Variação = mudança do preço no período. As três volatilidades diferem porque as de"
         " máx./mín. contam também a oscilação dentro do dia: dias agitados que fecham perto de"
         " onde abriram aumentam essas e não a de fechamentos."
     )
