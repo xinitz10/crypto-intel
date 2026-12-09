@@ -24,6 +24,7 @@ from crypto_intel.backtest.benchmarks import (
 )
 from crypto_intel.backtest.demo import DemoTrade, run_buy_and_hold
 from crypto_intel.backtest.event_loop import EventLoop
+from crypto_intel.backtest.l2_dca import L2Params, L2Result, run_l2
 from crypto_intel.backtest.leakage import (
     LeakResult,
     Trace,
@@ -1105,6 +1106,17 @@ def _save_benchmark(
     bench: Benchmark, result: BenchmarkResult, source: HistoricalBarSource, extra: dict[str, str]
 ) -> None:
     params = {"benchmark": bench.value, "intervalo": source.interval.value, **extra}
+    _save_flow_run(f"benchmark-{bench.value}", f"Benchmark: {bench.label}", params, result, source)
+
+
+def _save_flow_run(
+    name: str,
+    title: str,
+    params: dict[str, str],
+    result: BenchmarkResult,
+    source: HistoricalBarSource,
+) -> tuple[Path, int]:
+    """Report and registry entry for a run with deposits (benchmarks, L2)."""
     eq = equity_metrics(result.curve)
     fingerprints = Fingerprints(
         config_hash=config_hash(load_config(DEFAULT_CONFIG)),
@@ -1116,7 +1128,7 @@ def _save_benchmark(
     money = xirr(investor_cashflows(result.curve))
     page = write_report(
         Report(
-            title=f"Benchmark: {bench.label}",
+            title=title,
             headline=_headline(float(result.deposited), result.curve[-1].equity),
             params=params,
             curve=result.curve,
@@ -1134,10 +1146,10 @@ def _save_benchmark(
         ),
         data_dir() / "reports" / "backtests",
     )
-    record_run(
+    trials = record_run(
         Entry(
             recorded_at=now,
-            strategy=f"benchmark-{bench.value}",
+            strategy=name,
             params=params,
             status="ok",
             run_id=fingerprints.run_id(params),
@@ -1153,6 +1165,7 @@ def _save_benchmark(
         ),
         data_dir() / "research",
     )
+    return page, trials
 
 
 def _benchmark_rows(
@@ -1408,7 +1421,8 @@ def backtest_leakage(
     only: str = typer.Option(
         "",
         "--cases",
-        help="Só estes casos, separados por vírgula: demo, bh-btc, dca-btc, 5050-btc-eth, m1, c1",
+        help="Só estes casos, separados por vírgula: demo, bh-btc, dca-btc, 5050-btc-eth,"
+        " m1, c1, l2",
     ),
 ) -> None:
     """Teste anti-vazamento: bagunça os preços do futuro e confere que o passado não muda."""
@@ -1449,6 +1463,10 @@ def backtest_leakage(
 
         return run
 
+    def l2(src: HistoricalBarSource) -> Trace:
+        r = run_l2(source=src, rules=rules, costs=costs, capital=capital, invest_from=src.start)
+        return Trace(r.result.intents, r.result.fills, r.result.curve)
+
     btc = [instrument_id(EXCHANGE, "BTCUSDT")]
     all_cases: list[
         tuple[str, str, list[str], BarInterval, Callable[[HistoricalBarSource], Trace]]
@@ -1468,6 +1486,7 @@ def backtest_leakage(
             )
             for key, info in STRATEGIES.items()
         ),
+        ("l2", "Estratégia L2 DCA inteligente (velas de 1d)", btc, BarInterval.D1, l2),
     ]
     wanted = {w.strip() for w in only.split(",") if w.strip()}
     unknown = wanted - {c[0] for c in all_cases}
@@ -1977,4 +1996,71 @@ def research_validate(
         )
     typer.echo(
         "Nada aqui muda a configuração nem conta como nova tentativa: só mede o que já foi testado."
+    )
+
+
+@backtest_app.command("l2")
+def backtest_l2(
+    start: str = typer.Option("2023-01", help="Primeiro mês de aporte, formato AAAA-MM"),
+    end: str = typer.Option("2026-11", help="Último mês (inclusive), formato AAAA-MM"),
+    capital: str = typer.Option("1000", help="Total a aportar em USDT, dividido pelos meses"),
+) -> None:
+    """Estratégia L2 (DCA inteligente) comparada com o DCA comum, com o mesmo dinheiro."""
+    t0, t1 = _period(start, end)
+    params_l2 = L2Params()
+    btc = [instrument_id(EXCHANGE, "BTCUSDT")]
+    source = HistoricalBarSource(btc, BarInterval.D1, t0 - timedelta(days=params_l2.window), t1)
+    rules = latest_symbol_rules()
+    costs = CostModel(load_fee_schedule(DEFAULT_FEES))
+    try:
+        res = run_l2(
+            source=source, rules=rules, costs=costs, capital=Decimal(capital), invest_from=t0
+        )
+        dca = run_benchmark(
+            Benchmark.DCA_BTC,
+            source=HistoricalBarSource(btc, BarInterval.D1, t0, t1),
+            rules=rules,
+            costs=costs,
+            capital=Decimal(capital),
+        )
+    except (MissingDataError, ValueError) as exc:
+        typer.echo(f"ERRO: {exc}.")
+        typer.echo("Rode antes: ci data download BTCUSDT --interval 1d (começando 7 meses antes)")
+        raise typer.Exit(code=1) from exc
+    _l2_report(res, dca)
+    params = {"estratégia": "l2-smart-dca v1", "início": start, "fim": end, "capital": capital}
+    page, trials = _save_flow_run(
+        "l2-smart-dca", "Estratégia L2 (DCA inteligente): BTCUSDT", params, res.result, source
+    )
+    typer.echo("")
+    typer.echo(f"Relatório: {page}")
+    typer.echo(f"Registro de experimentos: tentativa nº {trials} de 'l2-smart-dca'")
+    if res.result.same_bar_fills or res.result.ledger.reconcile():
+        raise typer.Exit(code=2)
+
+
+def _l2_report(res: L2Result, dca: BenchmarkResult) -> None:
+    typer.echo("Mês      Mayer  Compra   Aporte comprado  Venda")
+    for d in res.decisions:
+        mayer = "  n/d" if d.mayer is None else f"{pt(d.mayer, 2):>5}"
+        sell = f"{pt(float(d.sell_fraction) * 100, 0)}% do BTC" if d.sell_fraction else "-"
+        typer.echo(
+            f"{d.time:%Y-%m}  {mayer}  {pt(float(d.multiplier), 1) + 'x':>6}"
+            f"  {pt(float(d.buy_usdt)) + ' USDT':>15}  {sell}"
+        )
+    typer.echo("")
+    typer.echo(f"{'':<28}{'Aportado':>11}{'Final':>11}{'XIRR':>8}{'TWR ao ano':>12}{'Queda':>8}")
+    for label, r in (("L2 (DCA inteligente)", res.result), ("DCA comum", dca)):
+        eq = equity_metrics(r.curve)
+        money = xirr(investor_cashflows(r.curve))
+        typer.echo(
+            f"{label:<28}{pt(float(r.deposited)):>11}{pt(r.curve[-1].equity):>11}"
+            f"{'n/d' if money is None else pt(money * 100, 1) + '%':>8}"
+            f"{pt(eq.cagr * 100, 1) + '%':>12}{pt(eq.max_drawdown.depth * 100, 1) + '%':>8}"
+        )
+    cash = res.result.ledger.cash
+    typer.echo(
+        f"Dinheiro ainda parado em USDT no fim (L2): {pt(float(cash))} USDT. XIRR = retorno por"
+        " dinheiro aportado, levando em conta quando cada aporte entrou: é a medida principal"
+        " para estratégias de aporte."
     )
