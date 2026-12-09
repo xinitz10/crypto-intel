@@ -10,6 +10,20 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-latest
+    services:
+      postgres:  # test-only database for the job_runs tests (F1.13)
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci_test
+          POSTGRES_PASSWORD: ci_test
+          POSTGRES_DB: ci_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_test -d ci_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -25,6 +39,8 @@ jobs:
       - name: Layering contracts
         run: uv run lint-imports
       - name: Tests
+        env:
+          CI_TEST_POSTGRES: host=127.0.0.1 port=5432 user=ci_test password=ci_test dbname=ci_test
         run: uv run pytest --cov --cov-report=term-missing
       - name: Dependency audit
         run: make audit

@@ -4,7 +4,8 @@
 
 One job for now: at 08:00 America/Sao_Paulo, fetch the new daily candles, then write
 the daily report and save the day's snapshot. A failed download never stops the
-report: the report's data-health section says the data is late.
+report: the report's data-health section says the data is late. Every run is written
+to ``job_runs`` in Postgres when a store is given (F1.13).
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from crypto_intel.core.events import BarInterval
 from crypto_intel.core.logging import get_logger
 from crypto_intel.data.connectors.binance_vision import BinanceVisionClient
 from crypto_intel.data.ingest.binance_vision import ingest_klines
+from crypto_intel.data.job_runs import JobRunStore, run_recorded
 from crypto_intel.data.storage import data_dir
 from crypto_intel.intelligence.snapshot import SnapshotMismatchError, save_snapshot
 from crypto_intel.reporting.daily import (
@@ -82,6 +84,13 @@ def daily_job(
     return path
 
 
+def recorded_daily_job(
+    store: JobRunStore | None, clock: Clock, client: Any, root: Path | None = None
+) -> Path:
+    """The daily job with its run written to ``job_runs`` (F1.13)."""
+    return run_recorded(store, clock, "daily_report", lambda: daily_job(clock, client, root))
+
+
 def report_trigger() -> CronTrigger:
     return CronTrigger(hour=REPORT_HOUR, minute=0, timezone=DISPLAY_TZ)
 
@@ -99,13 +108,15 @@ def missed_today(now: datetime, root: Path | None = None) -> bool:
     return local.hour >= REPORT_HOUR and not report_path(root or data_dir(), now).exists()
 
 
-def build_scheduler(clock: Clock, root: Path | None = None) -> BlockingScheduler:
+def build_scheduler(
+    clock: Clock, root: Path | None = None, store: JobRunStore | None = None
+) -> BlockingScheduler:
     logging.getLogger("apscheduler").setLevel(logging.WARNING)  # its INFO lines are noise
     scheduler = BlockingScheduler(timezone=DISPLAY_TZ)
     scheduler.add_job(
-        daily_job,
+        recorded_daily_job,
         report_trigger(),
-        kwargs={"clock": clock, "client": BinanceVisionClient(), "root": root},
+        kwargs={"store": store, "clock": clock, "client": BinanceVisionClient(), "root": root},
         id="daily_report",
         coalesce=True,
         max_instances=1,
@@ -113,8 +124,8 @@ def build_scheduler(clock: Clock, root: Path | None = None) -> BlockingScheduler
     )
     if missed_today(clock.now(), root):  # started after 08:00 without today's report
         scheduler.add_job(
-            daily_job,
-            kwargs={"clock": clock, "client": BinanceVisionClient(), "root": root},
+            recorded_daily_job,
+            kwargs={"store": store, "clock": clock, "client": BinanceVisionClient(), "root": root},
             id="daily_report_catch_up",
         )
     return scheduler
