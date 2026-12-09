@@ -406,7 +406,7 @@ def render(report: Report) -> str:
         f"<tr><td>{name}</td><td>{html.escape(value)}</td></tr>"
         for name, value in (
             ("Execução (run id)", fp.run_id(report.params)),
-            ("Configuração (config_hash)", fp.config_hash),
+            ("Configuração do projeto, configs/base.yaml (config_hash)", fp.config_hash),
             ("Dados (data_hash)", fp.data_hash),
             ("Código (commit)", fp.commit),
             ("Eventos (log_hash)", fp.log_hash),
