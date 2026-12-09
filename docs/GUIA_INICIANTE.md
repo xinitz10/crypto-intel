@@ -227,6 +227,12 @@ uv run ci research features --date 2026-11-30
 ```
 Mostra tendência, volatilidade e fluxo de BTC e ETH naquele dia, calculados só com dados até ele. Sem `--date`, usa o último dia guardado.
 
+Notas de -100 a +100 por dimensão (tendência, volatilidade, pressão compradora):
+```bash
+uv run ci research scores --date 2026-11-30 --historico 5
+```
+Cada nota compara o dia com até 4 anos anteriores do mesmo ativo, sem olhar o futuro. Mostra também os indicadores que mais pesaram e, com `--historico N`, as notas dos N dias anteriores.
+
 Registro de experimentos:
 ```bash
 uv run ci research registry
@@ -318,6 +324,8 @@ Mostra as taxas em uso, um exemplo de custo/risco e compara o custo estimado com
 | Mayer Multiple | Preço do BTC dividido pela média dos últimos 200 dias. Abaixo de 1 = mais barato que a média; acima de 2,4 historicamente marcou euforia. |
 | ADX | Mede a força de uma tendência, sem dizer se é de alta ou de baixa. Abaixo de 20 = mercado sem direção; acima de 25 = tendência forte. |
 | Volatilidade Parkinson / Garman-Klass | Jeitos de medir a agitação do preço usando também a máxima e a mínima do dia (e a abertura), não só o fechamento. Costumam ser mais precisos com poucos dados. |
+| Percentil | Posição de um valor numa lista ordenada. "Percentil 90" = maior que 90% dos valores comparados. As notas do sistema usam percentis calculados só com os dias anteriores. |
+| Nota por dimensão (score) | Resumo de -100 a +100 de um aspecto do mercado (tendência, volatilidade, pressão compradora), comparando hoje com o próprio passado do ativo. 0 = normal; perto de +100 ou -100 = extremo. Não é previsão: descreve o momento. |
 | DCA | Aportar um valor fixo em datas fixas (ex.: todo mês), sem tentar acertar o melhor momento. |
 | Rebalancear | Voltar a carteira para as proporções combinadas (ex.: 50/50), vendendo o que subiu demais e comprando o que ficou para trás. |
 | Ordem a mercado / limitada | A mercado executa na hora, pelo melhor preço disponível (paga spread e slippage). Limitada fica esperando no livro até alguém aceitar o seu preço; pode nunca executar. |
