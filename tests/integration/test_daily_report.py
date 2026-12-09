@@ -131,8 +131,12 @@ def test_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setenv("CI_DATA_DIR", str(tmp_path))
     monkeypatch.chdir(ROOT)
+    for key, value in (("USER", "ci"), ("DB", "ci"), ("PORT", "1")):  # never the real database
+        monkeypatch.setenv(f"POSTGRES_{key}", value)
     run = CliRunner()
-    assert run.invoke(cli.app, ["report", "daily", "--sem-baixar"]).exit_code == 1  # no data
+    first = run.invoke(cli.app, ["report", "daily", "--sem-baixar"])
+    assert first.exit_code == 1  # no data
+    assert "banco desligado" in first.output and "até ele voltar" not in first.output
     setup_data(tmp_path)
     out = run.invoke(cli.app, ["report", "daily", "--sem-baixar"])
     assert out.exit_code == 0, out.output
@@ -142,7 +146,8 @@ def test_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         def start(self) -> None:
             raise KeyboardInterrupt
 
-    def fake_build(clock: object) -> FakeScheduler:
+    def fake_build(clock: object, store: object = None) -> FakeScheduler:
+        assert store is not None  # kept: the database may come back while it runs
         return FakeScheduler()
 
     monkeypatch.setattr(scheduler, "build_scheduler", fake_build)
@@ -150,3 +155,9 @@ def test_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert sched.exit_code == 0, sched.output
     assert "Próximo relatório" in sched.output and "(Brasília)" in sched.output
     assert "Agendador parado." in sched.output
+    assert "até ele voltar" in sched.output
+    monkeypatch.delenv("POSTGRES_USER")
+    monkeypatch.chdir(tmp_path)  # no .env here
+    assert "banco não configurado" in run.invoke(cli.app, ["scheduler"]).output
+    jobs = run.invoke(cli.app, ["jobs"])
+    assert jobs.exit_code == 1 and "Copie .env.example para .env" in jobs.output

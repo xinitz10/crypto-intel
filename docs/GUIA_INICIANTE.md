@@ -260,6 +260,13 @@ uv run ci scheduler           # deixa rodando: gera sozinho todo dia às 08:00 (
 ```
 O relatório fica em `data/reports/daily/AAAA-MM-DD.md` (abre em qualquer editor de texto; no VS Code, Ctrl+Shift+V mostra formatado). O agendador só funciona enquanto aquele terminal do Ubuntu estiver aberto e o PC ligado. Se o PC estiver dormindo às 08:00, ele gera ao acordar (até 1 hora depois). Se o PC estava desligado, basta abrir o terminal e rodar `uv run ci scheduler` de novo: passando das 08:00 sem o relatório do dia, ele gera na hora. Para parar, Ctrl+C. O título do relatório traz duas datas: o dia em que foi gerado e o último dia de mercado fechado (o de ontem).
 
+Histórico das rotinas (cada vez que o relatório roda, sozinho ou pelo comando, fica anotado no banco de dados):
+```bash
+docker compose up -d postgres   # o banco precisa estar ligado
+uv run ci jobs                  # últimas 10 execuções: quando, qual rotina, ok ou FALHOU, quanto tempo levou
+```
+Com o banco desligado, o relatório sai do mesmo jeito; só não fica anotado (aparece um aviso dizendo isso). Uma linha "FALHOU" traz o motivo no fim.
+
 Regimes de mercado (o "clima" de cada dia) e como eles se sucedem:
 ```bash
 uv run ci research regimes --salvar
@@ -364,6 +371,7 @@ Mostra as taxas em uso, um exemplo de custo/risco e compara o custo estimado com
 | Matriz de transição | Tabela que mostra, para cada regime, com que frequência o mercado continua nele no dia seguinte ou passa para outro. |
 | Painel (dashboard) | Página no navegador que junta as informações do sistema em gráficos e tabelas. O nosso roda só no seu computador (endereço 127.0.0.1, que ninguém de fora acessa). |
 | Agendador | Programa que fica rodando e executa tarefas em horários marcados, como o relatório das 08:00. |
+| Banco de dados (Postgres) | Programa que guarda informações em tabelas, como uma planilha que o sistema consulta. Aqui ele anota cada execução das rotinas automáticas (tabela `job_runs`). Roda dentro do Docker. |
 | DCA | Aportar um valor fixo em datas fixas (ex.: todo mês), sem tentar acertar o melhor momento. |
 | Rebalancear | Voltar a carteira para as proporções combinadas (ex.: 50/50), vendendo o que subiu demais e comprando o que ficou para trás. |
 | Ordem a mercado / limitada | A mercado executa na hora, pelo melhor preço disponível (paga spread e slippage). Limitada fica esperando no livro até alguém aceitar o seu preço; pode nunca executar. |

@@ -266,7 +266,7 @@ Itens adiados de fases anteriores; nenhum é exigido para pesquisar, mas todos a
 | F0.23 subconta Binance para isolar o capital | ⏳ | Fellipe criar a subconta |
 | F1.09 conector CCXT | ⏳ | hoje coberto pelo cliente próprio; decidir se ainda vale |
 | F1.12 gravação contínua 72 h | ⏳ | deixar rodando no PC ou na VPS |
-| F1.13 rotinas automáticas com `job_runs` no Postgres | 🟡 | agendador existe (F3.07); falta registrar execuções no Postgres |
+| F1.13 rotinas automáticas com `job_runs` no Postgres | ✅ (2026-12-09) | `data/job_runs.py`: cada execução do relatório (agendada ou manual) grava início, fim, ok/falhou e o motivo na tabela `job_runs`; falha vira log de erro (alerta; Telegram na Fase 4). Banco desligado não impede o relatório, só avisa. `ci jobs` lista as últimas. Testes com Postgres de verdade, também no CI do GitHub. Serviço fixo no Docker continua para a Fase 4 |
 | F1.14 espaço em disco real vs. previsto | ⏳ | medir no PC |
 | F4.12 VPS para paper 24/7 **[$]** | ⏳ | só com aprovação de custo do Fellipe |
 | Validação estatística da C1 (e da L2 v2) | ✅ C1 / ⏳ L2 v2 | C1 rodada com dados reais (2026-12-09): Deflated Sharpe 34,5%, PBO 88%, **não passa** nos critérios de abandono; fica fora do paper na versão 1. L2 v2 ainda não existe |

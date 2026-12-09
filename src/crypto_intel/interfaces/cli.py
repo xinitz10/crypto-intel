@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import cast
 
 import polars as pl
+import psycopg
 import typer
 
 from crypto_intel import __version__
@@ -95,6 +96,12 @@ from crypto_intel.data.ingest.universe import (
     load_universe_history,
     universe_symbols,
 )
+from crypto_intel.data.job_runs import (
+    DatabaseNotConfiguredError,
+    PostgresJobRuns,
+    conninfo,
+    run_recorded,
+)
 from crypto_intel.data.quality_report import build_quality_report
 from crypto_intel.data.sources import HistoricalBarSource, MissingDataError
 from crypto_intel.data.storage import atomic_write, data_dir
@@ -117,6 +124,7 @@ from crypto_intel.intelligence.snapshot import (
     with_chain,
 )
 from crypto_intel.portfolio.sizing import SizingConfig, SizingError, size_signal
+from crypto_intel.reporting.daily import DISPLAY_TZ
 from crypto_intel.reporting.html_report import (
     Fingerprints,
     Report,
@@ -2700,13 +2708,69 @@ def report_daily(
     from crypto_intel.interfaces.scheduler import daily_job  # noqa: PLC0415
 
     configure_logging("WARNING")
+    clock = SystemClock()
+    store = _job_store(retry_later=False)
     try:
-        path = daily_job(SystemClock(), BinanceVisionClient(), download=download)
+        path = run_recorded(
+            store,
+            clock,
+            "daily_report_manual",
+            lambda: daily_job(clock, BinanceVisionClient(), download=download),
+        )
     except MissingDataError as exc:
         typer.echo(f"ERRO: {exc}.")
         raise typer.Exit(code=1) from exc
     typer.echo(path.read_text(encoding="utf-8"))
     typer.echo(f"Relatório salvo em {path}")
+
+
+def _job_store(retry_later: bool = True) -> PostgresJobRuns | None:
+    """The job log, or None with a message saying why runs will not be recorded.
+
+    A long-running scheduler keeps the store when the database is down (it may come back);
+    a one-off command drops it.
+    """
+    try:
+        store = PostgresJobRuns(conninfo())
+    except DatabaseNotConfiguredError:
+        typer.echo("Aviso: banco não configurado (.env); as execuções não serão registradas.")
+        return None
+    try:
+        store.recent(1)
+    except psycopg.Error:
+        typer.echo(
+            "Aviso: banco desligado; as execuções não serão registradas"
+            f"{' até ele voltar' if retry_later else ''}. Para ligar: docker compose up -d postgres"
+        )
+        return store if retry_later else None
+    return store
+
+
+@app.command("jobs")
+def jobs(limit: int = typer.Option(10, "--ultimas", help="Quantas execuções mostrar")) -> None:
+    """Últimas execuções das rotinas automáticas, gravadas no banco (job_runs)."""
+    try:
+        runs = PostgresJobRuns(conninfo()).recent(limit)
+    except DatabaseNotConfiguredError as exc:
+        typer.echo(f"ERRO: {exc}. Copie .env.example para .env.")
+        raise typer.Exit(code=1) from exc
+    except psycopg.Error as exc:
+        typer.echo("ERRO: banco desligado. Rode: docker compose up -d postgres")
+        raise typer.Exit(code=1) from exc
+    if not runs:
+        typer.echo("Nenhuma execução registrada ainda. Rode `ci scheduler` e espere as 08:00.")
+        return
+    names = {"ok": "ok", "failed": "FALHOU", "running": "rodando (ou interrompida)"}
+    typer.echo("Últimas execuções (horário de Brasília):")
+    for r in runs:
+        start = r.started_at.astimezone(DISPLAY_TZ)
+        took = (
+            f"{(r.finished_at - r.started_at).total_seconds():.0f} s".replace(".", ",")
+            if r.finished_at
+            else "-"
+        )
+        line = f"  {start:%d/%m/%Y %H:%M}  {r.job_id}  {names.get(r.status, r.status)}  {took}"
+        typer.echo(f"{line}  {r.detail}" if r.detail else line)
 
 
 @app.command("scheduler")
@@ -2720,9 +2784,10 @@ def scheduler() -> None:
 
     configure_logging()
     clock = SystemClock()
+    store = _job_store()
     if missed_today(clock.now()):
         typer.echo("O relatório de hoje ainda não saiu (PC desligado às 08:00?): gerando agora.")
-    sched = build_scheduler(clock)
+    sched = build_scheduler(clock, store=store)
     nxt = next_report_time(clock.now())
     typer.echo(
         f"Agendador ligado. Próximo relatório: {nxt:%d/%m/%Y %H:%M} (Brasília)."
