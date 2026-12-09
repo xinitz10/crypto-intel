@@ -2470,7 +2470,8 @@ def research_snapshot(
         raise typer.Exit(code=1)
     _, _, history = _feature_history(until or day, symbols)
     params = ScoreParams()
-    rows = with_chain(history, score_rows(history, params))
+    scored = score_rows(history, params)
+    rows = with_chain(history, scored, regime_rows(scored))
     closes: dict[str, datetime] = {}
     for f in history:  # as_of of a day = when its last daily candle became available
         key = f"{f.open_time:%Y-%m-%d}"
@@ -2533,6 +2534,12 @@ def _print_snapshot(snap: MarketStateSnapshot) -> None:
     if stale:
         typer.echo(f"Sem vela nesse dia (fora do Mercado): {', '.join(stale)}")
     typer.echo("Mercado = média simples dos ativos (regra prática, não validada).")
+    typer.echo("")
+    for a in data["assets"]:
+        typer.echo(a["text"].replace("**", ""))
+        typer.echo("")
+    typer.echo(data["text"])
+    typer.echo("")
     typer.echo(f"Impressão digital do retrato (SHA-256): {snap.sha256}")
     typer.echo(
         f"Método {data['method_hash']} · dados {data['inputs_hash'][:16]} ·"

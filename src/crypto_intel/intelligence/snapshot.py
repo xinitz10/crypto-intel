@@ -31,9 +31,11 @@ from typing import Any
 
 from crypto_intel.data.storage import atomic_write_bytes
 from crypto_intel.features.engine import FEATURES, FeatureRow
+from crypto_intel.intelligence.narrative import explain_asset, explain_market
+from crypto_intel.intelligence.regimes import RegimeParams, RegimeRow
 from crypto_intel.intelligence.scores import DIMENSIONS, ScoreParams, ScoreRow, confidence_label
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 4
 DECIMALS = 8
 
 
@@ -45,8 +47,10 @@ def _canonical(obj: object) -> bytes:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
 
 
-def method_hash(params: ScoreParams) -> str:
+def method_hash(params: ScoreParams, regime: RegimeParams | None = None) -> str:
+    rp = regime or RegimeParams()
     recipe = {
+        "regimes": [rp.trend_band, rp.vol_high, rp.confirm_days],
         "features": list(FEATURES),
         "dimensions": {k: [list(fs) for fs in v] for k, v in DIMENSIONS.items()},
         "params": {"window": params.window, "min_history": params.min_history},
@@ -87,7 +91,9 @@ class MarketStateSnapshot:
         return hashlib.sha256(self.to_bytes()).hexdigest()
 
 
-def _asset(feat: FeatureRow, score: ScoreRow, stale: bool) -> dict[str, Any]:
+def _asset(
+    feat: FeatureRow, score: ScoreRow, reg: RegimeRow | None, stale: bool, window: int
+) -> dict[str, Any]:
     dims: dict[str, Any] = {}
     for name, d in score.dimensions.items():
         dims[name] = (
@@ -97,20 +103,32 @@ def _asset(feat: FeatureRow, score: ScoreRow, stale: bool) -> dict[str, Any]:
                 "score": _r(d.score),
                 "confidence": _r(d.confidence),
                 "confidence_label": d.confidence_label,
+                "confidence_parts": {
+                    "history": d.history,
+                    "window": window,
+                    "coverage": _r(d.coverage),
+                    "agreement": _r(d.agreement),
+                    "features": len(DIMENSIONS[name]),
+                },
                 "contributors": [
                     {"feature": f, "score": _r(v), "value": _r(feat.values[f])}
                     for f, v in d.contributors
                 ],
             }
         )
-    return {
+    asset: dict[str, Any] = {
         "instrument": feat.instrument,
         "bar_open_time": feat.open_time.isoformat(),
         "available_time": feat.available_time.isoformat(),
         "stale": stale,
         "features": {f: _r(feat.values[f]) for f in FEATURES},
         "dimensions": dims,
+        "regime": None
+        if reg is None
+        else {"regime": reg.regime, "raw": reg.raw, "days": reg.days_in_regime},
     }
+    asset["text"] = explain_asset(asset)
+    return asset
 
 
 def _market(assets: list[dict[str, Any]]) -> dict[str, Any]:
@@ -131,30 +149,33 @@ def _market(assets: list[dict[str, Any]]) -> dict[str, Any]:
     return out
 
 
+Row = tuple[FeatureRow, ScoreRow, RegimeRow | None, str]
+
+
 def build_snapshot(
-    rows: list[tuple[FeatureRow, ScoreRow, str]],
+    rows: list[Row],
     as_of: datetime,
     interval: str,
     bar_seconds: int,
     params: ScoreParams,
     day: str,
 ) -> MarketStateSnapshot:
-    """Snapshot at ``as_of`` from (feature row, score row, inputs digest) in time order.
+    """Snapshot at ``as_of`` from (features, scores, regime, inputs digest) in time order.
 
     Rows with ``available_time`` after ``as_of`` are ignored. An asset whose latest
     row is older than one bar before ``as_of`` is kept but marked ``stale`` and left
     out of the market aggregate.
     """
-    last: dict[str, tuple[FeatureRow, ScoreRow]] = {}
+    last: dict[str, tuple[FeatureRow, ScoreRow, RegimeRow | None]] = {}
     digest = InputsChain().digest
-    for feat, score, chain in rows:
+    for feat, score, reg, chain in rows:
         if feat.available_time > as_of:
             break
-        last[feat.instrument] = (feat, score)
+        last[feat.instrument] = (feat, score, reg)
         digest = chain
     assets = [
-        _asset(f, s, (as_of - f.available_time).total_seconds() >= bar_seconds)
-        for f, s in (last[k] for k in sorted(last))
+        _asset(f, s, g, (as_of - f.available_time).total_seconds() >= bar_seconds, params.window)
+        for f, s, g in (last[k] for k in sorted(last))
     ]
     payload = {
         "schema_version": SCHEMA_VERSION,
@@ -172,14 +193,16 @@ def build_snapshot(
             "scores": "-100..+100, percentile against the asset's own past",
         },
     }
+    payload["text"] = explain_market(payload)
     return MarketStateSnapshot(as_of, interval, day, payload)
 
 
 def with_chain(
-    feats: list[FeatureRow], scores: list[ScoreRow]
-) -> list[tuple[FeatureRow, ScoreRow, str]]:
+    feats: list[FeatureRow], scores: list[ScoreRow], regimes: list[RegimeRow] | None = None
+) -> list[Row]:
     chain = InputsChain()
-    return [(f, s, chain.add(f)) for f, s in zip(feats, scores, strict=True)]
+    regs: list[RegimeRow | None] = list(regimes) if regimes is not None else [None] * len(feats)
+    return [(f, s, g, chain.add(f)) for f, s, g in zip(feats, scores, regs, strict=True)]
 
 
 def snapshot_path(root: Path, interval: str, day: str) -> Path:
