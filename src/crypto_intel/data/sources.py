@@ -82,4 +82,9 @@ class HistoricalBarSource:
                 volume=_dec(row["volume"]),
                 quote_volume=_dec(row["quote_volume"]),
                 trades=int(row["trades"]),
+                taker_buy_volume=(
+                    None
+                    if row.get("taker_buy_base_volume") is None
+                    else _dec(row["taker_buy_base_volume"])
+                ),
             )

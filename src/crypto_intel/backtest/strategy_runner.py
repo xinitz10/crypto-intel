@@ -117,6 +117,7 @@ class _Runner:
         self.trades: list[TradeRecord] = []
         self.trips: dict[str, _Trip] = {}
         self.stops: dict[str, tuple[Decimal | None, Decimal]] = {}
+        self.order_stops: dict[str, tuple[Decimal | None, Decimal]] = {}
         self.vetoes: list[str] = []
         self.rejections: list[str] = []
         self.sizing_errors: list[str] = []
@@ -185,6 +186,8 @@ class _Runner:
         current = self._held(event.instrument)
         if target.target_qty == current:
             return []
+        if current > 0 and target.target_qty > 0 and event.rationale.get("resize") == 0.0:
+            return []  # the strategy keeps the size it entered with (e.g. a trailing stop)
         if target.target_qty > 0 and current > 0:
             change = abs(target.target_qty - current) / max(target.target_qty, current)
             if change <= self.band:
@@ -240,6 +243,7 @@ class _Runner:
             risk_decision_id=event.event_id,
         )
         self.outstanding[coid] = inst
+        self.order_stops[coid] = self.stops.get(inst, (None, ZERO))
         self.decided_at[coid] = event.available_time
         self.intents.append(intent)
         return [intent]
@@ -261,7 +265,8 @@ class _Runner:
     def _track_trip(self, fill: Fill, was_flat: bool) -> None:
         inst = fill.instrument
         if was_flat and fill.side is OrderSide.BUY:
-            stop, price = self.stops.get(inst, (None, ZERO))
+            # the stop that sized *this* order, not a later one
+            stop, price = self.order_stops.get(fill.client_order_id, (None, ZERO))
             risk = float((price - stop) * fill.quantity) if stop is not None else None
             self.trips[inst] = _Trip(fill.event_time, risk)
         trip = self.trips.get(inst)

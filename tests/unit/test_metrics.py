@@ -243,3 +243,15 @@ def test_drawdown_bounds_and_twr_identity(rets: list[float]) -> None:
     assert 0.0 <= dd.depth < 1.0
     assert 0.0 <= m.ulcer_index(pts) <= dd.depth + 1e-12
     assert m.twr(pts) == pytest.approx(values[-1] / values[0] - 1, rel=1e-9, abs=1e-12)
+
+
+def test_top5_share_above_all_profit_is_explained() -> None:
+    from datetime import timedelta  # noqa: PLC0415
+
+    from crypto_intel.reporting.metrics import TradeMetrics  # noqa: PLC0415
+    from crypto_intel.reporting.summary import trade_lines  # noqa: PLC0415
+
+    t = TradeMetrics(40, 0.4, 1.5, 1.01, 0.1, 0.01, timedelta(days=1), 37.0, 1.0, 0.8, 2.0)
+    text = "\n".join(trade_lines(t))
+    assert "mais que todo o lucro" in text
+    assert "3.700" not in text
