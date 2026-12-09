@@ -117,8 +117,10 @@ def test_cli_scores(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     early = run.invoke(cli.app, ["research", "scores", "--date", "2024-08-15"])
     assert early.exit_code == 0, early.output
     assert "n/d" in early.output  # less than a year of past values yet
+    assert "BTCUSDT: sem notas neste dia" in early.output
     latest = run.invoke(cli.app, ["research", "scores", "--historico", "3"])
     assert latest.exit_code == 0, latest.output
     assert "Principais fatores, BTCUSDT" in latest.output
     assert "Notas dos últimos dias, ETHUSDT" in latest.output
     assert "dos dias anteriores" in latest.output
+    assert "→" in latest.output  # raw indicator value shown next to its score

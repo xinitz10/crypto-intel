@@ -2151,6 +2151,14 @@ def _feature_history(day: str, symbols: str) -> tuple[list[str], list[str], list
     return pairs, insts, history
 
 
+def _feature_text(name: str, v: float | None) -> str:
+    if v is None:
+        return "n/d"
+    if name.startswith("ret_"):
+        v = math.exp(v) - 1  # shown as the plain price change; stored as log return
+    return pt(v * 100, 1) + "%" if FEATURE_LABELS[name][1] == "pct" else pt(v, 2)
+
+
 @research_app.command("features")
 def research_features(
     day: str = typer.Option("", "--date", help="Data AAAA-MM-DD (padrão: o último dia guardado)"),
@@ -2167,15 +2175,8 @@ def research_features(
     )
     typer.echo(f"{'':<62}" + "".join(f"{p:>12}" for p in pairs))
     for name in FEATURES:
-        label, kind = FEATURE_LABELS[name]
-        cells: list[str] = []
-        for r in rows:
-            v = r.values[name]
-            if v is not None and name.startswith("ret_"):
-                v = math.exp(v) - 1  # shown as the plain price change; stored as log return
-            cells.append(
-                "n/d" if v is None else (pt(v * 100, 1) + "%" if kind == "pct" else pt(v, 2))
-            )
+        label = FEATURE_LABELS[name][0]
+        cells = [_feature_text(name, r.values[name]) for r in rows]
         typer.echo(f"{label:<62}" + "".join(f"{c:>12}" for c in cells))
     typer.echo(
         "n/d = histórico insuficiente para esse indicador (ex.: 200 dias para a média de 200)."
@@ -2228,9 +2229,20 @@ def research_scores(
     typer.echo(f"{'':<40}" + "".join(f"{p:>20}" for p in pairs))
     for name, label in DIMENSION_LABELS.items():
         typer.echo(f"{label:<40}" + "".join(f"{_score_cell(r.dimensions[name]):>20}" for r in rows))
+    raw = {r.instrument: r.values for r in history}
     for r in rows:
         typer.echo("")
-        typer.echo(f"Principais fatores, {r.instrument.split(':')[1]}:")
+        pair = r.instrument.split(":")[1]
+        if all(d is None for d in r.dimensions.values()):
+            mine = [h for h in history if h.instrument == r.instrument]
+            typer.echo(
+                f"{pair}: sem notas neste dia. Há {len(mine)} dias guardados até ele, desde"
+                f" {mine[0].open_time:%Y-%m-%d}. Cada indicador precisa de"
+                f" {params.min_history} valores anteriores, e alguns só existem após 200 dias"
+                " de velas: para ter nota, guarde velas diárias de uns 2 anos antes da data."
+            )
+            continue
+        typer.echo(f"Principais fatores, {pair} (valor do indicador → nota):")
         for name, label in DIMENSION_LABELS.items():
             d = r.dimensions[name]
             if d is None:
@@ -2238,9 +2250,10 @@ def research_scores(
             typer.echo(f"  {label.split(' (')[0]} {d.score:+.0f}:")
             for feat, v in d.contributors[:3]:
                 share = (v + 100) / 2
+                digits = 0 if 10 <= share <= 90 else 1
                 typer.echo(
-                    f"    {FEATURE_LABELS[feat][0]}: {v:+.0f}"
-                    f" (acima de {pt(share, 0)}% dos dias anteriores)"
+                    f"    {FEATURE_LABELS[feat][0]}: {_feature_text(feat, raw[r.instrument][feat])}"
+                    f" → {v:+.0f} (acima de {pt(share, digits)}% dos dias anteriores)"
                 )
     if days:
         for inst, pair in zip(insts, pairs, strict=True):
@@ -2263,5 +2276,10 @@ def research_scores(
     typer.echo(
         "conf. = confiança na nota (regra prática, não validada): alta quando os indicadores"
         " da dimensão apontam para o mesmo lado, todos existem e há 4 anos de histórico"
-        " para comparar."
+        " para comparar. Com um indicador só (pressão compradora), no máximo média."
+    )
+    typer.echo(
+        "A nota diz se o valor está alto ou baixo para o próprio ativo, não em absoluto: compras"
+        " a mercado de 51% do volume são quase neutras, mas podem ganhar nota alta se esse"
+        " ativo costuma ficar em 49%."
     )

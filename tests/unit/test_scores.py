@@ -116,6 +116,13 @@ def test_confidence_rewards_agreement_coverage_and_depth() -> None:
     assert young is not None and young.confidence < a.confidence
 
 
+def test_single_feature_dimension_is_never_highly_confident() -> None:
+    out = score_rows(rows(random_series(6, 400)), ScoreParams(window=50, min_history=20))
+    confs = [d.confidence for r in out if (d := r.dimensions["buy_pressure"]) is not None]
+    assert confs and max(confs) == pytest.approx(0.5)
+    assert {confidence_label(c) for c in confs} <= {"média", "baixa"}
+
+
 def test_instruments_are_scored_separately_and_bad_values_skipped() -> None:
     series = random_series(4, 100)
     eth = {f: [x * 1000 if x else 0.0 for x in xs] for f, xs in series.items()}

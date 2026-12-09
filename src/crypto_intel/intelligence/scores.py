@@ -13,7 +13,9 @@ Confidence (0..1) is a *heuristic*, labelled as such: it multiplies
 * coverage: share of the dimension's features that exist at t;
 * depth: how much past the percentiles are based on (full at ``window`` rows);
 * agreement: 1 - average distance of the features from the dimension score / 100,
-  so features pointing in opposite directions lower it.
+  so features pointing in opposite directions lower it. A dimension with a single
+  feature has nothing to agree with, so its agreement is fixed at ``SINGLE_AGREEMENT``
+  (at most "média").
 
 Dimensions available with spot candles only (derivatives come later):
 * ``trend``: + = strong uptrend relative to the asset's own history;
@@ -54,6 +56,8 @@ DIMENSIONS: dict[str, tuple[tuple[str, int], ...]] = {
     ),
     "buy_pressure": (("taker_buy7", 1),),
 }
+
+SINGLE_AGREEMENT = 0.5
 
 SCORED_FEATURES: tuple[str, ...] = tuple(
     dict.fromkeys(f for feats in DIMENSIONS.values() for f, _ in feats)
@@ -126,7 +130,7 @@ def _dimension(
     hist = min(depth[f] for f, _ in signed)
     depth_factor = min(1.0, hist / params.window)
     spread = sum(abs(v - score) for _, v in signed) / len(signed)
-    agreement = max(0.0, 1.0 - spread / 100.0)
+    agreement = max(0.0, 1.0 - spread / 100.0) if len(feats) > 1 else SINGLE_AGREEMENT
     contributors = tuple(sorted(signed, key=lambda fv: (-abs(fv[1]), fv[0])))
     return DimensionScore(score, coverage * depth_factor * agreement, contributors)
 
