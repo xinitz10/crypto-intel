@@ -159,6 +159,8 @@ app.add_typer(backtest_app, name="backtest")
 research_app = typer.Typer(help="Pesquisa: triagem rápida e registro de experimentos.")
 app.add_typer(research_app, name="research")
 DEMO_STRATEGY = "comprar-e-segurar"
+report_app = typer.Typer(help="Relatórios automáticos.")
+app.add_typer(report_app, name="report")
 live_app = typer.Typer(help="Preços ao vivo (WebSocket público da Binance).")
 app.add_typer(live_app, name="live")
 
@@ -2585,3 +2587,44 @@ def ui(port: int = typer.Option(8501, help="Porta local do painel")) -> None:
         "minimal",
     ]
     raise typer.Exit(code=subprocess.call(cmd))  # noqa: S603 - fixed command, no user text
+
+
+@report_app.command("daily")
+def report_daily(
+    download: bool = typer.Option(
+        True, "--baixar/--sem-baixar", help="Baixar as velas novas antes (padrão: sim)"
+    ),
+) -> None:
+    """Gera agora o relatório diário (o agendador faz isso sozinho às 08:00)."""
+    from crypto_intel.interfaces.scheduler import daily_job  # noqa: PLC0415
+
+    configure_logging("WARNING")
+    try:
+        path = daily_job(SystemClock(), BinanceVisionClient(), download=download)
+    except MissingDataError as exc:
+        typer.echo(f"ERRO: {exc}.")
+        raise typer.Exit(code=1) from exc
+    typer.echo(path.read_text(encoding="utf-8"))
+    typer.echo(f"Relatório salvo em {path}")
+
+
+@app.command("scheduler")
+def scheduler() -> None:
+    """Deixa rodando: todo dia às 08:00 (Brasília) baixa as velas e gera o relatório."""
+    from crypto_intel.interfaces.scheduler import (  # noqa: PLC0415
+        build_scheduler,
+        next_report_time,
+    )
+
+    configure_logging()
+    clock = SystemClock()
+    sched = build_scheduler(clock)
+    nxt = next_report_time(clock.now())
+    typer.echo(
+        f"Agendador ligado. Próximo relatório: {nxt:%d/%m/%Y %H:%M} (Brasília)."
+        " Deixe este terminal aberto; Ctrl+C para parar."
+    )
+    try:
+        sched.start()  # blocks until Ctrl+C
+    except (KeyboardInterrupt, SystemExit):
+        typer.echo("Agendador parado.")

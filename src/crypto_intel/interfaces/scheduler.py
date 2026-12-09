@@ -1,0 +1,101 @@
+# APScheduler 3.x ships no type stubs; its calls are wrapped below with explicit types.
+# pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false
+"""Scheduled jobs (F3.07, ADR-0004): APScheduler in a long-running process.
+
+One job for now: at 08:00 America/Sao_Paulo, fetch the new daily candles, then write
+the daily report and save the day's snapshot. A failed download never stops the
+report: the report's data-health section says the data is late.
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any, cast
+
+from apscheduler.schedulers.blocking import BlockingScheduler
+from apscheduler.triggers.cron import CronTrigger
+
+from crypto_intel.core.clock import Clock
+from crypto_intel.core.events import BarInterval
+from crypto_intel.core.logging import get_logger
+from crypto_intel.data.connectors.binance_vision import BinanceVisionClient
+from crypto_intel.data.ingest.binance_vision import ingest_klines
+from crypto_intel.data.storage import data_dir
+from crypto_intel.intelligence.snapshot import SnapshotMismatchError, save_snapshot
+from crypto_intel.reporting.daily import DISPLAY_TZ, build_daily_report, save_daily_report
+from crypto_intel.reporting.market_state import load_market
+
+EXCHANGE = "BINANCE"
+SYMBOLS = ("BTCUSDT", "ETHUSDT")
+REPORT_HOUR = 8
+
+log = get_logger("scheduler")
+
+
+def _months_to_fetch(today: date) -> tuple[date, date]:
+    """Previous month to current month: covers the month boundary and late files."""
+    first = today.replace(day=1)
+    prev = date(first.year - 1, 12, 1) if first.month == 1 else first.replace(month=first.month - 1)
+    return prev, first
+
+
+def daily_job(
+    clock: Clock,
+    client: Any,
+    root: Path | None = None,
+    symbols: tuple[str, ...] = SYMBOLS,
+    download: bool = True,
+) -> Path:
+    root = root or data_dir()
+    now = clock.now()
+    if download:
+        start, end = _months_to_fetch(now.date())
+        for sym in symbols:
+            try:
+                ingest_klines(
+                    client,
+                    clock,
+                    symbol=sym,
+                    interval=BarInterval.D1,
+                    start=start,
+                    end=end,
+                    root=root,
+                )
+            except Exception as exc:
+                log.error("daily_download_failed", symbol=sym, error=str(exc))
+    insts = [f"{EXCHANGE}:{s}" for s in symbols]
+    data = load_market(insts, root=root)
+    report = build_daily_report(data, insts, now)
+    try:
+        save_snapshot(report.snapshot, root)
+    except SnapshotMismatchError as exc:
+        log.warning("snapshot_differs_from_saved", path=str(exc))
+    path = save_daily_report(report, root, now)
+    log.info("daily_report_written", path=str(path), day=report.day)
+    return path
+
+
+def report_trigger() -> CronTrigger:
+    return CronTrigger(hour=REPORT_HOUR, minute=0, timezone=DISPLAY_TZ)
+
+
+def next_report_time(now: datetime) -> datetime:
+    nxt = cast("datetime | None", report_trigger().get_next_fire_time(None, now))
+    if nxt is None:  # pragma: no cover - a daily cron always has a next time
+        raise RuntimeError("no next run time")
+    return nxt
+
+
+def build_scheduler(clock: Clock, root: Path | None = None) -> BlockingScheduler:
+    scheduler = BlockingScheduler(timezone=DISPLAY_TZ)
+    scheduler.add_job(
+        daily_job,
+        report_trigger(),
+        kwargs={"clock": clock, "client": BinanceVisionClient(), "root": root},
+        id="daily_report",
+        coalesce=True,
+        max_instances=1,
+        misfire_grace_time=3600,  # PC asleep at 08:00: still run if it wakes within 1 h
+    )
+    return scheduler
