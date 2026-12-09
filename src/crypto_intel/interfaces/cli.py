@@ -5,7 +5,10 @@ from __future__ import annotations
 import asyncio
 import itertools
 import math
+import os
 import re
+import subprocess
+import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -2549,3 +2552,36 @@ def _print_snapshot(snap: MarketStateSnapshot) -> None:
         "Esses códigos mudam se o método de cálculo ou os dados guardados mudarem; aí o"
         ' retrato também muda. No arquivo, retornos ficam em log (veja "units").'
     )
+
+
+@app.command("ui")
+def ui(port: int = typer.Option(8501, help="Porta local do painel")) -> None:
+    """Abre o painel no navegador, só neste computador (127.0.0.1), com senha."""
+    from crypto_intel.interfaces.dashboard_data import PASSWORD_ENV  # noqa: PLC0415
+
+    if not os.environ.get(PASSWORD_ENV):
+        typer.echo(
+            f"ERRO: defina uma senha na variável {PASSWORD_ENV} antes (veja o guia)."
+            " Sem senha o painel não abre."
+        )
+        raise typer.Exit(code=1)
+    script = Path(__file__).with_name("dashboard.py")
+    typer.echo(f"Painel em http://127.0.0.1:{port} (Ctrl+C para fechar).")
+    cmd = [
+        sys.executable,
+        "-m",
+        "streamlit",
+        "run",
+        str(script),
+        "--server.address",
+        "127.0.0.1",
+        "--server.port",
+        str(port),
+        "--server.headless",
+        "true",
+        "--browser.gatherUsageStats",
+        "false",
+        "--client.toolbarMode",
+        "minimal",
+    ]
+    raise typer.Exit(code=subprocess.call(cmd))  # noqa: S603 - fixed command, no user text

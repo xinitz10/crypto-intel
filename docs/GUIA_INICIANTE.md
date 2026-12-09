@@ -240,6 +240,13 @@ uv run ci research snapshot --date 2026-11-01 --ate 2026-11-30 --salvar
 ```
 O primeiro mostra as notas de cada ativo e do mercado, um texto explicando cada ativo em português e a impressão digital (SHA-256) do retrato. O segundo grava um arquivo por dia em `data/intelligence/snapshots/v4/1d/`. Rodar de novo não sobrescreve nada: confere se o retrato refeito é idêntico ao gravado e avisa se for diferente.
 
+Painel no navegador (só no seu computador, com senha). No terminal do Ubuntu:
+```bash
+export CI_UI_PASSWORD='escolha-uma-senha'
+uv run ci ui
+```
+Depois abra http://127.0.0.1:8501 no navegador do Windows (Chrome, Edge…) e digite a senha. A senha vale só para aquele terminal: ao fechar o terminal, é preciso rodar o `export` de novo. Ao recarregar a página (F5), o painel pede a senha outra vez; é normal. O painel só mostra dados; não envia ordens. Se a seção "Saúde dos dados" disser "atrasado", o próprio painel mostra os comandos de download para copiar; depois de rodar, clique em "Recarregar dados". Para fechar o painel, aperte Ctrl+C no terminal.
+
 Regimes de mercado (o "clima" de cada dia) e como eles se sucedem:
 ```bash
 uv run ci research regimes --salvar
@@ -342,6 +349,7 @@ Mostra as taxas em uso, um exemplo de custo/risco e compara o custo estimado com
 | Retrato do mercado (snapshot) | Arquivo com tudo o que o sistema sabia do mercado num dia: indicadores e notas de cada ativo e a média do mercado. Refeito para uma data passada, sai idêntico byte a byte; se sair diferente, os dados ou o método mudaram. |
 | Regime de mercado | Rótulo simples para o "clima" do mercado num período: alta calma, alta agitada, lateral, baixa, capitulação (queda violenta) ou euforia (alta esticada e rápida). Serve para cada estratégia dizer em que clima pode operar. |
 | Matriz de transição | Tabela que mostra, para cada regime, com que frequência o mercado continua nele no dia seguinte ou passa para outro. |
+| Painel (dashboard) | Página no navegador que junta as informações do sistema em gráficos e tabelas. O nosso roda só no seu computador (endereço 127.0.0.1, que ninguém de fora acessa). |
 | DCA | Aportar um valor fixo em datas fixas (ex.: todo mês), sem tentar acertar o melhor momento. |
 | Rebalancear | Voltar a carteira para as proporções combinadas (ex.: 50/50), vendendo o que subiu demais e comprando o que ficou para trás. |
 | Ordem a mercado / limitada | A mercado executa na hora, pelo melhor preço disponível (paga spread e slippage). Limitada fica esperando no livro até alguém aceitar o seu preço; pode nunca executar. |
