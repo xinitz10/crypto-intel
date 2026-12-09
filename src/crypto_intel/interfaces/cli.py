@@ -101,6 +101,7 @@ from crypto_intel.data.universe import (
     load_universe_config,
     suggest_renames,
 )
+from crypto_intel.features.engine import FEATURES, FeatureEngine, FeatureRow
 from crypto_intel.portfolio.sizing import SizingConfig, SizingError, size_signal
 from crypto_intel.reporting.html_report import (
     Fingerprints,
@@ -2102,4 +2103,79 @@ def _l2_report(res: L2Result, dca: BenchmarkResult) -> None:
         f"Dinheiro ainda parado em USDT no fim (L2): {pt(float(cash))} USDT. XIRR = retorno por"
         " dinheiro aportado, levando em conta quando cada aporte entrou: é a medida principal"
         " para estratégias de aporte."
+    )
+
+
+FEATURE_LABELS: dict[str, tuple[str, str]] = {
+    "ret_1d": ("Variação do preço em 1 dia", "pct"),
+    "ret_7d": ("Variação do preço em 7 dias", "pct"),
+    "ret_30d": ("Variação do preço em 30 dias", "pct"),
+    "ret_90d": ("Variação do preço em 90 dias", "pct"),
+    "sma50_gap": ("Distância da média de 50 dias", "pct"),
+    "sma200_gap": ("Distância da média de 200 dias", "pct"),
+    "sma50_slope": ("Inclinação da média de 50 (5 dias)", "pct"),
+    "donchian20": ("Posição no canal de 20 dias (0 = mínima, 1 = máxima)", "num"),
+    "adx14": ("Força da tendência, ADX (acima de 25 = forte)", "num"),
+    "vol_cc30": ("Volatilidade de 30 dias, fechamentos (ao ano)", "pct"),
+    "vol_park30": ("Volatilidade de 30 dias, máx./mín. (ao ano)", "pct"),
+    "vol_gk30": ("Volatilidade de 30 dias, Garman-Klass (ao ano)", "pct"),
+    "atr14_pct": ("Oscilação média diária, ATR de 14 (% do preço)", "pct"),
+    "bb_width20": ("Largura das bandas de Bollinger de 20", "pct"),
+    "squeeze_rank120": ("Bandas estreitas? 0 = as mais estreitas em 120 dias, 1 = largas", "num"),
+    "taker_buy7": ("Compras a mercado nos últimos 7 dias (% do volume)", "pct"),
+}
+
+
+@research_app.command("features")
+def research_features(
+    day: str = typer.Option("", "--date", help="Data AAAA-MM-DD (padrão: o último dia guardado)"),
+    symbols: str = typer.Option("BTCUSDT,ETHUSDT", help="Pares separados por vírgula"),
+) -> None:
+    """Indicadores de cada ativo num dia (velas diárias), só com dados até aquele dia."""
+    pairs = [p.strip().upper() for p in symbols.split(",") if p.strip()]
+    insts = [instrument_id(EXCHANGE, p) for p in pairs]
+    try:
+        end = (
+            datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=UTC) + timedelta(days=1)
+            if day
+            else datetime(2100, 1, 1, tzinfo=UTC)
+        )
+    except ValueError as exc:
+        typer.echo("ERRO: data no formato AAAA-MM-DD.")
+        raise typer.Exit(code=1) from exc
+    # all stored history up to the day (daily bars are small); without --date, the last day
+    source = HistoricalBarSource(insts, BarInterval.D1, datetime(2010, 1, 1, tzinfo=UTC), end)
+    try:
+        engine = FeatureEngine()
+        last: dict[str, FeatureRow] = {}
+        for bar in source.events():
+            last[bar.instrument] = engine.on_bar(bar)
+    except MissingDataError as exc:
+        typer.echo(f"ERRO: {exc}.")
+        raise typer.Exit(code=1) from exc
+    rows = [last[i] for i in insts if i in last]
+    typer.echo(
+        "Indicadores no fechamento de "
+        + ", ".join(f"{r.instrument.split(':')[1]} {r.open_time:%Y-%m-%d}" for r in rows)
+        + " (calculados só com dados até esse dia)"
+    )
+    typer.echo(f"{'':<62}" + "".join(f"{p:>12}" for p in pairs))
+    for name in FEATURES:
+        label, kind = FEATURE_LABELS[name]
+        cells: list[str] = []
+        for r in rows:
+            v = r.values[name]
+            if v is not None and name.startswith("ret_"):
+                v = math.exp(v) - 1  # shown as the plain price change; stored as log return
+            cells.append(
+                "n/d" if v is None else (pt(v * 100, 1) + "%" if kind == "pct" else pt(v, 2))
+            )
+        typer.echo(f"{label:<62}" + "".join(f"{c:>12}" for c in cells))
+    typer.echo(
+        "n/d = histórico insuficiente para esse indicador (ex.: 200 dias para a média de 200)."
+    )
+    typer.echo(
+        "Variação = mudança do preço no período. As três volatilidades diferem porque as de"
+        " máx./mín. contam também a oscilação dentro do dia: dias agitados que fecham perto de"
+        " onde abriram aumentam essas e não a de fechamentos."
     )

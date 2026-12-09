@@ -210,3 +210,12 @@ Demonstração: `ci backtest l2` (tabela mês a mês e comparação com o DCA co
 | Tarefa | Status | Evidência |
 |---|---|---|
 | F2.20 revisão da engine | ✅ aprovada por Fellipe em 2026-12-09 **[G]** | `docs/adr/0002-backtest-and-live-engine.md` §9: NautilusTrader 2.0 ainda em release candidate (rc10, 30/11/2026) com mudanças incompatíveis no adapter Binance a cada RC; núcleo da engine própria com ~750 linhas e 293 testes no projeto; 5 defeitos achados e corrigidos na Fase 2, todos na camada que seria nossa em qualquer opção. Proposta: manter a engine própria; reavaliar antes da Fase 4 |
+
+## Fase 3 — Inteligência v1
+
+### Entrega 1 — motor de indicadores (2026-12-09)
+| Tarefa | Status | Evidência |
+|---|---|---|
+| F3.01 FeatureEngine | ✅ parcial (aguarda rodada com dados reais) | `features/engine.py`: 16 indicadores por ativo calculados vela a vela (retornos de 1/7/30/90 dias, distância e inclinação das médias de 50 e 200, canal de Donchian, ADX, volatilidades close-to-close, Parkinson e Garman-Klass, ATR, largura das bandas de Bollinger e compressão, compras a mercado). `features_frame` calcula os mesmos números de forma vetorizada; teste de paridade com diferença zero em dados de tendência e caminho aleatório; teste anti-vazamento (calcular até um dia dá exatamente os mesmos números que calcular o histórico todo e cortar). Indicadores de derivativos (funding, OI) ficam para a próxima entrega, junto com os scores |
+Demonstração: `ci research features --date 2026-11-30`.
+

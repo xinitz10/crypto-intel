@@ -221,6 +221,12 @@ uv run ci research validate
 ```
 Mostra quatro medidas para a M1: o Sharpe corrigido pelo número de tentativas (precisa passar de 95%), a probabilidade de sobreajuste (quanto menor, melhor), o walk-forward (escolher pelo passado e testar no futuro) e um Monte Carlo com 2.000 histórias alternativas (a faixa de resultados possíveis). Não muda nada e não conta como tentativa.
 
+Indicadores de mercado de um dia:
+```bash
+uv run ci research features --date 2026-11-30
+```
+Mostra tendência, volatilidade e fluxo de BTC e ETH naquele dia, calculados só com dados até ele. Sem `--date`, usa o último dia guardado.
+
 Registro de experimentos:
 ```bash
 uv run ci research registry
@@ -310,6 +316,8 @@ Mostra as taxas em uso, um exemplo de custo/risco e compara o custo estimado com
 | Bandas de Bollinger / compressão | Faixa em volta da média que se alarga quando o preço oscila muito e se estreita quando fica calmo. Bandas estreitas = compressão. |
 | Compras a mercado (taker) / CVD | Quem compra "a mercado" aceita o preço do momento, mostrando pressa. Quando a maior parte do volume é desse tipo de compra, há pressão compradora. O CVD acumula essa diferença entre compras e vendas a mercado. |
 | Mayer Multiple | Preço do BTC dividido pela média dos últimos 200 dias. Abaixo de 1 = mais barato que a média; acima de 2,4 historicamente marcou euforia. |
+| ADX | Mede a força de uma tendência, sem dizer se é de alta ou de baixa. Abaixo de 20 = mercado sem direção; acima de 25 = tendência forte. |
+| Volatilidade Parkinson / Garman-Klass | Jeitos de medir a agitação do preço usando também a máxima e a mínima do dia (e a abertura), não só o fechamento. Costumam ser mais precisos com poucos dados. |
 | DCA | Aportar um valor fixo em datas fixas (ex.: todo mês), sem tentar acertar o melhor momento. |
 | Rebalancear | Voltar a carteira para as proporções combinadas (ex.: 50/50), vendendo o que subiu demais e comprando o que ficou para trás. |
 | Ordem a mercado / limitada | A mercado executa na hora, pelo melhor preço disponível (paga spread e slippage). Limitada fica esperando no livro até alguém aceitar o seu preço; pode nunca executar. |
