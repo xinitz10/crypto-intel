@@ -153,4 +153,7 @@ def test_cli_regimes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "BTCUSDT: regime em" in out.output
     assert "Fica amanhã" in out.output
     csv = tmp_path / "research" / "regimes" / "BTCUSDT_1d.csv"
-    assert csv.read_text().startswith("date,regime,raw_regime,days_in_regime")
+    text = csv.read_text(encoding="utf-8-sig")  # BOM so Excel reads the accents
+    assert text.startswith("data;regime;regime_do_dia_sem_confirmacao;dias_desde_confirmacao")
+    assert ";;" not in text.splitlines()[1]  # warm-up days without a regime are left out
+    assert "Todos os dias" in out.output

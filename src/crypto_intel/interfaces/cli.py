@@ -104,7 +104,7 @@ from crypto_intel.data.universe import (
 )
 from crypto_intel.features.engine import FEATURES, FeatureEngine, FeatureRow
 from crypto_intel.intelligence.regimes import RegimeRow, regime_rows, spells, transition_matrix
-from crypto_intel.intelligence.scores import DimensionScore, ScoreParams, score_rows
+from crypto_intel.intelligence.scores import DimensionScore, ScoreParams, ScoreRow, score_rows
 from crypto_intel.intelligence.snapshot import (
     MarketStateSnapshot,
     SnapshotMismatchError,
@@ -2320,6 +2320,13 @@ def _forward_30d(feats: list[FeatureRow]) -> list[float | None]:
     return out
 
 
+def _after_text(after: list[float], cases: int, few: int) -> str:
+    if not after:
+        return "-"
+    text = pt(100 * sum(after) / len(after), 1) + "%"
+    return text + (" (poucos casos)" if cases < few else "")
+
+
 def _print_regimes(pair: str, regs: list[RegimeRow], fwd: list[float | None]) -> None:
     labelled = [i for i, r in enumerate(regs) if r.regime is not None]
     typer.echo("")
@@ -2328,8 +2335,13 @@ def _print_regimes(pair: str, regs: list[RegimeRow], fwd: list[float | None]) ->
         return
     first, last = regs[labelled[0]], regs[-1]
     now = REGIME_LABELS[last.regime] if last.regime else "n/d"
+    since = (
+        "confirmado hoje (3 dias seguidos)"
+        if last.days_in_regime == 1
+        else f"há {last.days_in_regime} dias desde a confirmação"
+    )
     typer.echo(
-        f"{pair}: regime em {last.open_time:%Y-%m-%d}: {now} há {last.days_in_regime} dia(s)"
+        f"{pair}: regime em {last.open_time:%Y-%m-%d}: {now}, {since}"
         + (
             f" (hoje, sozinho, o dia seria: {REGIME_LABELS[last.raw]})"
             if last.raw and last.raw != last.regime
@@ -2344,6 +2356,7 @@ def _print_regimes(pair: str, regs: list[RegimeRow], fwd: list[float | None]) ->
         f"  {'Regime':<14}{'Dias':>6}{'% tempo':>9}{'Vezes':>7}{'Dura (média)':>14}"
         f"{'Fica amanhã':>13}{'Preço 30d depois (média)':>27}"
     )
+    few = 5
     total = len(labelled)
     for code, label in REGIME_LABELS.items():
         idx = [i for i in labelled if seq[i] == code]
@@ -2354,8 +2367,13 @@ def _print_regimes(pair: str, regs: list[RegimeRow], fwd: list[float | None]) ->
             f"  {label:<14}{len(idx):>6}{pt(100 * len(idx) / total, 0) + '%':>9}{len(mine):>7}"
             + f"{(pt(sum(mine) / len(mine), 0) + ' dias') if mine else '-':>14}"
             + f"{(pt(100 * stay, 0) + '%') if mine else '-':>13}"
-            + f"{(pt(100 * sum(after) / len(after), 1) + '%') if after else '-':>27}"
+            + f"{_after_text(after, len(mine), few):>27}"
         )
+    every = [x for i in labelled if (x := fwd[i]) is not None]
+    typer.echo(
+        f"  {'Todos os dias':<14}{total:>6}{'100%':>9}{'':>7}{'':>14}{'':>13}"
+        f"{_after_text(every, few, few):>27}"
+    )
     moves: dict[str, dict[str, int]] = {}
     for (a, _, _), (b, _, _) in itertools.pairwise(runs):
         moves.setdefault(a, {}).setdefault(b, 0)
@@ -2392,30 +2410,47 @@ def research_regimes(
         feats = [history[i] for i in idx]
         _print_regimes(pair, mine, _forward_30d(feats))
         if save and mine:
+            keep = [(r, scored[i]) for r, i in zip(mine, idx, strict=True) if r.regime]
+
+            def note(sr: ScoreRow, dim: str) -> float | None:
+                d = sr.dimensions[dim]
+                return None if d is None else round(d.score, 1)
+
             frame = pl.DataFrame(
                 {
-                    "date": [f"{r.open_time:%Y-%m-%d}" for r in mine],
-                    "regime": [r.regime for r in mine],
-                    "raw_regime": [r.raw for r in mine],
-                    "days_in_regime": [r.days_in_regime for r in mine],
-                    "trend_score": [
-                        None if (d := scored[i].dimensions["trend"]) is None else d.score
-                        for i in idx
+                    "data": [f"{r.open_time:%Y-%m-%d}" for r, _ in keep],
+                    "regime": [REGIME_LABELS[r.regime or ""] for r, _ in keep],
+                    "regime_do_dia_sem_confirmacao": [
+                        REGIME_LABELS[r.raw] if r.raw else "" for r, _ in keep
                     ],
-                    "volatility_score": [
-                        None if (d := scored[i].dimensions["volatility"]) is None else d.score
-                        for i in idx
-                    ],
+                    "dias_desde_confirmacao": [r.days_in_regime for r, _ in keep],
+                    "nota_tendencia": [note(sr, "trend") for _, sr in keep],
+                    "nota_volatilidade": [note(sr, "volatility") for _, sr in keep],
+                    "nota_pressao_compradora": [note(sr, "buy_pressure") for _, sr in keep],
                 }
             )
             out = data_dir() / "research" / "regimes" / f"{pair}_1d.csv"
-            atomic_write(out, lambda tmp, f=frame: f.write_csv(tmp))
-            typer.echo(f"  Tabela por data salva em {out}")
+            atomic_write(
+                out,
+                lambda tmp, f=frame: f.write_csv(
+                    tmp, separator=";", decimal_comma=True, include_bom=True
+                ),
+            )
+            typer.echo(
+                f"  Tabela por data salva em {out} (separada por ponto e vírgula, abre no"
+                " Excel; começa no primeiro dia com regime)"
+            )
     typer.echo("")
     typer.echo(
         "Fica amanhã = chance de o regime continuar no dia seguinte. Preço 30d depois ="
         " variação média do preço nos 30 dias após os dias daquele regime: descreve o"
-        " passado, não é previsão."
+        " passado, não é previsão. Compare com a linha Todos os dias: num período em que o"
+        " preço subiu muito, quase todo regime tem média positiva."
+    )
+    typer.echo(
+        "Os números usam só o histórico até a data escolhida, por isso mudam com --date."
+        " Capitulação quase sempre vira Baixa porque, depois da queda violenta, a tendência"
+        " continua negativa; a recuperação, quando vem, aparece depois como Lateral."
     )
 
 
