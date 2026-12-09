@@ -2737,9 +2737,9 @@ def _job_store(retry_later: bool = True) -> PostgresJobRuns | None:
         return None
     try:
         store.recent(1)
-    except psycopg.Error as exc:
+    except psycopg.Error:
         typer.echo(
-            f"Aviso: banco desligado ({type(exc).__name__}); as execuções não serão registradas"
+            "Aviso: banco desligado; as execuções não serão registradas"
             f"{' até ele voltar' if retry_later else ''}. Para ligar: docker compose up -d postgres"
         )
         return store if retry_later else None
@@ -2755,9 +2755,7 @@ def jobs(limit: int = typer.Option(10, "--ultimas", help="Quantas execuções mo
         typer.echo(f"ERRO: {exc}. Copie .env.example para .env.")
         raise typer.Exit(code=1) from exc
     except psycopg.Error as exc:
-        typer.echo(
-            f"ERRO: banco desligado ({type(exc).__name__}). Rode: docker compose up -d postgres"
-        )
+        typer.echo("ERRO: banco desligado. Rode: docker compose up -d postgres")
         raise typer.Exit(code=1) from exc
     if not runs:
         typer.echo("Nenhuma execução registrada ainda. Rode `ci scheduler` e espere as 08:00.")
