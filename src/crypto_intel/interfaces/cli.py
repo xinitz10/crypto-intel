@@ -103,6 +103,13 @@ from crypto_intel.data.universe import (
 )
 from crypto_intel.features.engine import FEATURES, FeatureEngine, FeatureRow
 from crypto_intel.intelligence.scores import DimensionScore, ScoreParams, score_rows
+from crypto_intel.intelligence.snapshot import (
+    MarketStateSnapshot,
+    SnapshotMismatchError,
+    build_snapshot,
+    save_snapshot,
+    with_chain,
+)
 from crypto_intel.portfolio.sizing import SizingConfig, SizingError, size_signal
 from crypto_intel.reporting.html_report import (
     Fingerprints,
@@ -2284,4 +2291,91 @@ def research_scores(
         "A nota diz se o valor está alto ou baixo para o próprio ativo, não em absoluto: compras"
         " a mercado de 51% do volume são quase neutras, mas podem ganhar nota alta se esse"
         " ativo costuma ficar em 49%."
+    )
+
+
+def _snapshot_days(start: datetime, stop: datetime) -> list[datetime]:
+    return [start + timedelta(days=k) for k in range((stop - start).days + 1)]
+
+
+@research_app.command("snapshot")
+def research_snapshot(
+    day: str = typer.Option("", "--date", help="Data AAAA-MM-DD (padrão: o último dia guardado)"),
+    until: str = typer.Option("", "--ate", help="Última data de um intervalo (com --salvar)"),
+    symbols: str = typer.Option("BTCUSDT,ETHUSDT", help="Pares separados por vírgula"),
+    save: bool = typer.Option(False, "--salvar", help="Gravar em data/intelligence/snapshots"),
+) -> None:
+    """Retrato do mercado num dia: notas por ativo e do mercado, reconstruível byte a byte."""
+    if until and not (day and save):
+        typer.echo("ERRO: --ate só vale junto com --date e --salvar.")
+        raise typer.Exit(code=1)
+    _, _, history = _feature_history(until or day, symbols)
+    params = ScoreParams()
+    rows = with_chain(history, score_rows(history, params))
+    closes: dict[str, datetime] = {}
+    for f in history:  # as_of of a day = when its last daily candle became available
+        key = f"{f.open_time:%Y-%m-%d}"
+        closes[key] = max(closes.get(key, f.available_time), f.available_time)
+    if not closes:
+        typer.echo("ERRO: nenhum dado para esses pares.")
+        raise typer.Exit(code=1)
+    first = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=UTC) if day else None
+    last = datetime.strptime(max(closes), "%Y-%m-%d").replace(tzinfo=UTC)
+    days = _snapshot_days(first, last) if (first and until) else [first or last]
+    wanted = [d for d in days if f"{d:%Y-%m-%d}" in closes]
+    if not wanted:
+        typer.echo("ERRO: nenhuma vela diária guardada nessa data.")
+        raise typer.Exit(code=1)
+    snaps = [
+        build_snapshot(rows, closes[k], "1d", 86_400, params, k)
+        for k in (f"{d:%Y-%m-%d}" for d in wanted)
+    ]
+    if len(snaps) == 1:
+        _print_snapshot(snaps[0])
+    if save:
+        root = data_dir()
+        created = same = 0
+        for snap in snaps:
+            try:
+                _, new_file = save_snapshot(snap, root)
+            except SnapshotMismatchError as exc:
+                typer.echo(
+                    f"ATENÇÃO: o retrato salvo de {snap.day} é DIFERENTE do"
+                    f" reconstruído agora; não sobrescrevi ({exc})."
+                    " Isso acontece se os dados ou o método mudaram."
+                )
+                raise typer.Exit(code=1) from exc
+            created += new_file
+            same += not new_file
+        typer.echo(
+            f"Salvos {created} retrato(s) novo(s); {same} já existiam e são idênticos byte a"
+            f" byte ao reconstruído agora. Pasta: {root / 'intelligence' / 'snapshots' / '1d'}"
+        )
+
+
+def _print_snapshot(snap: MarketStateSnapshot) -> None:
+    data = snap.payload
+    typer.echo(
+        f"Retrato do mercado do dia {snap.day} (velas diárias), com o que se sabia em"
+        f" {snap.as_of:%Y-%m-%d %H:%M} UTC"
+    )
+    names = [a["instrument"].split(":")[1] for a in data["assets"]]
+    typer.echo(f"{'':<40}" + "".join(f"{n:>20}" for n in [*names, "Mercado"]))
+    for name, label in DIMENSION_LABELS.items():
+        cells = [a["dimensions"][name] for a in data["assets"]] + [data["market"][name]]
+        typer.echo(
+            f"{label:<40}"
+            + "".join(
+                f"{'n/d' if c is None else f'{c["score"]:+.0f}, conf. {c["confidence_label"]}':>20}"
+                for c in cells
+            )
+        )
+    stale = [n for n, a in zip(names, data["assets"], strict=True) if a["stale"]]
+    if stale:
+        typer.echo(f"Sem vela nesse dia (fora do Mercado): {', '.join(stale)}")
+    typer.echo("Mercado = média simples dos ativos (regra prática, não validada).")
+    typer.echo(f"Impressão digital do retrato (SHA-256): {snap.sha256}")
+    typer.echo(
+        f"Método {data['method_hash']} · dados {data['inputs_hash'][:16]} ·"
+        f" formato v{data['schema_version']}"
     )
