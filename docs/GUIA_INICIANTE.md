@@ -233,6 +233,13 @@ uv run ci research scores --date 2026-11-30 --historico 5
 ```
 Cada nota compara o dia com até 4 anos anteriores do mesmo ativo, sem olhar o futuro. Mostra também os indicadores que mais pesaram e, com `--historico N`, as notas dos N dias anteriores.
 
+Retrato do mercado de um dia (e gravação de vários dias):
+```bash
+uv run ci research snapshot --date 2026-11-30
+uv run ci research snapshot --date 2026-11-01 --ate 2026-11-30 --salvar
+```
+O primeiro mostra as notas de cada ativo e do mercado e a impressão digital (SHA-256) do retrato. O segundo grava um arquivo por dia em `data/intelligence/snapshots/v2/1d/`. Rodar de novo não sobrescreve nada: confere se o retrato refeito é idêntico ao gravado e avisa se for diferente.
+
 Registro de experimentos:
 ```bash
 uv run ci research registry
@@ -326,6 +333,7 @@ Mostra as taxas em uso, um exemplo de custo/risco e compara o custo estimado com
 | Volatilidade Parkinson / Garman-Klass | Jeitos de medir a agitação do preço usando também a máxima e a mínima do dia (e a abertura), não só o fechamento. Costumam ser mais precisos com poucos dados. |
 | Percentil | Posição de um valor numa lista ordenada. "Percentil 90" = maior que 90% dos valores comparados. As notas do sistema usam percentis calculados só com os dias anteriores. |
 | Nota por dimensão (score) | Resumo de -100 a +100 de um aspecto do mercado (tendência, volatilidade, pressão compradora), comparando hoje com o próprio passado do ativo. 0 = normal; perto de +100 ou -100 = extremo. Não é previsão: descreve o momento. |
+| Retrato do mercado (snapshot) | Arquivo com tudo o que o sistema sabia do mercado num dia: indicadores e notas de cada ativo e a média do mercado. Refeito para uma data passada, sai idêntico byte a byte; se sair diferente, os dados ou o método mudaram. |
 | DCA | Aportar um valor fixo em datas fixas (ex.: todo mês), sem tentar acertar o melhor momento. |
 | Rebalancear | Voltar a carteira para as proporções combinadas (ex.: 50/50), vendendo o que subiu demais e comprando o que ficou para trás. |
 | Ordem a mercado / limitada | A mercado executa na hora, pelo melhor preço disponível (paga spread e slippage). Limitada fica esperando no livro até alguém aceitar o seu preço; pode nunca executar. |
