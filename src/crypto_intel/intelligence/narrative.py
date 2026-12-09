@@ -176,7 +176,7 @@ def _low_reasons(dims: dict[str, Any]) -> list[str]:
         )
     if any(p["features"] == 1 for p in parts):
         out.append("a pressão compradora usa um indicador só")
-    if any(p["agreement"] < 0.7 for p in parts):
+    if any(p["features"] > 1 and p["agreement"] < 0.7 for p in parts):
         out.append("indicadores da mesma dimensão apontam para lados diferentes")
     if any(p["coverage"] < 1 for p in parts):
         out.append("faltam alguns indicadores")

@@ -141,7 +141,15 @@ def test_price_moves_are_merged_and_low_confidence_explained() -> None:
     assert "só 650 dias anteriores para comparar (o ideal são 1460" in text
     assert "um indicador só" in text  # buy pressure is "média" with one feature
     assert "dias anteriores para comparar" not in explain_asset(asset())
-    a["dimensions"]["trend"] = dim(10.0, [("ret_7d", 5.0, 0.01)], "média", agreement=0.3)
+    # buy pressure has one feature: its fixed 0.5 agreement is not "disagreement"
+    single = asset()
+    single["dimensions"]["buy_pressure"] = dim(
+        79.0, [("taker_buy7", 79.0, 0.507)], "média", agreement=0.5
+    )
+    assert "lados diferentes" not in explain_asset(single)
+    a["dimensions"]["trend"] = dim(
+        10.0, [("ret_7d", 60.0, 0.01), ("ret_30d", -40.0, -0.02)], "média", agreement=0.3
+    )
     assert "apontam para lados diferentes" in explain_asset(a)
 
 
