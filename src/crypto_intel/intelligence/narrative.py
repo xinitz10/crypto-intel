@@ -45,14 +45,10 @@ DIMENSION_NAME = {
 
 VOL_NAME = {
     "vol_cc30": "pelos fechamentos",
-    "vol_park30": "pela máxima e mínima",
-    "vol_gk30": "Garman-Klass",
+    "vol_park30": "pela máxima e mínima do dia",
+    "vol_gk30": "pelas oscilações dentro do dia",
 }
 
-LOW_CONFIDENCE = (
-    "Confiança baixa costuma vir de pouco histórico para comparar (menos de 4 anos),"
-    " de indicadores apontando para lados diferentes ou de um indicador só."
-)
 
 DISCLAIMER = "Isto descreve o momento com base no passado; não é recomendação de compra ou venda."
 
@@ -91,10 +87,12 @@ def describe_dimension(name: str, score: float) -> str:
 
 
 def _buy_clause(value: float) -> str:
-    text = f"{_pct(value)} do volume dos últimos 7 dias foi compra a mercado"
-    if abs(value - 0.5) < 0.03:
-        text += " (em valor absoluto, quase equilíbrio: a nota compara com o normal do ativo)"
-    return text
+    return f"{_pct(value)} do volume dos últimos 7 dias foi compra a mercado"
+
+
+BALANCE_NOTE = (
+    " (na prática, quase metade compras e metade vendas; a nota compara com o normal deste ativo)"
+)
 
 
 def describe_feature(feature: str, value: float | None) -> str | None:  # noqa: PLR0911
@@ -141,6 +139,9 @@ def _factors(dim: dict[str, Any], limit: int = 2) -> list[str]:
                 continue
             seen_vol = True
         text = describe_feature(c["feature"], c["value"])
+        near_balance = abs(c["value"] - 0.5) < 0.03
+        if text and c["feature"] == "taker_buy7" and abs(c["score"]) >= 50 and near_balance:
+            text += BALANCE_NOTE
         if text:
             out.append(text)
         if len(out) == limit:
@@ -152,11 +153,34 @@ def _merge_price_moves(parts: list[str]) -> list[str]:
     """'o preço subiu 5% em 7 dias' + 'o preço subiu 9% em 30 dias' -> one clause."""
     if len(parts) == 2:
         a, b = parts
-        for verb in ("subiu", "caiu"):
+        for verb in ("subiu", "caiu", "está"):
             head = f"o preço {verb} "
             if a.startswith(head) and b.startswith(head):
                 return [a + " e " + b[len(head) :]]
     return parts
+
+
+def _low_reasons(dims: dict[str, Any]) -> list[str]:
+    """Specific reasons, from the stored confidence parts, for dimensions below 'alta'."""
+    out: list[str] = []
+    short = [d for d in dims.values() if d is not None and d["confidence_label"] != "alta"]
+    if not short:
+        return out
+    parts = [d["confidence_parts"] for d in short if "confidence_parts" in d]
+    hist = [p for p in parts if p["history"] < 0.75 * p["window"]]
+    if hist:
+        p = min(hist, key=lambda x: x["history"])
+        out.append(
+            f"só {p['history']} dias anteriores para comparar (o ideal são {p['window']},"
+            " cerca de 4 anos)"
+        )
+    if any(p["features"] == 1 for p in parts):
+        out.append("a pressão compradora usa um indicador só")
+    if any(p["agreement"] < 0.7 for p in parts):
+        out.append("indicadores da mesma dimensão apontam para lados diferentes")
+    if any(p["coverage"] < 1 for p in parts):
+        out.append("faltam alguns indicadores")
+    return out
 
 
 def _join(parts: list[str]) -> str:
@@ -209,8 +233,9 @@ def explain_asset(asset: dict[str, Any]) -> str:
             + "; ".join(f"{lvl} para {_join(names)}" for lvl, names in confs.items())
             + "."
         )
-        if "baixa" in confs:
-            lines.append(LOW_CONFIDENCE)
+        reasons = _low_reasons(asset["dimensions"])
+        if reasons:
+            lines.append(f"Por que a confiança não é alta: {_join(reasons)}.")
     return " ".join(lines)
 
 

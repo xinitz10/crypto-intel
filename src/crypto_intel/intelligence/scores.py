@@ -75,6 +75,9 @@ class DimensionScore:
     score: float  # -100..+100
     confidence: float  # 0..1, heuristic
     contributors: tuple[tuple[str, float], ...]  # (feature, signed score), strongest first
+    history: int = 0  # past values behind the scores (the shortest among the features)
+    coverage: float = 1.0  # share of the dimension's features available
+    agreement: float = 1.0  # 1 = all features say the same thing
 
     @property
     def confidence_label(self) -> str:
@@ -132,7 +135,9 @@ def _dimension(
     spread = sum(abs(v - score) for _, v in signed) / len(signed)
     agreement = max(0.0, 1.0 - spread / 100.0) if len(feats) > 1 else SINGLE_AGREEMENT
     contributors = tuple(sorted(signed, key=lambda fv: (-abs(fv[1]), fv[0])))
-    return DimensionScore(score, coverage * depth_factor * agreement, contributors)
+    return DimensionScore(
+        score, coverage * depth_factor * agreement, contributors, hist, coverage, agreement
+    )
 
 
 class ScoreEngine:

@@ -35,7 +35,7 @@ from crypto_intel.intelligence.narrative import explain_asset, explain_market
 from crypto_intel.intelligence.regimes import RegimeParams, RegimeRow
 from crypto_intel.intelligence.scores import DIMENSIONS, ScoreParams, ScoreRow, confidence_label
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 DECIMALS = 8
 
 
@@ -91,7 +91,9 @@ class MarketStateSnapshot:
         return hashlib.sha256(self.to_bytes()).hexdigest()
 
 
-def _asset(feat: FeatureRow, score: ScoreRow, reg: RegimeRow | None, stale: bool) -> dict[str, Any]:
+def _asset(
+    feat: FeatureRow, score: ScoreRow, reg: RegimeRow | None, stale: bool, window: int
+) -> dict[str, Any]:
     dims: dict[str, Any] = {}
     for name, d in score.dimensions.items():
         dims[name] = (
@@ -101,6 +103,13 @@ def _asset(feat: FeatureRow, score: ScoreRow, reg: RegimeRow | None, stale: bool
                 "score": _r(d.score),
                 "confidence": _r(d.confidence),
                 "confidence_label": d.confidence_label,
+                "confidence_parts": {
+                    "history": d.history,
+                    "window": window,
+                    "coverage": _r(d.coverage),
+                    "agreement": _r(d.agreement),
+                    "features": len(DIMENSIONS[name]),
+                },
                 "contributors": [
                     {"feature": f, "score": _r(v), "value": _r(feat.values[f])}
                     for f, v in d.contributors
@@ -165,7 +174,7 @@ def build_snapshot(
         last[feat.instrument] = (feat, score, reg)
         digest = chain
     assets = [
-        _asset(f, s, g, (as_of - f.available_time).total_seconds() >= bar_seconds)
+        _asset(f, s, g, (as_of - f.available_time).total_seconds() >= bar_seconds, params.window)
         for f, s, g in (last[k] for k in sorted(last))
     ]
     payload = {
