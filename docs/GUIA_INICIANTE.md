@@ -247,6 +247,13 @@ uv run ci ui
 ```
 Depois abra http://127.0.0.1:8501 no navegador do Windows (Chrome, Edge…) e digite a senha. A senha vale só para aquele terminal: ao fechar o terminal, é preciso rodar o `export` de novo. Ao recarregar a página (F5), o painel pede a senha outra vez; é normal. O painel só mostra dados; não envia ordens. Se a seção "Saúde dos dados" disser "atrasado", o próprio painel mostra os comandos de download para copiar; depois de rodar, clique em "Recarregar dados". Para fechar o painel, aperte Ctrl+C no terminal.
 
+Relatório diário (resumo do mercado em português):
+```bash
+uv run ci report daily        # gera agora: baixa as velas novas e escreve o relatório
+uv run ci scheduler           # deixa rodando: gera sozinho todo dia às 08:00 (Brasília)
+```
+O relatório fica em `data/reports/daily/AAAA-MM-DD.md` (abre em qualquer editor de texto; no VS Code, Ctrl+Shift+V mostra formatado). O agendador só funciona enquanto aquele terminal do Ubuntu estiver aberto e o PC ligado. Se o PC estiver dormindo às 08:00, ele gera ao acordar (até 1 hora depois). Se o PC estava desligado, basta abrir o terminal e rodar `uv run ci scheduler` de novo: passando das 08:00 sem o relatório do dia, ele gera na hora. Para parar, Ctrl+C. O título do relatório traz duas datas: o dia em que foi gerado e o último dia de mercado fechado (o de ontem).
+
 Regimes de mercado (o "clima" de cada dia) e como eles se sucedem:
 ```bash
 uv run ci research regimes --salvar
@@ -350,6 +357,7 @@ Mostra as taxas em uso, um exemplo de custo/risco e compara o custo estimado com
 | Regime de mercado | Rótulo simples para o "clima" do mercado num período: alta calma, alta agitada, lateral, baixa, capitulação (queda violenta) ou euforia (alta esticada e rápida). Serve para cada estratégia dizer em que clima pode operar. |
 | Matriz de transição | Tabela que mostra, para cada regime, com que frequência o mercado continua nele no dia seguinte ou passa para outro. |
 | Painel (dashboard) | Página no navegador que junta as informações do sistema em gráficos e tabelas. O nosso roda só no seu computador (endereço 127.0.0.1, que ninguém de fora acessa). |
+| Agendador | Programa que fica rodando e executa tarefas em horários marcados, como o relatório das 08:00. |
 | DCA | Aportar um valor fixo em datas fixas (ex.: todo mês), sem tentar acertar o melhor momento. |
 | Rebalancear | Voltar a carteira para as proporções combinadas (ex.: 50/50), vendendo o que subiu demais e comprando o que ficou para trás. |
 | Ordem a mercado / limitada | A mercado executa na hora, pelo melhor preço disponível (paga spread e slippage). Limitada fica esperando no livro até alguém aceitar o seu preço; pode nunca executar. |

@@ -103,7 +103,7 @@ Critérios de aceite cumpridos: mais de 3 anos de candles diários e de 1h para 
 4. ✅ Relatório de qualidade.
 5. ✅ WebSockets e reparo de gaps (gravação contínua de 72 h pendente).
 
-## Fase 2 — Backtest e baselines (em andamento)
+## Fase 2 — Backtest e baselines — concluída (2026-12-09)
 
 ### Entrega 1 — base do simulador (2026-12-08)
 | Tarefa | Status | Evidência |
@@ -179,31 +179,31 @@ Demonstração: `ci backtest leakage` testa a demonstração e os três benchmar
 ### Entrega 12 — estratégia M1, seguir tendência (2026-12-08)
 | Tarefa | Status | Evidência |
 |---|---|---|
-| F2.16 M1 | ✅ (aguarda rodada com dados reais) | Ficha escrita antes de qualquer teste: `docs/strategy_cards/M1_trend.md` (regras, parâmetros fixos, critérios de abandono). `strategies/medium/m1_trend.py`: velas diárias de BTC e ETH; fica comprada quando a média dos sinais de tendência de 20, 60 e 120 dias é positiva; saída de proteção em fechamento − 3×ATR(20). `backtest/strategy_runner.py` liga a cadeia inteira: sinal → tamanho (vol alvo, faixa de 25%) → risco (veto) → ordem → simulador → razão contábil. Testes com preços sintéticos: compra na alta e zera na queda, todo trade respeita o risco por operação, passa no teste anti-vazamento |
+| F2.16 M1 | ✅ (rodada com dados reais no PC do Fellipe: 4.256,45 USDT no período, anti-vazamento OK; não passou na validação: Deflated Sharpe 92% e PBO 85%) | Ficha escrita antes de qualquer teste: `docs/strategy_cards/M1_trend.md` (regras, parâmetros fixos, critérios de abandono). `strategies/medium/m1_trend.py`: velas diárias de BTC e ETH; fica comprada quando a média dos sinais de tendência de 20, 60 e 120 dias é positiva; saída de proteção em fechamento − 3×ATR(20). `backtest/strategy_runner.py` liga a cadeia inteira: sinal → tamanho (vol alvo, faixa de 25%) → risco (veto) → ordem → simulador → razão contábil. Testes com preços sintéticos: compra na alta e zera na queda, todo trade respeita o risco por operação, passa no teste anti-vazamento |
 Demonstração: `ci backtest strategy --strategy m1` (relatório HTML, registro de experimentos e comparação com os três benchmarks); `ci backtest leakage --cases m1`.
 
 ### Entrega 13 — triagem rápida (2026-12-08)
 | Tarefa | Status | Evidência |
 |---|---|---|
-| F2.15 screening vetorizado | ✅ (aguarda rodada com dados reais) | `backtest/screening.py`: sinais da M1 calculados para o período inteiro com Polars, e um resultado aproximado (peso igual por par, custo fixo por troca). Teste de paridade: os sinais da triagem e os da estratégia do simulador são comparados um a um (direção, saída de proteção, horário); diferença = 0 em dados sintéticos de tendência e em 3 caminhos aleatórios, com dois conjuntos de parâmetros; um erro de uma vela na janela é pego |
+| F2.15 screening vetorizado | ✅ (dados reais: 3.022 sinais idênticos ao simulador) | `backtest/screening.py`: sinais da M1 calculados para o período inteiro com Polars, e um resultado aproximado (peso igual por par, custo fixo por troca). Teste de paridade: os sinais da triagem e os da estratégia do simulador são comparados um a um (direção, saída de proteção, horário); diferença = 0 em dados sintéticos de tendência e em 3 caminhos aleatórios, com dois conjuntos de parâmetros; um erro de uma vela na janela é pego |
 Demonstração: `ci research screen` (confere a paridade com dados reais e compara variações de janelas; cada variação entra no registro de experimentos).
 
 ### Entrega 14 — ferramentas de validação (2026-12-08)
 | Tarefa | Status | Evidência |
 |---|---|---|
-| F2.18 validação | ✅ (aguarda rodada com dados reais) | `backtest/validation.py`: walk-forward (rolante e ancorado), Purged K-Fold com embargo, CPCV (combinações e número de caminhos), PBO por CSCV, Deflated Sharpe (Bailey & López de Prado 2014), Monte Carlo em blocos. Testes com respostas conhecidas: ruído puro dá PBO ≈ 50%, uma variação com vantagem real dá PBO < 10%; o máximo esperado de 1.000 Sharpes nulos ≈ 3,26 (valor do artigo); a purga remove exatamente as amostras vizinhas ao teste |
+| F2.18 validação | ✅ (aplicada à M1 com dados reais; ver F2.16) | `backtest/validation.py`: walk-forward (rolante e ancorado), Purged K-Fold com embargo, CPCV (combinações e número de caminhos), PBO por CSCV, Deflated Sharpe (Bailey & López de Prado 2014), Monte Carlo em blocos. Testes com respostas conhecidas: ruído puro dá PBO ≈ 50%, uma variação com vantagem real dá PBO < 10%; o máximo esperado de 1.000 Sharpes nulos ≈ 3,26 (valor do artigo); a purga remove exatamente as amostras vizinhas ao teste |
 Demonstração: `ci research validate` aplica as quatro medidas à M1 (as tentativas vêm do registro de experimentos).
 
 ### Entrega 15 — estratégia C1, rompimento de volatilidade (2026-12-08)
 | Tarefa | Status | Evidência |
 |---|---|---|
-| F2.17 C1 | ✅ (aguarda rodada com dados reais) | Ficha escrita antes de qualquer teste: `docs/strategy_cards/C1_breakout.md`. `strategies/short/c1_breakout.py`: velas de 4h; entra quando uma compressão (bandas de Bollinger estreitas) rompe para cima com volume ≥ 1,5× a média, compras a mercado > 55% e preço acima da média de 180 velas; saída móvel que só sobe e tempo máximo de 30 velas. O candle agora traz o volume comprado a mercado (`taker_buy_volume`). Testes com preços sintéticos: entra exatamente na vela do rompimento, não entra sem compradores nem sem compressão, a saída só sobe, passa na cadeia completa e no anti-vazamento |
+| F2.17 C1 | ✅ (rodada com dados reais: 4.103,78 USDT, CAGR 0,7%, Sharpe 0,52, 19 trades, anti-vazamento OK; validação estatística ainda não rodada) | Ficha escrita antes de qualquer teste: `docs/strategy_cards/C1_breakout.md`. `strategies/short/c1_breakout.py`: velas de 4h; entra quando uma compressão (bandas de Bollinger estreitas) rompe para cima com volume ≥ 1,5× a média, compras a mercado > 55% e preço acima da média de 180 velas; saída móvel que só sobe e tempo máximo de 30 velas. O candle agora traz o volume comprado a mercado (`taker_buy_volume`). Testes com preços sintéticos: entra exatamente na vela do rompimento, não entra sem compradores nem sem compressão, a saída só sobe, passa na cadeia completa e no anti-vazamento |
 Demonstração: `ci backtest strategy --strategy c1` e `ci backtest leakage --cases c1` (precisam das velas de 4h de BTC e ETH).
 
 ### Entrega 16 — estratégia L2, DCA inteligente (2026-12-09)
 | Tarefa | Status | Evidência |
 |---|---|---|
-| F2.19 L2 | ✅ (aguarda rodada com dados reais) | Ficha escrita antes de qualquer teste: `docs/strategy_cards/L2_smart_dca.md`. `backtest/l2_dca.py`: mesmos aportes mensais do DCA comum, mas compra 2× / 1,5× / 1× / 0,5× / nada conforme o Mayer Multiple (preço ÷ média de 200 dias) e vende 10% do BTC em euforia (≥ 2,4); o dinheiro não gasto espera na conta. Usa o mesmo simulador do benchmark (taxas, filtros, execução na abertura seguinte). Testes com preços sintéticos: compra 2× na queda, vende na euforia, mesmo total aportado que o DCA comum, custo médio menor, nunca gasta mais do que tem, passa no anti-vazamento. O relatório separa aporte de retorno (TWR e XIRR) |
+| F2.19 L2 | ✅ (rodada com dados reais: 1.162,27 vs. DCA 1.161,11 USDT; não passa no próprio critério; ideia v2 na ficha) | Ficha escrita antes de qualquer teste: `docs/strategy_cards/L2_smart_dca.md`. `backtest/l2_dca.py`: mesmos aportes mensais do DCA comum, mas compra 2× / 1,5× / 1× / 0,5× / nada conforme o Mayer Multiple (preço ÷ média de 200 dias) e vende 10% do BTC em euforia (≥ 2,4); o dinheiro não gasto espera na conta. Usa o mesmo simulador do benchmark (taxas, filtros, execução na abertura seguinte). Testes com preços sintéticos: compra 2× na queda, vende na euforia, mesmo total aportado que o DCA comum, custo médio menor, nunca gasta mais do que tem, passa no anti-vazamento. O relatório separa aporte de retorno (TWR e XIRR) |
 Demonstração: `ci backtest l2` (tabela mês a mês e comparação com o DCA comum) e `ci backtest leakage --cases l2`. MVRV-Z, realized price e sentimento ficam para a versão 2, quando houver fonte gratuita.
 
 ### Entrega 17 — revisão da ADR-0002 (2026-12-09)
@@ -211,7 +211,7 @@ Demonstração: `ci backtest l2` (tabela mês a mês e comparação com o DCA co
 |---|---|---|
 | F2.20 revisão da engine | ✅ aprovada por Fellipe em 2026-12-09 **[G]** | `docs/adr/0002-backtest-and-live-engine.md` §9: NautilusTrader 2.0 ainda em release candidate (rc10, 30/11/2026) com mudanças incompatíveis no adapter Binance a cada RC; núcleo da engine própria com ~750 linhas e 293 testes no projeto; 5 defeitos achados e corrigidos na Fase 2, todos na camada que seria nossa em qualquer opção. Proposta: manter a engine própria; reavaliar antes da Fase 4 |
 
-## Fase 3 — Inteligência v1
+## Fase 3 — Inteligência v1 — concluída (2026-12-09, ao juntar a entrega 7)
 
 ### Entrega 1 — motor de indicadores (2026-12-09)
 | Tarefa | Status | Evidência |
@@ -249,3 +249,25 @@ Demonstração: `ci research snapshot --date 2026-11-30`.
 | F3.06 Dashboard Streamlit v1 | ✅ | `interfaces/dashboard.py` + `dashboard_data.py`, aberto com `ci ui`: só em 127.0.0.1, com senha da variável `CI_UI_PASSWORD` (sem senha configurada, não abre: falha fechada; comparação em tempo constante). Só leitura. Mostra o retrato do mercado do dia escolhido (notas, confiança, textos; mesmo SHA-256 do `ci research snapshot`), preço em escala log com faixas coloridas por regime e os sinais de pesquisa da M1, as notas de tendência e volatilidade no tempo, e a saúde dos dados (última vela de cada ativo; atrasado após 48 h). Cores dos regimes conferidas para daltonismo. Testes: senha, dados do painel, página rodando sem navegador (AppTest) e o comando `ci ui` |
 Demonstração: `ci ui`.
 
+### Entrega 7 — relatório diário (2026-12-09)
+| Tarefa | Status | Evidência |
+|---|---|---|
+| F3.07 Relatório diário por template | ✅ parcial (agendador roda enquanto o terminal estiver aberto; serviço fixo no Docker fica para a Fase 4) | `reporting/daily.py`: página Markdown por dia com resumo do mercado, tabela por ativo (regime, notas e confiança), textos aprovados, o que mudou desde o dia anterior (regime e notas que andaram 20 pontos ou mais), saúde dos dados e o SHA-256 do retrato. `interfaces/scheduler.py` (APScheduler, ADR-0004): às 08:00 America/Sao_Paulo baixa as velas diárias novas de BTC e ETH, salva o retrato do dia (gravação única) e o relatório em `data/reports/daily/AAAA-MM-DD.md`; se o download falhar, o relatório sai mesmo assim e avisa que os dados estão atrasados; se o PC estiver dormindo às 08:00, roda ao acordar (até 1 h depois). Comandos `ci report daily` (agora) e `ci scheduler` (deixar rodando). Testes: conteúdo, mudanças entre dias, gravação, falha de download, horário de Brasília e virada de ano |
+Demonstração: `ci report daily`.
+
+
+## Portão da Fase 4 (conferir antes de começar)
+
+Itens adiados de fases anteriores; nenhum é exigido para pesquisar, mas todos antes de operar em paper 24/7:
+
+| Item | Situação | O que falta |
+|---|---|---|
+| F0.21 COMPLIANCE validado com contador | ⏳ | conversa do Fellipe com o contador |
+| F0.23 subconta Binance para isolar o capital | ⏳ | Fellipe criar a subconta |
+| F1.09 conector CCXT | ⏳ | hoje coberto pelo cliente próprio; decidir se ainda vale |
+| F1.12 gravação contínua 72 h | ⏳ | deixar rodando no PC ou na VPS |
+| F1.13 rotinas automáticas com `job_runs` no Postgres | 🟡 | agendador existe (F3.07); falta registrar execuções no Postgres |
+| F1.14 espaço em disco real vs. previsto | ⏳ | medir no PC |
+| F4.12 VPS para paper 24/7 **[$]** | ⏳ | só com aprovação de custo do Fellipe |
+| Validação estatística da C1 (e da L2 v2) | ⏳ | rodar `research validate` como na M1 |
+| Reavaliar ADR-0002 (engine própria vs. NautilusTrader) | ⏳ | combinado para antes da Fase 4 |
