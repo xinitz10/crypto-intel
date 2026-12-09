@@ -240,12 +240,12 @@ uv run ci research snapshot --date 2026-11-01 --ate 2026-11-30 --salvar
 ```
 O primeiro mostra as notas de cada ativo e do mercado, um texto explicando cada ativo em português e a impressão digital (SHA-256) do retrato. O segundo grava um arquivo por dia em `data/intelligence/snapshots/v4/1d/`. Rodar de novo não sobrescreve nada: confere se o retrato refeito é idêntico ao gravado e avisa se for diferente.
 
-Painel no navegador (só no seu computador, com senha):
-```powershell
-$env:CI_UI_PASSWORD = "escolha-uma-senha"
+Painel no navegador (só no seu computador, com senha). No terminal do Ubuntu:
+```bash
+export CI_UI_PASSWORD='escolha-uma-senha'
 uv run ci ui
 ```
-Abra http://127.0.0.1:8501 e digite a senha. A senha vale só para aquele terminal; ao fechar, precisa definir de novo. O painel só mostra dados; não envia ordens. Para fechar, aperte Ctrl+C no terminal.
+Depois abra http://127.0.0.1:8501 no navegador do Windows (Chrome, Edge…) e digite a senha. A senha vale só para aquele terminal: ao fechar o terminal, é preciso rodar o `export` de novo. Ao recarregar a página (F5), o painel pede a senha outra vez; é normal. O painel só mostra dados; não envia ordens. Se a seção "Saúde dos dados" disser "atrasado", o próprio painel mostra os comandos de download para copiar; depois de rodar, clique em "Recarregar dados". Para fechar o painel, aperte Ctrl+C no terminal.
 
 Regimes de mercado (o "clima" de cada dia) e como eles se sucedem:
 ```bash

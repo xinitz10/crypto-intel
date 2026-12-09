@@ -46,7 +46,7 @@ REGIME_COLORS = {
     "lateral": "#f2a600",
     "baixa": "#ec4647",
     "capitulação": "#6a4ce2",
-    "euforia": "#ee7fac",
+    "euforia": "#f47230",
 }
 
 
@@ -129,7 +129,7 @@ def _price_chart(
     )
     bands = (
         alt.Chart(spans)
-        .mark_rect(opacity=0.22)
+        .mark_rect(opacity=0.35)
         .encode(
             x="start:T",
             x2="end:T",
@@ -160,7 +160,7 @@ def _price_chart(
     )
     points = (
         alt.Chart(marks)
-        .mark_point(size=150, filled=True, stroke="#ffffff", strokeWidth=1.5, opacity=1)
+        .mark_point(size=60, filled=True, stroke="#ffffff", strokeWidth=1, opacity=0.9)
         .encode(
             x="date:T",
             y="close:Q",
@@ -178,7 +178,8 @@ def _price_chart(
             ],
         )
     )
-    return alt.layer(bands, line, points).properties(height=360).interactive(bind_y=False)
+    # no zoom on the mouse wheel: scrolling over the chart must scroll the page
+    return alt.layer(bands, line, points).properties(height=360)
 
 
 def _score_chart(data: MarketData, inst: str, start: datetime, end: datetime) -> alt.Chart:
@@ -251,7 +252,18 @@ def main() -> None:
         hide_index=True,
     )
     if (fresh["status"] != "em dia").any():
-        st.warning("Há ativo com dados atrasados: rode o download de velas para atualizar.")
+        days_seen = [d for d in fresh["ultima_vela"].to_list() if isinstance(d, str)]
+        last = min(days_seen) if days_seen else "2022-05-01"
+        now = SystemClock().now()
+        cmds = "\n".join(
+            f"uv run ci data download {sym} --interval 1d --start {last[:7]} --end {now:%Y-%m}"
+            for sym in SYMBOLS
+        )
+        st.warning(
+            "Há ativo com dados atrasados. Para atualizar, rode no terminal do Ubuntu e depois"
+            " clique em Recarregar dados:"
+        )
+        st.code(cmds, language="bash")
     st.caption(
         "Isto descreve o mercado com base no passado; não é recomendação de compra ou venda."
     )
