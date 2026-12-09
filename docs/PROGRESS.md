@@ -267,7 +267,7 @@ Itens adiados de fases anteriores; nenhum é exigido para pesquisar, mas todos a
 | F1.09 conector CCXT | ⏳ | hoje coberto pelo cliente próprio; decidir se ainda vale |
 | F1.12 gravação contínua 72 h | ⏳ | deixar rodando no PC ou na VPS |
 | F1.13 rotinas automáticas com `job_runs` no Postgres | ✅ (2026-12-09) | `data/job_runs.py`: cada execução do relatório (agendada ou manual) grava início, fim, ok/falhou e o motivo na tabela `job_runs`; falha vira log de erro (alerta; Telegram na Fase 4). Banco desligado não impede o relatório, só avisa. `ci jobs` lista as últimas. Testes com Postgres de verdade, também no CI do GitHub. Serviço fixo no Docker continua para a Fase 4 |
-| F1.14 espaço em disco real vs. previsto | ⏳ | medir no PC |
+| F1.14 espaço em disco real vs. previsto | ✅ (2026-12-09) | tabela em `docs/DATA_SOURCES.md` §4: 737 MB hoje; bytes por linha batem com a previsão, mas os brutos dobram o total. **Pendente do Fellipe:** o C: tem só 3,8 GB livres, pouco para o 1m em massa e para a gravação de 72 h |
 | F4.12 VPS para paper 24/7 **[$]** | ⏳ | só com aprovação de custo do Fellipe |
 | Validação estatística da C1 (e da L2 v2) | ✅ C1 / ⏳ L2 v2 | C1 rodada com dados reais (2026-12-09): Deflated Sharpe 34,5%, PBO 88%, **não passa** nos critérios de abandono; fica fora do paper na versão 1. L2 v2 ainda não existe |
 | Reavaliar ADR-0002 (engine própria vs. NautilusTrader) | ⏳ | combinado para antes da Fase 4 |
