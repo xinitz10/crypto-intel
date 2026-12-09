@@ -205,3 +205,8 @@ Demonstração: `ci backtest strategy --strategy c1` e `ci backtest leakage --ca
 |---|---|---|
 | F2.19 L2 | ✅ (aguarda rodada com dados reais) | Ficha escrita antes de qualquer teste: `docs/strategy_cards/L2_smart_dca.md`. `backtest/l2_dca.py`: mesmos aportes mensais do DCA comum, mas compra 2× / 1,5× / 1× / 0,5× / nada conforme o Mayer Multiple (preço ÷ média de 200 dias) e vende 10% do BTC em euforia (≥ 2,4); o dinheiro não gasto espera na conta. Usa o mesmo simulador do benchmark (taxas, filtros, execução na abertura seguinte). Testes com preços sintéticos: compra 2× na queda, vende na euforia, mesmo total aportado que o DCA comum, custo médio menor, nunca gasta mais do que tem, passa no anti-vazamento. O relatório separa aporte de retorno (TWR e XIRR) |
 Demonstração: `ci backtest l2` (tabela mês a mês e comparação com o DCA comum) e `ci backtest leakage --cases l2`. MVRV-Z, realized price e sentimento ficam para a versão 2, quando houver fonte gratuita.
+
+### Entrega 17 — revisão da ADR-0002 (2026-12-09)
+| Tarefa | Status | Evidência |
+|---|---|---|
+| F2.20 revisão da engine | ✅ aguardando aprovação do Fellipe **[G]** | `docs/adr/0002-backtest-and-live-engine.md` §9: NautilusTrader 2.0 ainda em release candidate (rc10, 30/11/2026) com mudanças incompatíveis no adapter Binance a cada RC; núcleo da engine própria com ~750 linhas e 293 testes no projeto; 5 defeitos achados e corrigidos na Fase 2, todos na camada que seria nossa em qualquer opção. Proposta: manter a engine própria; reavaliar antes da Fase 4 |
