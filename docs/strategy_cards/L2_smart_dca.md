@@ -50,3 +50,8 @@ Com o **DCA comum** (mesmo aporte, mesmas datas): pelo **XIRR** (retorno por din
 
 ## Critérios de abandono (versão 1)
 Abandonar ou reformular se, fora da amostra e depois dos custos, o XIRR não superar o do DCA comum com o mesmo dinheiro aportado, ou se a vantagem vier de um único mês.
+
+## Resultado da versão 1 (2026-12-09, dados reais 2023-01 a 2026-11)
+- XIRR 7,6%, igual ao DCA comum (1.162,27 contra 1.161,11 USDT com 1.000 aportados). **Não passa** no critério de abandono.
+- Motivo estrutural, não falta de sinal: houve 14 meses "baratos" (1,5× ou 2×), mas cada mês só entra o aporte do mês, e só 2 meses "caros" (0,5×) guardaram caixa. Na prática quase todo mês comprou 1×. O Mayer nunca passou de 1,68, então a venda em euforia não foi testada.
+- Ideia para uma versão 2 (será uma nova tentativa no registro, decidida depois de ver este resultado, o que aumenta o risco de sobreajuste): comprar normalmente só uma parte do aporte (ex.: 2/3) e guardar o resto como reserva para os meses baratos.

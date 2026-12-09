@@ -139,6 +139,8 @@ def test_cli_l2(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     out = result.output
     assert "L2 (DCA inteligente)" in out and "DCA comum" in out
     assert "2,0x" in out  # the crash month
+    assert "Total comprado:" in out
+    assert "faltou caixa" in out
     assert "10% do BTC" in out  # the euphoria
     assert "tentativa nº 1 de 'l2-smart-dca'" in out
     leak = run_cli.invoke(

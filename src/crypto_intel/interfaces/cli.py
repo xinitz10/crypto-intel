@@ -1142,6 +1142,9 @@ def _save_flow_run(
                 + ("n/d" if money is None else f"{pt(money * 100, 1)}%"),
                 f"Taxas pagas: {pt(float(result.ledger.fees_quote))} USDT",
                 f"Giro (turnover): {pt(_turnover(result))} vezes o patrimônio por ano",
+                "Estratégia de aporte: só compra e guarda, por isso não há operações fechadas"
+                " (Trades = 0). O TWR mede cada dólar enquanto aplicado; o seu dinheiro rendeu"
+                " o XIRR acima.",
             ],
         ),
         data_dir() / "reports" / "backtests",
@@ -2028,7 +2031,19 @@ def backtest_l2(
         typer.echo("Rode antes: ci data download BTCUSDT --interval 1d (começando 7 meses antes)")
         raise typer.Exit(code=1) from exc
     _l2_report(res, dca)
-    params = {"estratégia": "l2-smart-dca v1", "início": start, "fim": end, "capital": capital}
+    params = {
+        "estratégia": "l2-smart-dca v1",
+        "par": "BTCUSDT",
+        "intervalo": "1d",
+        "início": start,
+        "fim": end,
+        "capital": capital,
+        "média": f"{params_l2.window} dias",
+        "faixas do Mayer": " / ".join(
+            f"< {pt(b, 1)}: {pt(float(m), 1)}x" for b, m in params_l2.bands
+        )
+        + " / acima: 0x e vende 10%",
+    }
     page, trials = _save_flow_run(
         "l2-smart-dca", "Estratégia L2 (DCA inteligente): BTCUSDT", params, res.result, source
     )
@@ -2040,14 +2055,29 @@ def backtest_l2(
 
 
 def _l2_report(res: L2Result, dca: BenchmarkResult) -> None:
-    typer.echo("Mês      Mayer  Compra   Aporte comprado  Venda")
+    bought: dict[tuple[int, int], Decimal] = {}
+    for f in res.result.fills:
+        if f.side is OrderSide.BUY:
+            key = (f.event_time.year, f.event_time.month)
+            bought[key] = bought.get(key, Decimal(0)) + f.notional
+    monthly = res.result.deposited / len(res.decisions) if res.decisions else Decimal(1)
+    typer.echo(
+        "Mês      Mayer   Regra  Comprado de fato  Efetivo  Venda"
+        "   (Efetivo = comprado ÷ aporte do mês; menor que a regra = faltou caixa)"
+    )
     for d in res.decisions:
-        mayer = "  n/d" if d.mayer is None else f"{pt(d.mayer, 2):>5}"
+        mayer = "   n/d" if d.mayer is None else f"{pt(d.mayer, 3):>6}"
         sell = f"{pt(float(d.sell_fraction) * 100, 0)}% do BTC" if d.sell_fraction else "-"
+        spent = bought.get((d.time.year, d.time.month), Decimal(0))
         typer.echo(
             f"{d.time:%Y-%m}  {mayer}  {pt(float(d.multiplier), 1) + 'x':>6}"
-            f"  {pt(float(d.buy_usdt)) + ' USDT':>15}  {sell}"
+            f"  {pt(float(spent)) + ' USDT':>16}  {pt(float(spent / monthly), 2) + 'x':>7}  {sell}"
         )
+    total = sum(bought.values(), Decimal(0))
+    typer.echo(
+        f"Total comprado: {pt(float(total))} USDT de {pt(float(res.result.deposited))} USDT"
+        " aportados (a diferença são as taxas e o que ficou em caixa)."
+    )
     typer.echo("")
     typer.echo(f"{'':<28}{'Aportado':>11}{'Final':>11}{'XIRR':>8}{'TWR ao ano':>12}{'Queda':>8}")
     for label, r in (("L2 (DCA inteligente)", res.result), ("DCA comum", dca)):
@@ -2058,6 +2088,14 @@ def _l2_report(res: L2Result, dca: BenchmarkResult) -> None:
             f"{'n/d' if money is None else pt(money * 100, 1) + '%':>8}"
             f"{pt(eq.cagr * 100, 1) + '%':>12}{pt(eq.max_drawdown.depth * 100, 1) + '%':>8}"
         )
+    typer.echo(
+        "O TWR mede cada dólar enquanto ficou aplicado (por isso parece alto); o seu dinheiro"
+        " rendeu o que mostra o XIRR e a diferença entre aportado e final."
+    )
+    typer.echo(
+        "Esta L2 não tem dinheiro extra: cada mês entra só o aporte do mês, então só consegue"
+        " comprar mais que 1x se meses caros tiverem guardado caixa antes."
+    )
     cash = res.result.ledger.cash
     typer.echo(
         f"Dinheiro ainda parado em USDT no fim (L2): {pt(float(cash))} USDT. XIRR = retorno por"
