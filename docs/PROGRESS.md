@@ -216,6 +216,12 @@ Demonstração: `ci backtest l2` (tabela mês a mês e comparação com o DCA co
 ### Entrega 1 — motor de indicadores (2026-12-09)
 | Tarefa | Status | Evidência |
 |---|---|---|
-| F3.01 FeatureEngine | ✅ parcial (aguarda rodada com dados reais) | `features/engine.py`: 16 indicadores por ativo calculados vela a vela (retornos de 1/7/30/90 dias, distância e inclinação das médias de 50 e 200, canal de Donchian, ADX, volatilidades close-to-close, Parkinson e Garman-Klass, ATR, largura das bandas de Bollinger e compressão, compras a mercado). `features_frame` calcula os mesmos números de forma vetorizada; teste de paridade com diferença zero em dados de tendência e caminho aleatório; teste anti-vazamento (calcular até um dia dá exatamente os mesmos números que calcular o histórico todo e cortar). Indicadores de derivativos (funding, OI) ficam para a próxima entrega, junto com os scores |
+| F3.01 FeatureEngine | ✅ (conferido com dados reais no PC do Fellipe) | `features/engine.py`: 16 indicadores por ativo calculados vela a vela (retornos de 1/7/30/90 dias, distância e inclinação das médias de 50 e 200, canal de Donchian, ADX, volatilidades close-to-close, Parkinson e Garman-Klass, ATR, largura das bandas de Bollinger e compressão, compras a mercado). `features_frame` calcula os mesmos números de forma vetorizada; teste de paridade com diferença zero em dados de tendência e caminho aleatório; teste anti-vazamento (calcular até um dia dá exatamente os mesmos números que calcular o histórico todo e cortar). Indicadores de derivativos (funding, OI) ficam para a próxima entrega, junto com os scores |
 Demonstração: `ci research features --date 2026-11-30`.
+
+### Entrega 2 — notas por dimensão (2026-12-09)
+| Tarefa | Status | Evidência |
+|---|---|---|
+| F3.02 Scores por dimensão | ✅ parcial (só dados de spot) | `intelligence/scores.py`: cada indicador vira um percentil calculado só com os valores **anteriores** do mesmo ativo (janela rolante de 1.460 dias, mínimo de 365), na escala -100..+100. Três dimensões: tendência (7 indicadores), volatilidade (5) e pressão compradora (1). Cada nota traz os indicadores que mais pesaram e uma confiança heurística (cobertura × profundidade do histórico × concordância entre indicadores), rotulada como regra prática. Testes: percentil igual ao cálculo por força bruta; mudar valores futuros não altera nenhuma nota passada; o valor do dia nunca entra na própria comparação; ativos normalizados separadamente; valores inválidos ignorados. Dimensão de alavancagem (funding, OI) fica para uma entrega própria, porque exige baixar dados de futuros |
+Demonstração: `ci research scores --date 2026-11-30 --historico 5`.
 

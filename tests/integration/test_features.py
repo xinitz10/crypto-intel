@@ -100,3 +100,25 @@ def test_cli_features(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     latest = run.invoke(cli.app, ["research", "features"])  # no date: the last stored day
     assert latest.exit_code == 0, latest.output
     assert f"BTCUSDT {START + timedelta(days=DAYS - 1):%Y-%m-%d}" in latest.output
+
+
+def test_cli_scores(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from typer.testing import CliRunner  # noqa: PLC0415
+
+    from crypto_intel.interfaces import cli  # noqa: PLC0415
+
+    from .test_m1 import ROOT  # noqa: PLC0415
+
+    monkeypatch.setenv("CI_DATA_DIR", str(tmp_path))
+    monkeypatch.chdir(ROOT)
+    run = CliRunner()
+    assert run.invoke(cli.app, ["research", "scores"]).exit_code == 1
+    setup_data(tmp_path)
+    early = run.invoke(cli.app, ["research", "scores", "--date", "2024-08-15"])
+    assert early.exit_code == 0, early.output
+    assert "n/d" in early.output  # less than a year of past values yet
+    latest = run.invoke(cli.app, ["research", "scores", "--historico", "3"])
+    assert latest.exit_code == 0, latest.output
+    assert "Principais fatores, BTCUSDT" in latest.output
+    assert "Notas dos últimos dias, ETHUSDT" in latest.output
+    assert "dos dias anteriores" in latest.output

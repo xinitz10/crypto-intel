@@ -102,6 +102,7 @@ from crypto_intel.data.universe import (
     suggest_renames,
 )
 from crypto_intel.features.engine import FEATURES, FeatureEngine, FeatureRow
+from crypto_intel.intelligence.scores import DimensionScore, ScoreParams, score_rows
 from crypto_intel.portfolio.sizing import SizingConfig, SizingError, size_signal
 from crypto_intel.reporting.html_report import (
     Fingerprints,
@@ -2126,12 +2127,8 @@ FEATURE_LABELS: dict[str, tuple[str, str]] = {
 }
 
 
-@research_app.command("features")
-def research_features(
-    day: str = typer.Option("", "--date", help="Data AAAA-MM-DD (padrão: o último dia guardado)"),
-    symbols: str = typer.Option("BTCUSDT,ETHUSDT", help="Pares separados por vírgula"),
-) -> None:
-    """Indicadores de cada ativo num dia (velas diárias), só com dados até aquele dia."""
+def _feature_history(day: str, symbols: str) -> tuple[list[str], list[str], list[FeatureRow]]:
+    """Every daily feature row up to ``day`` (default: the last stored day), in time order."""
     pairs = [p.strip().upper() for p in symbols.split(",") if p.strip()]
     insts = [instrument_id(EXCHANGE, p) for p in pairs]
     try:
@@ -2147,12 +2144,21 @@ def research_features(
     source = HistoricalBarSource(insts, BarInterval.D1, datetime(2010, 1, 1, tzinfo=UTC), end)
     try:
         engine = FeatureEngine()
-        last: dict[str, FeatureRow] = {}
-        for bar in source.events():
-            last[bar.instrument] = engine.on_bar(bar)
+        history = [engine.on_bar(bar) for bar in source.events()]
     except MissingDataError as exc:
         typer.echo(f"ERRO: {exc}.")
         raise typer.Exit(code=1) from exc
+    return pairs, insts, history
+
+
+@research_app.command("features")
+def research_features(
+    day: str = typer.Option("", "--date", help="Data AAAA-MM-DD (padrão: o último dia guardado)"),
+    symbols: str = typer.Option("BTCUSDT,ETHUSDT", help="Pares separados por vírgula"),
+) -> None:
+    """Indicadores de cada ativo num dia (velas diárias), só com dados até aquele dia."""
+    pairs, insts, history = _feature_history(day, symbols)
+    last = {r.instrument: r for r in history}
     rows = [last[i] for i in insts if i in last]
     typer.echo(
         "Indicadores no fechamento de "
@@ -2178,4 +2184,84 @@ def research_features(
         "Variação = mudança do preço no período. As três volatilidades diferem porque as de"
         " máx./mín. contam também a oscilação dentro do dia: dias agitados que fecham perto de"
         " onde abriram aumentam essas e não a de fechamentos."
+    )
+
+
+DIMENSION_LABELS: dict[str, str] = {
+    "trend": "Tendência (+ = alta, - = baixa)",
+    "volatility": "Volatilidade (+ = agitado, - = calmo)",
+    "buy_pressure": "Pressão compradora (+ = mais compras)",
+}
+
+
+def _score_cell(d: DimensionScore | None) -> str:
+    return "n/d" if d is None else f"{d.score:+.0f}, conf. {d.confidence_label}"
+
+
+@research_app.command("scores")
+def research_scores(
+    day: str = typer.Option("", "--date", help="Data AAAA-MM-DD (padrão: o último dia guardado)"),
+    symbols: str = typer.Option("BTCUSDT,ETHUSDT", help="Pares separados por vírgula"),
+    days: int = typer.Option(
+        0, "--historico", min=0, help="Mostrar também as notas dos N dias anteriores"
+    ),
+) -> None:
+    """Notas de -100 a +100 por dimensão num dia, comparando só com o passado de cada ativo."""
+    pairs, insts, history = _feature_history(day, symbols)
+    params = ScoreParams()
+    scored = score_rows(history, params)
+    last = {r.instrument: r for r in scored}
+    rows = [last[i] for i in insts if i in last]
+    if not rows:
+        typer.echo("ERRO: nenhum dado para esses pares.")
+        raise typer.Exit(code=1)
+    typer.echo(
+        "Notas por dimensão no fechamento de "
+        + ", ".join(f"{r.instrument.split(':')[1]} {r.open_time:%Y-%m-%d}" for r in rows)
+    )
+    typer.echo(
+        f"Cada nota compara o valor do dia com os dias anteriores do mesmo ativo (até"
+        f" {params.window // 365} anos para trás), sem olhar o futuro: -100 = o menor já visto"
+        " nessa janela, 0 = normal, +100 = o maior."
+    )
+    typer.echo("")
+    typer.echo(f"{'':<40}" + "".join(f"{p:>20}" for p in pairs))
+    for name, label in DIMENSION_LABELS.items():
+        typer.echo(f"{label:<40}" + "".join(f"{_score_cell(r.dimensions[name]):>20}" for r in rows))
+    for r in rows:
+        typer.echo("")
+        typer.echo(f"Principais fatores, {r.instrument.split(':')[1]}:")
+        for name, label in DIMENSION_LABELS.items():
+            d = r.dimensions[name]
+            if d is None:
+                continue
+            typer.echo(f"  {label.split(' (')[0]} {d.score:+.0f}:")
+            for feat, v in d.contributors[:3]:
+                share = (v + 100) / 2
+                typer.echo(
+                    f"    {FEATURE_LABELS[feat][0]}: {v:+.0f}"
+                    f" (acima de {pt(share, 0)}% dos dias anteriores)"
+                )
+    if days:
+        for inst, pair in zip(insts, pairs, strict=True):
+            mine = [r for r in scored if r.instrument == inst][-days - 1 :]
+            typer.echo("")
+            typer.echo(f"Notas dos últimos dias, {pair}:")
+            typer.echo(
+                f"{'Dia':<12}"
+                + "".join(f"{lbl.split(' (')[0]:>22}" for lbl in DIMENSION_LABELS.values())
+            )
+            for r in mine:
+                typer.echo(
+                    f"{r.open_time:%Y-%m-%d}  "
+                    + "".join(f"{_score_cell(r.dimensions[n]):>22}" for n in DIMENSION_LABELS)
+                )
+    typer.echo("")
+    typer.echo(
+        "n/d = histórico insuficiente (a nota exige 1 ano de valores anteriores do indicador)."
+    )
+    typer.echo(
+        "conf. = confiança na nota (regra prática, não validada): alta quando os indicadores"
+        " da dimensão apontam para o mesmo lado, todos existem e há 4 anos de histórico"
+        " para comparar."
     )
