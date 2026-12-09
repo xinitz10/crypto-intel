@@ -2003,8 +2003,8 @@ def _dsr_lines(v: _Validation) -> tuple[list[str], bool]:
         "1) Sharpe corrigido pelo número de tentativas (Deflated Sharpe)",
         f"   Sharpe da {v.label} no simulador: {_ann(sr)} ao ano, em {len(rets)} dias",
         f"   Chance de o Sharpe verdadeiro ser maior que zero, sem correção: {pt(psr * 100, 1)}%",
-        f"   Tentativas consideradas: {trials} (o maior entre as {recorded} do registro e as"
-        f" {len(grid_sharpes)} variações avaliadas aqui, para não ser otimista)",
+        f"   Tentativas consideradas: {trials} (o maior número entre registro, {recorded}, e"
+        f" variações avaliadas aqui, {len(grid_sharpes)}, para não ser otimista)",
         f"   Corrigindo pelas tentativas: {pt(dsr * 100, 1)}% -> {verdict}",
     ], dsr >= 0.95
 
