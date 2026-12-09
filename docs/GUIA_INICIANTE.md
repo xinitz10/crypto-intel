@@ -238,7 +238,7 @@ Retrato do mercado de um dia (e gravação de vários dias):
 uv run ci research snapshot --date 2026-11-30
 uv run ci research snapshot --date 2026-11-01 --ate 2026-11-30 --salvar
 ```
-O primeiro mostra as notas de cada ativo e do mercado e a impressão digital (SHA-256) do retrato. O segundo grava um arquivo por dia em `data/intelligence/snapshots/v2/1d/`. Rodar de novo não sobrescreve nada: confere se o retrato refeito é idêntico ao gravado e avisa se for diferente.
+O primeiro mostra as notas de cada ativo e do mercado, um texto explicando cada ativo em português e a impressão digital (SHA-256) do retrato. O segundo grava um arquivo por dia em `data/intelligence/snapshots/v3/1d/`. Rodar de novo não sobrescreve nada: confere se o retrato refeito é idêntico ao gravado e avisa se for diferente.
 
 Regimes de mercado (o "clima" de cada dia) e como eles se sucedem:
 ```bash

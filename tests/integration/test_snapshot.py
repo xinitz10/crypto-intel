@@ -9,6 +9,7 @@ import pytest
 
 from crypto_intel.data.sources import HistoricalBarSource
 from crypto_intel.features.engine import FeatureEngine
+from crypto_intel.intelligence.regimes import regime_rows
 from crypto_intel.intelligence.scores import ScoreParams, score_rows
 from crypto_intel.intelligence.snapshot import (
     MarketStateSnapshot,
@@ -33,7 +34,8 @@ def snapshot(root: Path, day: datetime, end: datetime = END) -> MarketStateSnaps
     feats = [
         engine.on_bar(b) for b in HistoricalBarSource(INSTS, D1, START, end, root=root).events()
     ]
-    rows = with_chain(feats, score_rows(feats, PARAMS))
+    scored = score_rows(feats, PARAMS)
+    rows = with_chain(feats, scored, regime_rows(scored))
     as_of = max(f.available_time for f in feats if f.open_time.date() == day.date())
     return build_snapshot(rows, as_of, "1d", DAY, PARAMS, f"{day:%Y-%m-%d}")
 
@@ -54,6 +56,9 @@ def test_rebuilding_a_past_date_gives_identical_bytes(tmp_path: Path) -> None:
     trend = [a["dimensions"]["trend"]["score"] for a in data["assets"]]
     assert data["market"]["trend"]["score"] == pytest.approx(sum(trend) / 2, abs=1e-7)
     assert data["market"]["trend"]["assets"] == 2
+    assert all(a["text"].startswith(a["instrument"].split(":")[1]) for a in data["assets"])
+    assert data["text"].startswith("Mercado (")
+    assert all(a["regime"] is not None for a in data["assets"])
 
 
 def test_future_data_never_changes_and_past_data_always_changes(tmp_path: Path) -> None:
