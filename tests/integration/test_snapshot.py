@@ -125,7 +125,7 @@ def test_cli_snapshot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "Salvos 5 retrato(s) novo(s); 0 já existiam" in first.output
     again = run.invoke(cli.app, args)
     assert "Salvos 0 retrato(s) novo(s); 5 já existiam" in again.output
-    saved = tmp_path / "intelligence" / "snapshots" / "1d" / "2025-04-24.json"
+    saved = snapshot_path(tmp_path, "1d", "2025-04-24")
     single = run.invoke(cli.app, ["research", "snapshot", "--date", "2025-04-24"])
     assert saved.exists()
     assert hashlib.sha256(saved.read_bytes()).hexdigest() in single.output

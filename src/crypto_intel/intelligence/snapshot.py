@@ -16,7 +16,7 @@ The snapshot carries:
 * ``inputs_hash``: running hash of every feature row used, so a change in the
   stored data (a repaired candle, say) is detected.
 
-Files live at ``<root>/intelligence/snapshots/<interval>/<day>.json`` and are
+Files live at ``<root>/intelligence/snapshots/v<schema>/<interval>/<day>.json`` and are
 write-once: saving a different snapshot over an existing one is refused.
 """
 
@@ -33,7 +33,7 @@ from crypto_intel.data.storage import atomic_write_bytes
 from crypto_intel.features.engine import FEATURES, FeatureRow
 from crypto_intel.intelligence.scores import DIMENSIONS, ScoreParams, ScoreRow, confidence_label
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 DECIMALS = 8
 
 
@@ -166,6 +166,11 @@ def build_snapshot(
         "assets": assets,
         "market": _market(assets),
         "notes": "confidence and market aggregate are heuristics (equal weight), not validated",
+        "units": {
+            "ret_*": "log return (simple change = exp(x) - 1)",
+            "vol_*": "annualised, fraction (0.5 = 50%)",
+            "scores": "-100..+100, percentile against the asset's own past",
+        },
     }
     return MarketStateSnapshot(as_of, interval, day, payload)
 
@@ -178,7 +183,7 @@ def with_chain(
 
 
 def snapshot_path(root: Path, interval: str, day: str) -> Path:
-    return root / "intelligence" / "snapshots" / interval / f"{day}.json"
+    return root / "intelligence" / "snapshots" / f"v{SCHEMA_VERSION}" / interval / f"{day}.json"
 
 
 class SnapshotMismatchError(FileExistsError):

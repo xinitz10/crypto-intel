@@ -108,6 +108,7 @@ from crypto_intel.intelligence.snapshot import (
     SnapshotMismatchError,
     build_snapshot,
     save_snapshot,
+    snapshot_path,
     with_chain,
 )
 from crypto_intel.portfolio.sizing import SizingConfig, SizingError, size_signal
@@ -2307,7 +2308,10 @@ def research_snapshot(
 ) -> None:
     """Retrato do mercado num dia: notas por ativo e do mercado, reconstruível byte a byte."""
     if until and not (day and save):
-        typer.echo("ERRO: --ate só vale junto com --date e --salvar.")
+        typer.echo(
+            "ERRO: --ate grava um intervalo de dias e precisa de --date (primeiro dia) e"
+            " --salvar. Na tela cabe um dia por vez: use só --date."
+        )
         raise typer.Exit(code=1)
     _, _, history = _feature_history(until or day, symbols)
     params = ScoreParams()
@@ -2349,7 +2353,7 @@ def research_snapshot(
             same += not new_file
         typer.echo(
             f"Salvos {created} retrato(s) novo(s); {same} já existiam e são idênticos byte a"
-            f" byte ao reconstruído agora. Pasta: {root / 'intelligence' / 'snapshots' / '1d'}"
+            f" byte ao reconstruído agora. Pasta: {snapshot_path(root, '1d', 'x').parent}"
         )
 
 
@@ -2378,4 +2382,8 @@ def _print_snapshot(snap: MarketStateSnapshot) -> None:
     typer.echo(
         f"Método {data['method_hash']} · dados {data['inputs_hash'][:16]} ·"
         f" formato v{data['schema_version']}"
+    )
+    typer.echo(
+        "Esses códigos mudam se o método de cálculo ou os dados guardados mudarem; aí o"
+        ' retrato também muda. No arquivo, retornos ficam em log (veja "units").'
     )
