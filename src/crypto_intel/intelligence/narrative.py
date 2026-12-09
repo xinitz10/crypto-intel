@@ -171,7 +171,8 @@ def _low_reasons(dims: dict[str, Any]) -> list[str]:
     if hist:
         p = min(hist, key=lambda x: x["history"])
         out.append(
-            f"só {p['history']} dias anteriores para comparar (o ideal são {p['window']},"
+            f"só {_pt(p['history'], 0)} dias anteriores para comparar (o ideal são"
+            f" {_pt(p['window'], 0)},"
             " cerca de 4 anos)"
         )
     if any(p["features"] == 1 for p in parts):

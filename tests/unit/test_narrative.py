@@ -138,7 +138,7 @@ def test_price_moves_are_merged_and_low_confidence_explained() -> None:
     )
     text = explain_asset(a)
     assert "o preço subiu 118,9% em 30 dias e 259,4% em 90 dias" in text
-    assert "só 650 dias anteriores para comparar (o ideal são 1460" in text
+    assert "só 650 dias anteriores para comparar (o ideal são 1.460" in text
     assert "um indicador só" in text  # buy pressure is "média" with one feature
     assert "dias anteriores para comparar" not in explain_asset(asset())
     # buy pressure has one feature: its fixed 0.5 agreement is not "disagreement"
