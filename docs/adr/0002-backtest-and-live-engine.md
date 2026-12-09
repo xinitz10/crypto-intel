@@ -103,3 +103,41 @@ O perfil passou de programação avançada para **iniciante**. Reavaliamos a esc
   - toda entrega traz **comandos prontos e relatórios** para você verificar o comportamento sem ler código;
   - testes de propriedade e cenários conhecidos (ex.: "comprar 0,01 BTC a 100 mil com taxa 0,1% deixa o saldo em X") escritos em linguagem que você consegue conferir;
   - nenhuma ida para dinheiro real sem o checklist da seção 13 da SPEC, que você executa seguindo um runbook passo a passo.
+
+## 9. Revisão do fim da Fase 2 (F2.20, 2026-12-09)
+
+Ponto de reavaliação previsto na seção 5. Decisão: **manter a Opção C** (aprovada por Fellipe em 2026-12-09).
+
+### 9.1 Situação do NautilusTrader (verificado em 2026-12-09)
+- PyPI: versão estável mais recente ainda é a 1.231.0 (02/08/2026), classificada como "4 - Beta".
+- A linha 2.0 continua em release candidate: rc8 (28/10), rc9 (10/11) e rc10 (30/11/2026). Não há 2.0 final.
+- As três últimas RCs trazem mudanças incompatíveis **no adapter Binance**: na rc10 um parâmetro de configuração mudou de nome e de unidade (`instrument_refresh_interval_secs` → `update_instruments_interval_mins`), e novos campos obrigatórios foram acrescentados; na rc9, mudanças no cliente REST (novo erro de limite de taxa); na rc8, mudanças nas assinaturas de spot.
+- A condição da seção 5 ("release final + 2 meses sem breaking changes no adapter Binance") **não foi atingida**.
+
+### 9.2 Esforço e qualidade da engine própria (dados do repositório)
+| Peça | Linhas de código (sem brancos e comentários) | Testes dedicados |
+|---|---|---|
+| EventLoop | 119 | 7 |
+| SimBroker | 174 | 7 |
+| Ledger | 196 | 9 |
+| OMS | 160 | 7 |
+| CostModel | 97 | sim (unidade + calibração) |
+| Executor de estratégias | 312 | via testes de integração |
+| Benchmarks | 285 | via testes de integração |
+
+- O núcleo (loop, simulador, razão contábil, ordens, custos) tem cerca de 750 linhas. O projeto inteiro tem 293 testes e cobertura de 94%.
+- Entregas da Fase 2: 16, todas verificadas com dados reais no PC do Fellipe antes de juntar.
+
+### 9.3 Defeitos encontrados no simulador e no executor durante a Fase 2
+Todos achados pelas rodadas com dados reais ou pelos testes, e corrigidos antes de juntar:
+1. Rebalanceamento comprava antes de o dinheiro das vendas entrar (benchmarks): corrigido esperando o fim das vendas.
+2. Rebalanceamento extra no fechamento de 00:00 do dia 1º: corrigido usando o mês de abertura da vela.
+3. Execução com stop móvel reajustava a posição a cada vela (C1), gerando taxas de 83% do resultado: corrigido com "tamanho só na entrada".
+4. Cálculo do resultado por operação em R usava o stop de um pedido posterior: corrigido guardando o stop de cada ordem.
+5. Coluna de compras da L2 mostrava o pedido, não o executado: corrigido usando as execuções reais.
+
+Nenhum desses defeitos seria evitado só por trocar de engine: os itens 1, 3, 4 e 5 estão na camada que seria nossa em qualquer opção (portfólio, executor, relatórios). O item 2 é de calendário, também nosso. O SimBroker em si (preço de execução, taxas, filtros da corretora, execução na vela seguinte) não teve defeito encontrado; o teste anti-vazamento passou em todos os casos (demo, 3 benchmarks, M1, C1, L2).
+
+### 9.4 Decisão proposta
+- **Manter C.** Os critérios para trocar não foram atingidos: a 2.0 do Nautilus não é final e o adapter Binance ainda muda a cada RC; o nosso simulador não exigiu trabalho desproporcional.
+- **Próximo ponto de reavaliação:** antes da Fase 4 (paper contínuo), comparando as execuções simuladas com as do paper (implementation shortfall). Se o desvio for grande e não corrigível no CostModel, reavaliar trocar só a camada de execução.
