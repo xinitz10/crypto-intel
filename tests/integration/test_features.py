@@ -97,3 +97,6 @@ def test_cli_features(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "BTCUSDT 2024-08-15" in result.output
     assert "Força da tendência, ADX" in result.output
     assert run.invoke(cli.app, ["research", "features", "--date", "15/08/2024"]).exit_code == 1
+    latest = run.invoke(cli.app, ["research", "features"])  # no date: the last stored day
+    assert latest.exit_code == 0, latest.output
+    assert f"BTCUSDT {START + timedelta(days=DAYS - 1):%Y-%m-%d}" in latest.output

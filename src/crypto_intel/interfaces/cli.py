@@ -2107,10 +2107,10 @@ def _l2_report(res: L2Result, dca: BenchmarkResult) -> None:
 
 
 FEATURE_LABELS: dict[str, tuple[str, str]] = {
-    "ret_1d": ("Retorno de 1 dia", "pct"),
-    "ret_7d": ("Retorno de 7 dias", "pct"),
-    "ret_30d": ("Retorno de 30 dias", "pct"),
-    "ret_90d": ("Retorno de 90 dias", "pct"),
+    "ret_1d": ("Variação do preço em 1 dia", "pct"),
+    "ret_7d": ("Variação do preço em 7 dias", "pct"),
+    "ret_30d": ("Variação do preço em 30 dias", "pct"),
+    "ret_90d": ("Variação do preço em 90 dias", "pct"),
     "sma50_gap": ("Distância da média de 50 dias", "pct"),
     "sma200_gap": ("Distância da média de 200 dias", "pct"),
     "sma50_slope": ("Inclinação da média de 50 (5 dias)", "pct"),
@@ -2121,7 +2121,7 @@ FEATURE_LABELS: dict[str, tuple[str, str]] = {
     "vol_gk30": ("Volatilidade de 30 dias, Garman-Klass (ao ano)", "pct"),
     "atr14_pct": ("Oscilação média diária, ATR de 14 (% do preço)", "pct"),
     "bb_width20": ("Largura das bandas de Bollinger de 20", "pct"),
-    "squeeze_rank120": ("Compressão: largura entre as últimas 120 (0 = mais estreita)", "num"),
+    "squeeze_rank120": ("Bandas estreitas? 0 = as mais estreitas em 120 dias, 1 = largas", "num"),
     "taker_buy7": ("Compras a mercado nos últimos 7 dias (% do volume)", "pct"),
 }
 
@@ -2143,7 +2143,8 @@ def research_features(
     except ValueError as exc:
         typer.echo("ERRO: data no formato AAAA-MM-DD.")
         raise typer.Exit(code=1) from exc
-    source = HistoricalBarSource(insts, BarInterval.D1, end - timedelta(days=400), end)
+    # all stored history up to the day (daily bars are small); without --date, the last day
+    source = HistoricalBarSource(insts, BarInterval.D1, datetime(2010, 1, 1, tzinfo=UTC), end)
     try:
         engine = FeatureEngine()
         last: dict[str, FeatureRow] = {}
@@ -2164,10 +2165,17 @@ def research_features(
         cells: list[str] = []
         for r in rows:
             v = r.values[name]
+            if v is not None and name.startswith("ret_"):
+                v = math.exp(v) - 1  # shown as the plain price change; stored as log return
             cells.append(
                 "n/d" if v is None else (pt(v * 100, 1) + "%" if kind == "pct" else pt(v, 2))
             )
         typer.echo(f"{label:<62}" + "".join(f"{c:>12}" for c in cells))
     typer.echo(
         "n/d = histórico insuficiente para esse indicador (ex.: 200 dias para a média de 200)."
+    )
+    typer.echo(
+        "Retornos = variação do preço no período. As três volatilidades diferem porque as de"
+        " máx./mín. contam também a oscilação dentro do dia: dias agitados que fecham perto de"
+        " onde abriram aumentam essas e não a de fechamentos."
     )
