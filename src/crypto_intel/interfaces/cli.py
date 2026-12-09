@@ -145,7 +145,7 @@ from crypto_intel.reporting.summary import equity_lines, monthly_table, trade_li
 from crypto_intel.risk.engine import RiskEngine, RiskLimits, RiskState
 from crypto_intel.strategies.base import Strategy
 from crypto_intel.strategies.medium.m1_trend import M1Params, M1Trend
-from crypto_intel.strategies.short.c1_breakout import C1Breakout
+from crypto_intel.strategies.short.c1_breakout import C1Breakout, C1Params
 
 app = typer.Typer(help="crypto-intel: inteligência de mercado e trading quantitativo.")
 config_app = typer.Typer(help="Configuração do projeto.")
@@ -1867,6 +1867,22 @@ def _m1_grid() -> list[M1Params]:
     return [M1Params(lookbacks=(a, b, c)) for a in GRID_SHORT for b in GRID_MID for c in GRID_LONG]
 
 
+# C1 grid: three points of the card's sensitivity ranges for the three rules that most
+# change which breakouts are taken and how long they are held (strategy card C1, v1).
+C1_SQUEEZE = (0.10, 0.20, 0.35)
+C1_VOLUME = (1.2, 1.5, 2.5)
+C1_TRAIL = (2.0, 3.0, 4.0)
+
+
+def _c1_grid() -> list[C1Params]:
+    return [
+        C1Params(squeeze_pct=q, volume_mult=v, trail_atr=t)
+        for q in C1_SQUEEZE
+        for v in C1_VOLUME
+        for t in C1_TRAIL
+    ]
+
+
 def _ann(sr: float) -> str:
     return pt(sr * math.sqrt(365))
 
@@ -1878,26 +1894,102 @@ def _registry_sharpes(name: str) -> tuple[int, list[float]]:
     return trials, [v / math.sqrt(365) for v in values if v is not None]
 
 
-def _validate_m1_engine(
-    insts: list[str], t0: datetime, t1: datetime
-) -> tuple[list[float], datetime, datetime]:
+@dataclass(frozen=True)
+class _Validation:
+    """What ``research validate`` needs to know about one strategy."""
+
+    label: str
+    strategy_id: str
+    grid_text: str
+    default_text: str
+    picks: list[str]
+    rets: list[float]
+    times: list[datetime]
+    matrix: list[list[float]]
+    default: int
+    first_day: datetime
+    last_day: datetime
+
+
+def _engine_run(
+    strategy: Strategy, insts: list[str], interval: BarInterval, t0: datetime, t1: datetime
+) -> list[EquityPoint]:
     project = load_config(DEFAULT_CONFIG)
     result = run_strategy(
-        M1Trend(),
-        source=HistoricalBarSource(insts, BarInterval.D1, t0, t1),
+        strategy,
+        source=HistoricalBarSource(insts, interval, t0, t1),
         rules=latest_symbol_rules(),
         costs=CostModel(load_fee_schedule(DEFAULT_FEES)),
         sizing=SizingConfig.from_project(project),
         limits=RiskLimits.from_project(project),
         capital=Decimal(4000),
     )
-    days = daily_points(result.curve)
-    return period_returns(days), result.curve[0].time, result.curve[-1].time
+    return result.curve
 
 
-def _dsr_lines(rets: list[float], grid_sharpes: list[float]) -> tuple[list[str], bool]:
+def _validate_m1(insts: list[str], t0: datetime, t1: datetime) -> _Validation:
+    curve = _engine_run(M1Trend(), insts, BarInterval.D1, t0, t1)
+    grid = _m1_grid()
+    warm = max(g.warmup for g in grid)
+    frame = HistoricalBarSource(insts, BarInterval.D1, t0 - timedelta(days=warm), t1).frame()
+    costs = CostModel(load_fee_schedule(DEFAULT_FEES))
+    side = float(costs.estimate(insts[0].split(":")[1], Decimal(1000)).total / 1000)
+    times, matrix = screen_matrix(frame, grid, side, t0)
+    return _Validation(
+        label="M1",
+        strategy_id="m1-trend",
+        grid_text=(
+            f"{len(grid)} variações de janelas (curtas {'/'.join(map(str, GRID_SHORT))}, médias"
+            f" {'/'.join(map(str, GRID_MID))}, longas {'/'.join(map(str, GRID_LONG))} dias;"
+            " calculadas pela triagem)"
+        ),
+        default_text="(20,60,120)",
+        picks=[",".join(str(n) for n in g.lookbacks) for g in grid],
+        rets=period_returns(daily_points(curve)),
+        times=times,
+        matrix=matrix,
+        default=next(i for i, g in enumerate(grid) if g.lookbacks == M1Params().lookbacks),
+        first_day=curve[0].time,
+        last_day=curve[-1].time,
+    )
+
+
+def _c1_label(p: C1Params) -> str:
+    return (
+        f"compressão {pt(p.squeeze_pct * 100, 0)}%, volume {pt(p.volume_mult, 1)}x,"
+        f" saída {pt(p.trail_atr, 0)} ATR"
+    )
+
+
+def _validate_c1(insts: list[str], t0: datetime, t1: datetime) -> _Validation:
+    grid = _c1_grid()
+    days = [daily_points(_engine_run(C1Breakout(g), insts, BarInterval.H4, t0, t1)) for g in grid]
+    default = grid.index(C1Params())
+    columns = [period_returns(d) for d in days]
+    return _Validation(
+        label="C1",
+        strategy_id="c1-breakout",
+        grid_text=(
+            f"{len(grid)} variações (compressão {'/'.join(pt(q * 100, 0) for q in C1_SQUEEZE)}%,"
+            f" volume {'/'.join(pt(v, 1) for v in C1_VOLUME)}x, saída móvel"
+            f" {'/'.join(pt(t, 0) for t in C1_TRAIL)} ATR; cada uma rodada no simulador completo)"
+        ),
+        default_text=f"({_c1_label(C1Params())})",
+        picks=[_c1_label(g) for g in grid],
+        rets=columns[default],
+        times=[p.time for p in days[default][1:]],
+        matrix=[list(r) for r in zip(*columns, strict=True)],
+        default=default,
+        first_day=days[default][0].time - timedelta(seconds=1),  # a 00:00 close ends the day
+        last_day=days[default][-1].time - timedelta(seconds=1),
+    )
+
+
+def _dsr_lines(v: _Validation) -> tuple[list[str], bool]:
+    rets = v.rets
+    grid_sharpes = [moments([row[j] for row in v.matrix])[0] for j in range(len(v.picks))]
     sr, skew, kurt = moments(rets)
-    recorded, past = _registry_sharpes("m1-trend")
+    recorded, past = _registry_sharpes(v.strategy_id)
     trials = max(recorded, len(grid_sharpes), 1)
     pool = past if len(past) >= 2 else grid_sharpes
     mean = sum(pool) / len(pool)
@@ -1909,63 +2001,58 @@ def _dsr_lines(rets: list[float], grid_sharpes: list[float]) -> tuple[list[str],
     verdict = "passa (acima de 95%)" if dsr >= 0.95 else "NÃO passa (precisa de 95%)"
     return [
         "1) Sharpe corrigido pelo número de tentativas (Deflated Sharpe)",
-        f"   Sharpe da M1 no simulador: {_ann(sr)} ao ano, em {len(rets)} dias",
+        f"   Sharpe da {v.label} no simulador: {_ann(sr)} ao ano, em {len(rets)} dias",
         f"   Chance de o Sharpe verdadeiro ser maior que zero, sem correção: {pt(psr * 100, 1)}%",
-        f"   Tentativas consideradas: {trials} (o maior entre as {recorded} do registro e as"
-        f" {len(grid_sharpes)} variações de janelas avaliadas aqui, para não ser otimista)",
+        f"   Tentativas consideradas: {trials} (o maior número entre registro, {recorded}, e"
+        f" variações avaliadas aqui, {len(grid_sharpes)}, para não ser otimista)",
         f"   Corrigindo pelas tentativas: {pt(dsr * 100, 1)}% -> {verdict}",
     ], dsr >= 0.95
 
 
-def _pbo_lines(matrix: list[list[float]], count: int) -> tuple[list[str], bool]:
-    res = pbo(matrix, partitions=10)
+def _pbo_lines(v: _Validation) -> tuple[list[str], bool]:
+    res = pbo(v.matrix, partitions=10)
     verdict = "baixo (bom)" if res.pbo < 0.2 else "ALTO: escolher a melhor variação é quase sorte"
     return [
         "2) Probabilidade de sobreajuste (PBO)",
-        f"   {count} variações de janelas (curtas {'/'.join(map(str, GRID_SHORT))}, médias"
-        f" {'/'.join(map(str, GRID_MID))}, longas {'/'.join(map(str, GRID_LONG))} dias;"
-        " calculadas pela triagem), "
-        f"{res.splits} divisões do período em duas metades",
+        f"   {v.grid_text}, {res.splits} divisões do período em duas metades",
         f"   Em {pt(res.pbo * 100, 0)}% das divisões, a melhor variação da 1ª metade ficou na"
         f" metade de baixo da 2ª -> {verdict}",
     ], res.pbo < 0.2
 
 
-def _walk_forward_lines(
-    matrix: list[list[float]], grid: list[M1Params], times: list[datetime]
-) -> list[str]:
+def _walk_forward_lines(v: _Validation) -> list[str]:
     title = (
         "3) Walk-forward (escolhe a melhor variação nos 365 dias anteriores e usa nos 90 seguintes)"
     )
     try:
-        wf = walk_forward_select(matrix, train=365, test=90)
+        wf = walk_forward_select(v.matrix, train=365, test=90)
     except ValueError:
         return [title, "   período curto demais: são precisos pelo menos 455 dias"]
-    default = next(i for i, g in enumerate(grid) if g.lookbacks == M1Params().lookbacks)
     tested = [t for s in wf.splits for t in s.test]
-    fixed = [matrix[t][default] for t in tested]
-    picks = ", ".join(
-        f"{times[s.test[0]]:%Y-%m-%d}: {','.join(str(n) for n in grid[c].lookbacks)}"
+    fixed = [v.matrix[t][v.default] for t in tested]
+    picks = "; ".join(
+        f"{v.times[s.test[0]]:%Y-%m-%d}: {v.picks[c]}"
         for s, c in zip(wf.splits, wf.choices, strict=True)
     )
-    first = times[wf.splits[0].test[0]]
+    first = v.times[wf.splits[0].test[0]]
+    where = "na triagem (peso igual)" if v.label == "M1" else "no simulador"
     return [
         title,
-        f"   Medido de {first:%Y-%m-%d} em diante (o primeiro ano serve só para escolher), na"
-        " triagem (peso igual), por isso não bate com o Sharpe do item 1",
+        f"   Medido de {first:%Y-%m-%d} em diante (o primeiro ano serve só para escolher), {where},"
+        " por isso não bate com o Sharpe do item 1",
         "   Sharpe fora da amostra escolhendo sempre a melhor do passado:"
         f" {_ann(moments(wf.returns)[0])}",
-        "   Sharpe no mesmo período mantendo a M1 configurada (20,60,120):"
+        f"   Sharpe no mesmo período mantendo a {v.label} configurada {v.default_text}:"
         f" {_ann(moments(fixed)[0])}",
         f"   Escolhas: {picks}",
     ]
 
 
-def _bootstrap_lines(rets: list[float]) -> list[str]:
-    boot = block_bootstrap(rets, block=20, paths=2000, seed=1)
+def _bootstrap_lines(v: _Validation) -> list[str]:
+    boot = block_bootstrap(v.rets, block=20, paths=2000, seed=1)
     q = boot.quantile
     return [
-        "4) Monte Carlo em blocos de 20 dias (2.000 histórias alternativas da M1)",
+        f"4) Monte Carlo em blocos de 20 dias (2.000 histórias alternativas da {v.label})",
         f"   Retorno total: 5% das histórias abaixo de {pt(q(boot.total_returns, 0.05) * 100, 1)}%,"
         f" mediana {pt(q(boot.total_returns, 0.5) * 100, 1)}%,"
         f" 5% acima de {pt(q(boot.total_returns, 0.95) * 100, 1)}%",
@@ -1974,43 +2061,57 @@ def _bootstrap_lines(rets: list[float]) -> list[str]:
     ]
 
 
+_VALIDATORS: dict[str, Callable[[list[str], datetime, datetime], _Validation]] = {
+    "m1": _validate_m1,
+    "c1": _validate_c1,
+}
+
+
 @research_app.command("validate")
 def research_validate(
+    name: str = typer.Option("m1", "--strategy", help="Estratégia: m1 ou c1"),
     symbols: str = typer.Option("BTCUSDT,ETHUSDT", help="Pares separados por vírgula"),
     start: str = typer.Option("2023-01", help="Primeiro mês, formato AAAA-MM"),
     end: str = typer.Option("2026-11", help="Último mês (inclusive), formato AAAA-MM"),
 ) -> None:
-    """Validação da M1: o resultado é estratégia de verdade ou sorte?"""
+    """Validação de uma estratégia: o resultado é estratégia de verdade ou sorte?"""
+    validator = _VALIDATORS.get(name)
+    if validator is None:
+        typer.echo(f"ERRO: estratégia desconhecida '{name}'. Disponíveis: {', '.join(_VALIDATORS)}")
+        raise typer.Exit(code=1)
     first, last = _parse_month(start), _parse_month(end)
     t0 = datetime(first.year, first.month, 1, tzinfo=UTC)
     t1 = datetime(last.year + last.month // 12, last.month % 12 + 1, 1, tzinfo=UTC)
     insts = [instrument_id(EXCHANGE, p.strip().upper()) for p in symbols.split(",") if p.strip()]
-    grid = _m1_grid()
-    warm = max(g.warmup for g in grid)
+    if name == "c1":
+        typer.echo(
+            f"Rodando as {len(_c1_grid())} variações da C1 no simulador completo;"
+            " pode levar alguns minutos."
+        )
     try:
-        rets, first_day, last_day = _validate_m1_engine(insts, t0, t1)
-        frame = HistoricalBarSource(insts, BarInterval.D1, t0 - timedelta(days=warm), t1).frame()
-        costs = CostModel(load_fee_schedule(DEFAULT_FEES))
-        side = float(costs.estimate(insts[0].split(":")[1], Decimal(1000)).total / 1000)
-        times, matrix = screen_matrix(frame, grid, side, t0)
+        v = validator(insts, t0, t1)
     except (MissingDataError, ValueError, RegistryError) as exc:
         typer.echo(f"ERRO: {exc}.")
         raise typer.Exit(code=1) from exc
-    grid_sharpes = [moments([row[j] for row in matrix])[0] for j in range(len(grid))]
-    typer.echo(f"Validação da M1, {first_day:%Y-%m-%d} a {last_day:%Y-%m-%d} UTC (velas diárias)")
-    dsr, dsr_ok = _dsr_lines(rets, grid_sharpes)
-    pbo_block, pbo_ok = _pbo_lines(matrix, len(grid))
-    for block in (dsr, pbo_block, _walk_forward_lines(matrix, grid, times), _bootstrap_lines(rets)):
+    candles = "velas diárias" if name == "m1" else "velas de 4h, medida por dia"
+    typer.echo(
+        f"Validação da {v.label}, {v.first_day:%Y-%m-%d} a {v.last_day:%Y-%m-%d} UTC ({candles})"
+    )
+    dsr, dsr_ok = _dsr_lines(v)
+    pbo_block, pbo_ok = _pbo_lines(v)
+    for block in (dsr, pbo_block, _walk_forward_lines(v), _bootstrap_lines(v)):
         typer.echo("")
         for line in block:
             typer.echo(line)
     typer.echo("")
     if dsr_ok and pbo_ok:
-        typer.echo("Conclusão: a M1 passou nas duas provas principais (Sharpe corrigido e PBO).")
+        typer.echo(
+            f"Conclusão: a {v.label} passou nas duas provas principais (Sharpe corrigido e PBO)."
+        )
     else:
         typer.echo(
-            "Conclusão: a M1 ainda NÃO tem evidência suficiente de que o resultado não é sorte"
-            f" (Sharpe corrigido: {'passa' if dsr_ok else 'não passa'};"
+            f"Conclusão: a {v.label} ainda NÃO tem evidência suficiente de que o resultado não é"
+            f" sorte (Sharpe corrigido: {'passa' if dsr_ok else 'não passa'};"
             f" sobreajuste: {'baixo' if pbo_ok else 'alto'}). Não vale aumentar o risco com base"
             " neste histórico."
         )

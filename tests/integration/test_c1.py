@@ -205,3 +205,28 @@ def test_cli_c1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     )
     assert leak.exit_code == 0, leak.output
     assert "C1 rompimento de volatilidade (velas de 4h)" in leak.output
+
+
+def test_cli_validate_c1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from typer.testing import CliRunner  # noqa: PLC0415
+
+    from crypto_intel.interfaces import cli  # noqa: PLC0415
+
+    monkeypatch.setenv("CI_DATA_DIR", str(tmp_path))
+    monkeypatch.chdir(ROOT)
+    setup_c1(tmp_path)
+    run = CliRunner()
+    args = ["research", "validate", "--strategy", "c1", "--start", "2024-01", "--end", "2024-03"]
+    result = run.invoke(cli.app, args)
+    assert result.exit_code == 0, result.output
+    out = result.output
+    assert "Rodando as 27 variações" in out
+    assert "Validação da C1, 2024-01-01 a 2024-03-31 UTC" in out
+    assert "velas de 4h" in out
+    for title in ("Deflated Sharpe", "(PBO)", "Walk-forward", "Monte Carlo"):
+        assert title in out
+    assert "27 variações" in out and "Tentativas consideradas: 27" in out
+    assert "período curto demais" in out
+    assert "Conclusão: a C1" in out
+    bad = run.invoke(cli.app, ["research", "validate", "--strategy", "x9"])
+    assert bad.exit_code == 1 and "Disponíveis: m1, c1" in bad.output

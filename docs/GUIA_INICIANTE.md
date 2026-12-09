@@ -221,6 +221,12 @@ uv run ci research validate
 ```
 Mostra quatro medidas para a M1: o Sharpe corrigido pelo número de tentativas (precisa passar de 95%), a probabilidade de sobreajuste (quanto menor, melhor), o walk-forward (escolher pelo passado e testar no futuro) e um Monte Carlo com 2.000 histórias alternativas (a faixa de resultados possíveis). Não muda nada e não conta como tentativa.
 
+Para a C1 (rompimento de volatilidade), a mesma validação:
+```bash
+uv run ci research validate --strategy c1
+```
+Roda 27 variações da C1 no simulador completo, por isso demora cerca de 1 minuto (a M1 leva segundos).
+
 Indicadores de mercado de um dia:
 ```bash
 uv run ci research features --date 2026-11-30
