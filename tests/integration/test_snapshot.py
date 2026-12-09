@@ -132,3 +132,28 @@ def test_cli_snapshot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     saved.write_bytes(b"{}\n")
     bad = run.invoke(cli.app, args)
     assert bad.exit_code == 1 and "DIFERENTE" in bad.output
+
+
+def test_cli_regimes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from typer.testing import CliRunner  # noqa: PLC0415
+
+    from crypto_intel.interfaces import cli  # noqa: PLC0415
+
+    from .test_m1 import ROOT  # noqa: PLC0415
+
+    monkeypatch.setenv("CI_DATA_DIR", str(tmp_path))
+    monkeypatch.chdir(ROOT)
+    run = CliRunner()
+    setup_data(tmp_path)
+    early = run.invoke(cli.app, ["research", "regimes", "--date", "2024-08-15"])
+    assert early.exit_code == 0, early.output
+    assert "sem regimes ainda" in early.output
+    out = run.invoke(cli.app, ["research", "regimes", "--salvar"])
+    assert out.exit_code == 0, out.output
+    assert "BTCUSDT: regime em" in out.output
+    assert "Fica amanhã" in out.output
+    csv = tmp_path / "research" / "regimes" / "BTCUSDT_1d.csv"
+    text = csv.read_text(encoding="utf-8-sig")  # BOM so Excel reads the accents
+    assert text.startswith("data;regime;regime_do_dia_sem_confirmacao;dias_desde_confirmacao")
+    assert ";;" not in text.splitlines()[1]  # warm-up days without a regime are left out
+    assert "Todos os dias" in out.output

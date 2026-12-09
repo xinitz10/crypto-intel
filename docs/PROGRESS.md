@@ -231,3 +231,9 @@ Demonstração: `ci research scores --date 2026-11-30 --historico 5`.
 | F3.03 MarketStateSnapshot | ✅ parcial (velas diárias; 1h/4h depois) | `intelligence/snapshot.py`: retrato por ativo (indicadores, notas, confiança, principais fatores, ativo sem vela marcado como `stale`) e do mercado (média simples, rotulada como regra prática). Versionado: `schema_version`, `method_hash` (lista de indicadores, receita das dimensões e parâmetros) e `inputs_hash` (encadeamento de todas as linhas de indicadores usadas). Bytes canônicos (JSON ordenado, números arredondados a 8 casas; o campo `units` diz que retornos estão em log). Gravação única em `data/intelligence/snapshots/v2/1d/AAAA-MM-DD.json` (a pasta muda de versão quando o formato muda, para nunca misturar formatos): regravar só confirma bytes idênticos; diferente é recusado. Testes: reconstruir uma data passada com o histórico inteiro, com o histórico cortado na data e de novo dá **bytes idênticos** (critério da SPEC); mudar um candle futuro não muda nada; mudar um candle passado muda o `inputs_hash` |
 Demonstração: `ci research snapshot --date 2026-11-30`.
 
+### Entrega 4 — regimes de mercado (2026-12-09)
+| Tarefa | Status | Evidência |
+|---|---|---|
+| F3.04 Regimes v1 | ✅ parcial (regras; comparação com HMM fica para pesquisa futura) | `intelligence/regimes.py`: seis regimes por regras sobre as notas (alta calma, alta agitada, lateral, baixa, capitulação, euforia), com limites heurísticos rotulados como tal. Um regime novo só é confirmado após 3 dias seguidos. Tabela de regimes por data (`--salvar` grava CSV), matriz de transição diária, duração média, transições entre períodos e variação média do preço nos 30 dias seguintes (descrição do passado, não previsão). Testes: cada regra, confirmação de 3 dias, ativos separados, histórico cortado = prefixo do histórico inteiro, matriz de transição |
+Demonstração: `ci research regimes --salvar`.
+

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import itertools
 import math
 import re
 from collections.abc import Callable, Mapping
@@ -93,7 +94,7 @@ from crypto_intel.data.ingest.universe import (
 )
 from crypto_intel.data.quality_report import build_quality_report
 from crypto_intel.data.sources import HistoricalBarSource, MissingDataError
-from crypto_intel.data.storage import data_dir
+from crypto_intel.data.storage import atomic_write, data_dir
 from crypto_intel.data.universe import (
     RenameCheck,
     check_renames,
@@ -102,7 +103,8 @@ from crypto_intel.data.universe import (
     suggest_renames,
 )
 from crypto_intel.features.engine import FEATURES, FeatureEngine, FeatureRow
-from crypto_intel.intelligence.scores import DimensionScore, ScoreParams, score_rows
+from crypto_intel.intelligence.regimes import RegimeRow, regime_rows, spells, transition_matrix
+from crypto_intel.intelligence.scores import DimensionScore, ScoreParams, ScoreRow, score_rows
 from crypto_intel.intelligence.snapshot import (
     MarketStateSnapshot,
     SnapshotMismatchError,
@@ -2297,6 +2299,159 @@ def research_scores(
 
 def _snapshot_days(start: datetime, stop: datetime) -> list[datetime]:
     return [start + timedelta(days=k) for k in range((stop - start).days + 1)]
+
+
+REGIME_LABELS: dict[str, str] = {
+    "bull_calm": "Alta calma",
+    "bull_volatile": "Alta agitada",
+    "range": "Lateral",
+    "bear": "Baixa",
+    "capitulation": "Capitulação",
+    "euphoria": "Euforia",
+}
+
+
+def _forward_30d(feats: list[FeatureRow]) -> list[float | None]:
+    """Price change over the next 30 days (for the history table only, never for decisions)."""
+    out: list[float | None] = []
+    for i in range(len(feats)):
+        later = feats[i + 30].values["ret_30d"] if i + 30 < len(feats) else None
+        out.append(None if later is None else math.exp(later) - 1)
+    return out
+
+
+def _after_text(after: list[float], cases: int, few: int) -> str:
+    if not after:
+        return "-"
+    text = pt(100 * sum(after) / len(after), 1) + "%"
+    return text + (" (poucos casos)" if cases < few else "")
+
+
+def _print_regimes(pair: str, regs: list[RegimeRow], fwd: list[float | None]) -> None:
+    labelled = [i for i, r in enumerate(regs) if r.regime is not None]
+    typer.echo("")
+    if not labelled:
+        typer.echo(f"{pair}: sem regimes ainda (as notas exigem 1 ano de histórico).")
+        return
+    first, last = regs[labelled[0]], regs[-1]
+    now = REGIME_LABELS[last.regime] if last.regime else "n/d"
+    since = (
+        "confirmado hoje (3 dias seguidos)"
+        if last.days_in_regime == 1
+        else f"há {last.days_in_regime} dias desde a confirmação"
+    )
+    typer.echo(
+        f"{pair}: regime em {last.open_time:%Y-%m-%d}: {now}, {since}"
+        + (
+            f" (hoje, sozinho, o dia seria: {REGIME_LABELS[last.raw]})"
+            if last.raw and last.raw != last.regime
+            else ""
+        )
+    )
+    seq = [r.regime for r in regs]
+    runs = spells(seq)
+    daily = transition_matrix(seq)
+    typer.echo(f"Histórico de {first.open_time:%Y-%m-%d} a {last.open_time:%Y-%m-%d}:")
+    typer.echo(
+        f"  {'Regime':<14}{'Dias':>6}{'% tempo':>9}{'Vezes':>7}{'Dura (média)':>14}"
+        f"{'Fica amanhã':>13}{'Preço 30d depois (média)':>27}"
+    )
+    few = 5
+    total = len(labelled)
+    for code, label in REGIME_LABELS.items():
+        idx = [i for i in labelled if seq[i] == code]
+        mine = [n for c, _, n in runs if c == code]
+        after = [x for i in idx if (x := fwd[i]) is not None]
+        stay = daily[code][code]
+        typer.echo(
+            f"  {label:<14}{len(idx):>6}{pt(100 * len(idx) / total, 0) + '%':>9}{len(mine):>7}"
+            + f"{(pt(sum(mine) / len(mine), 0) + ' dias') if mine else '-':>14}"
+            + f"{(pt(100 * stay, 0) + '%') if mine else '-':>13}"
+            + f"{_after_text(after, len(mine), few):>27}"
+        )
+    every = [x for i in labelled if (x := fwd[i]) is not None]
+    typer.echo(
+        f"  {'Todos os dias':<14}{total:>6}{'100%':>9}{'':>7}{'':>14}{'':>13}"
+        f"{_after_text(every, few, few):>27}"
+    )
+    moves: dict[str, dict[str, int]] = {}
+    for (a, _, _), (b, _, _) in itertools.pairwise(runs):
+        moves.setdefault(a, {}).setdefault(b, 0)
+        moves[a][b] += 1
+    typer.echo("  Quando o regime muda, para onde vai (vezes):")
+    for a, dest in moves.items():
+        parts = ", ".join(
+            f"{REGIME_LABELS[b]} {n}" for b, n in sorted(dest.items(), key=lambda x: -x[1])
+        )
+        typer.echo(f"    {REGIME_LABELS[a]} → {parts}")
+    typer.echo("  Últimas mudanças:")
+    for (a, _, _), (b, start, _) in list(itertools.pairwise(runs))[-6:]:
+        typer.echo(f"    {regs[start].open_time:%Y-%m-%d}: {REGIME_LABELS[a]} → {REGIME_LABELS[b]}")
+
+
+@research_app.command("regimes")
+def research_regimes(
+    day: str = typer.Option("", "--date", help="Último dia AAAA-MM-DD (padrão: o último guardado)"),
+    symbols: str = typer.Option("BTCUSDT,ETHUSDT", help="Pares separados por vírgula"),
+    save: bool = typer.Option(False, "--salvar", help="Gravar a tabela por data em CSV"),
+) -> None:
+    """Regime de mercado de cada dia (regras simples sobre as notas) e como eles se sucedem."""
+    pairs, insts, history = _feature_history(day, symbols)
+    scored = score_rows(history, ScoreParams())
+    regs = regime_rows(scored)
+    typer.echo(
+        "Regimes por regras simples sobre as notas (limites escolhidos à mão, não validados)."
+        " Um regime novo só vale depois de 3 dias seguidos, para um dia isolado não trocar o"
+        " rótulo."
+    )
+    for inst, pair in zip(insts, pairs, strict=True):
+        idx = [i for i, r in enumerate(regs) if r.instrument == inst]
+        mine = [regs[i] for i in idx]
+        feats = [history[i] for i in idx]
+        _print_regimes(pair, mine, _forward_30d(feats))
+        if save and mine:
+            keep = [(r, scored[i]) for r, i in zip(mine, idx, strict=True) if r.regime]
+
+            def note(sr: ScoreRow, dim: str) -> float | None:
+                d = sr.dimensions[dim]
+                return None if d is None else round(d.score, 1)
+
+            frame = pl.DataFrame(
+                {
+                    "data": [f"{r.open_time:%Y-%m-%d}" for r, _ in keep],
+                    "regime": [REGIME_LABELS[r.regime or ""] for r, _ in keep],
+                    "regime_do_dia_sem_confirmacao": [
+                        REGIME_LABELS[r.raw] if r.raw else "" for r, _ in keep
+                    ],
+                    "dias_desde_confirmacao": [r.days_in_regime for r, _ in keep],
+                    "nota_tendencia": [note(sr, "trend") for _, sr in keep],
+                    "nota_volatilidade": [note(sr, "volatility") for _, sr in keep],
+                    "nota_pressao_compradora": [note(sr, "buy_pressure") for _, sr in keep],
+                }
+            )
+            out = data_dir() / "research" / "regimes" / f"{pair}_1d.csv"
+            atomic_write(
+                out,
+                lambda tmp, f=frame: f.write_csv(
+                    tmp, separator=";", decimal_comma=True, include_bom=True
+                ),
+            )
+            typer.echo(
+                f"  Tabela por data salva em {out} (separada por ponto e vírgula, abre no"
+                " Excel; começa no primeiro dia com regime)"
+            )
+    typer.echo("")
+    typer.echo(
+        "Fica amanhã = chance de o regime continuar no dia seguinte. Preço 30d depois ="
+        " variação média do preço nos 30 dias após os dias daquele regime: descreve o"
+        " passado, não é previsão. Compare com a linha Todos os dias: num período em que o"
+        " preço subiu muito, quase todo regime tem média positiva."
+    )
+    typer.echo(
+        "Os números usam só o histórico até a data escolhida, por isso mudam com --date."
+        " Capitulação quase sempre vira Baixa porque, depois da queda violenta, a tendência"
+        " continua negativa; a recuperação, quando vem, aparece depois como Lateral."
+    )
 
 
 @research_app.command("snapshot")

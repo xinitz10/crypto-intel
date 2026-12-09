@@ -240,6 +240,12 @@ uv run ci research snapshot --date 2026-11-01 --ate 2026-11-30 --salvar
 ```
 O primeiro mostra as notas de cada ativo e do mercado e a impressão digital (SHA-256) do retrato. O segundo grava um arquivo por dia em `data/intelligence/snapshots/v2/1d/`. Rodar de novo não sobrescreve nada: confere se o retrato refeito é idêntico ao gravado e avisa se for diferente.
 
+Regimes de mercado (o "clima" de cada dia) e como eles se sucedem:
+```bash
+uv run ci research regimes --salvar
+```
+Mostra o regime atual de BTC e ETH, quanto tempo cada regime costuma durar, a chance de continuar no dia seguinte, para onde o mercado vai quando muda e as últimas mudanças. Com `--salvar`, grava a tabela de regimes por data em `data/research/regimes/` (abre no Excel).
+
 Registro de experimentos:
 ```bash
 uv run ci research registry
@@ -334,6 +340,8 @@ Mostra as taxas em uso, um exemplo de custo/risco e compara o custo estimado com
 | Percentil | Posição de um valor numa lista ordenada. "Percentil 90" = maior que 90% dos valores comparados. As notas do sistema usam percentis calculados só com os dias anteriores. |
 | Nota por dimensão (score) | Resumo de -100 a +100 de um aspecto do mercado (tendência, volatilidade, pressão compradora), comparando hoje com o próprio passado do ativo. 0 = normal; perto de +100 ou -100 = extremo. Não é previsão: descreve o momento. |
 | Retrato do mercado (snapshot) | Arquivo com tudo o que o sistema sabia do mercado num dia: indicadores e notas de cada ativo e a média do mercado. Refeito para uma data passada, sai idêntico byte a byte; se sair diferente, os dados ou o método mudaram. |
+| Regime de mercado | Rótulo simples para o "clima" do mercado num período: alta calma, alta agitada, lateral, baixa, capitulação (queda violenta) ou euforia (alta esticada e rápida). Serve para cada estratégia dizer em que clima pode operar. |
+| Matriz de transição | Tabela que mostra, para cada regime, com que frequência o mercado continua nele no dia seguinte ou passa para outro. |
 | DCA | Aportar um valor fixo em datas fixas (ex.: todo mês), sem tentar acertar o melhor momento. |
 | Rebalancear | Voltar a carteira para as proporções combinadas (ex.: 50/50), vendendo o que subiu demais e comprando o que ficou para trás. |
 | Ordem a mercado / limitada | A mercado executa na hora, pelo melhor preço disponível (paga spread e slippage). Limitada fica esperando no livro até alguém aceitar o seu preço; pode nunca executar. |
