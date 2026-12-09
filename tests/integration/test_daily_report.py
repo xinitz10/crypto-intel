@@ -13,6 +13,7 @@ from crypto_intel.interfaces.scheduler import (
     _months_to_fetch,  # pyright: ignore[reportPrivateUsage]
     build_scheduler,
     daily_job,
+    missed_today,
     next_report_time,
 )
 from crypto_intel.reporting.daily import (
@@ -39,7 +40,10 @@ def test_report_content(tmp_path: Path) -> None:
     rep = build_daily_report(data, INSTS, NOW)
     md = rep.markdown
     assert rep.day == f"{LAST:%Y-%m-%d}"
-    assert md.startswith(f"# Relatório diário: {NOW - timedelta(hours=3):%d/%m/%Y}")
+    assert md.startswith(
+        f"# Relatório diário de {NOW - timedelta(hours=3):%d/%m/%Y}: mercado até {LAST:%d/%m/%Y}"
+    )
+    assert "| Mercado (média simples) |" in md
     for section in ("## Resumo", "## Por ativo", "## O que mudou", "## Saúde dos dados"):
         assert section in md
     assert "| BTCUSDT |" in md and "| ETHUSDT |" in md
@@ -93,6 +97,27 @@ def test_schedule_is_08h_sao_paulo() -> None:
     assert next_report_time(after).astimezone(UTC) == datetime(2026, 12, 10, 11, 0, tzinfo=UTC)
     job: Any = build_scheduler(SimulatedClock(before)).get_job("daily_report")  # pyright: ignore[reportUnknownMemberType]
     assert job is not None and job.max_instances == 1
+    assert sched_job(before) is None  # before 08:00: no catch-up
+
+
+def sched_job(now: datetime, root: Path | None = None) -> Any:
+    return build_scheduler(SimulatedClock(now), root).get_job("daily_report_catch_up")  # pyright: ignore[reportUnknownMemberType]
+
+
+def test_catch_up_after_missed_08h(tmp_path: Path) -> None:
+    late = datetime(2026, 12, 9, 13, 0, tzinfo=UTC)  # 10:00 in São Paulo, no report yet
+    early = datetime(2026, 12, 9, 10, 0, tzinfo=UTC)  # 07:00 in São Paulo
+    assert missed_today(late, tmp_path)
+    assert not missed_today(early, tmp_path)
+    assert sched_job(late, tmp_path) is not None
+    path = report_path(tmp_path, late)
+    path.parent.mkdir(parents=True)
+    path.write_text("ok", encoding="utf-8")
+    assert not missed_today(late, tmp_path)
+    assert sched_job(late, tmp_path) is None
+
+
+def test_months_to_fetch() -> None:
     assert _months_to_fetch(date(2026, 1, 15)) == (date(2025, 12, 1), date(2026, 1, 1))
     assert _months_to_fetch(date(2026, 12, 9)) == (date(2026, 11, 1), date(2026, 12, 1))
 

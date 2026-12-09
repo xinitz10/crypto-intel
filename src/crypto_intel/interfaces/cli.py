@@ -2613,11 +2613,14 @@ def scheduler() -> None:
     """Deixa rodando: todo dia às 08:00 (Brasília) baixa as velas e gera o relatório."""
     from crypto_intel.interfaces.scheduler import (  # noqa: PLC0415
         build_scheduler,
+        missed_today,
         next_report_time,
     )
 
     configure_logging()
     clock = SystemClock()
+    if missed_today(clock.now()):
+        typer.echo("O relatório de hoje ainda não saiu (PC desligado às 08:00?): gerando agora.")
     sched = build_scheduler(clock)
     nxt = next_report_time(clock.now())
     typer.echo(

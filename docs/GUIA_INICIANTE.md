@@ -252,7 +252,7 @@ Relatório diário (resumo do mercado em português):
 uv run ci report daily        # gera agora: baixa as velas novas e escreve o relatório
 uv run ci scheduler           # deixa rodando: gera sozinho todo dia às 08:00 (Brasília)
 ```
-O relatório fica em `data/reports/daily/AAAA-MM-DD.md` (abre em qualquer editor de texto; no VS Code, Ctrl+Shift+V mostra formatado). O agendador só funciona enquanto aquele terminal do Ubuntu estiver aberto e o PC ligado; se o PC estiver dormindo às 08:00, ele gera ao acordar (até 1 hora depois). Para parar, Ctrl+C.
+O relatório fica em `data/reports/daily/AAAA-MM-DD.md` (abre em qualquer editor de texto; no VS Code, Ctrl+Shift+V mostra formatado). O agendador só funciona enquanto aquele terminal do Ubuntu estiver aberto e o PC ligado. Se o PC estiver dormindo às 08:00, ele gera ao acordar (até 1 hora depois). Se o PC estava desligado, basta abrir o terminal e rodar `uv run ci scheduler` de novo: passando das 08:00 sem o relatório do dia, ele gera na hora. Para parar, Ctrl+C. O título do relatório traz duas datas: o dia em que foi gerado e o último dia de mercado fechado (o de ontem).
 
 Regimes de mercado (o "clima" de cada dia) e como eles se sucedem:
 ```bash

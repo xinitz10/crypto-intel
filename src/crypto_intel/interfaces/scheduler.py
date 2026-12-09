@@ -9,6 +9,7 @@ report: the report's data-health section says the data is late.
 
 from __future__ import annotations
 
+import logging
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, cast
@@ -23,7 +24,12 @@ from crypto_intel.data.connectors.binance_vision import BinanceVisionClient
 from crypto_intel.data.ingest.binance_vision import ingest_klines
 from crypto_intel.data.storage import data_dir
 from crypto_intel.intelligence.snapshot import SnapshotMismatchError, save_snapshot
-from crypto_intel.reporting.daily import DISPLAY_TZ, build_daily_report, save_daily_report
+from crypto_intel.reporting.daily import (
+    DISPLAY_TZ,
+    build_daily_report,
+    report_path,
+    save_daily_report,
+)
 from crypto_intel.reporting.market_state import load_market
 
 EXCHANGE = "BINANCE"
@@ -87,7 +93,14 @@ def next_report_time(now: datetime) -> datetime:
     return nxt
 
 
+def missed_today(now: datetime, root: Path | None = None) -> bool:
+    """Past 08:00 in São Paulo and today's report not written yet (PC was off or asleep)."""
+    local = now.astimezone(DISPLAY_TZ)
+    return local.hour >= REPORT_HOUR and not report_path(root or data_dir(), now).exists()
+
+
 def build_scheduler(clock: Clock, root: Path | None = None) -> BlockingScheduler:
+    logging.getLogger("apscheduler").setLevel(logging.WARNING)  # its INFO lines are noise
     scheduler = BlockingScheduler(timezone=DISPLAY_TZ)
     scheduler.add_job(
         daily_job,
@@ -98,4 +111,10 @@ def build_scheduler(clock: Clock, root: Path | None = None) -> BlockingScheduler
         max_instances=1,
         misfire_grace_time=3600,  # PC asleep at 08:00: still run if it wakes within 1 h
     )
+    if missed_today(clock.now(), root):  # started after 08:00 without today's report
+        scheduler.add_job(
+            daily_job,
+            kwargs={"clock": clock, "client": BinanceVisionClient(), "root": root},
+            id="daily_report_catch_up",
+        )
     return scheduler

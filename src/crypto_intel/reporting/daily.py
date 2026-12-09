@@ -6,6 +6,7 @@ as ``ci research snapshot``), the regime history and the data-health check. No L
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -31,6 +32,14 @@ class DailyReport:
 def _br(day: str) -> str:
     y, m, d = day.split("-")
     return f"{d}/{m}/{y}"
+
+
+def _move(asset: dict[str, Any], feature: str) -> str:
+    x = asset["features"].get(feature)
+    if x is None:
+        return "n/d"
+    change = (math.exp(x) - 1) * 100
+    return f"{change:+.1f}%".replace(".", ",")
 
 
 def _cell(d: dict[str, Any] | None) -> str:
@@ -75,11 +84,11 @@ def build_daily_report(data: MarketData, instruments: list[str], now: datetime) 
     payload: dict[str, Any] = snap.payload
     local = now.astimezone(DISPLAY_TZ)
     lines = [
-        f"# Relatório diário: {local:%d/%m/%Y}",
+        f"# Relatório diário de {local:%d/%m/%Y}: mercado até {_br(day)}",
         "",
         f"Gerado em {local:%d/%m/%Y %H:%M} (horário de Brasília) com as velas diárias até"
-        f" o fechamento de {_br(day)} (00:00 UTC do dia seguinte). Só leitura; nenhuma ordem"
-        " foi enviada.",
+        f" o fechamento de {_br(day)} (00:00 UTC do dia seguinte, 21:00 em Brasília). Só"
+        " leitura; nenhuma ordem foi enviada.",
         "",
         "## Resumo",
         "",
@@ -87,18 +96,26 @@ def build_daily_report(data: MarketData, instruments: list[str], now: datetime) 
         "",
         "## Por ativo",
         "",
-        "| Ativo | Regime | Tendência | Volatilidade | Pressão compradora |",
-        "|---|---|---|---|---|",
+        "| Ativo | Preço no dia | Preço em 7 dias | Regime | Tendência | Volatilidade"
+        " | Pressão compradora |",
+        "|---|---|---|---|---|---|---|",
     ]
     for a in payload["assets"]:
         reg: dict[str, Any] = a.get("regime") or {}
         code: str | None = reg.get("regime")
-        regime = f"{REGIME_TEXT[code]} ({reg['days']} d)" if code else "n/d"
+        days_txt = "1 dia" if reg.get("days") == 1 else f"{reg.get('days')} dias"
+        regime = f"{REGIME_TEXT[code]} ({days_txt})" if code else "n/d"
         dims = a["dimensions"]
         lines.append(
-            f"| {a['instrument'].split(':')[1]} | {regime} | {_cell(dims.get('trend'))}"
+            f"| {a['instrument'].split(':')[1]} | {_move(a, 'ret_1d')} | {_move(a, 'ret_7d')}"
+            f" | {regime} | {_cell(dims.get('trend'))}"
             f" | {_cell(dims.get('volatility'))} | {_cell(dims.get('buy_pressure'))} |"
         )
+    m = payload["market"]
+    lines.append(
+        f"| Mercado (média simples) | | | | {_cell(m.get('trend'))}"
+        f" | {_cell(m.get('volatility'))} | {_cell(m.get('buy_pressure'))} |"
+    )
     lines += [
         "",
         "Notas de -100 a +100 comparando com o passado do próprio ativo;"
@@ -107,8 +124,12 @@ def build_daily_report(data: MarketData, instruments: list[str], now: datetime) 
     ]
     for a in payload["assets"]:
         lines += [a["text"], ""]
-    lines += ["## O que mudou desde o dia anterior", ""]
-    changes = _changes(payload, snapshot_for(data, days[-2]).payload) if len(days) > 1 else []
+    prev_day = days[-2] if len(days) > 1 else None
+    lines += [
+        f"## O que mudou em relação a {_br(prev_day)}" if prev_day else "## O que mudou",
+        "",
+    ]
+    changes = _changes(payload, snapshot_for(data, prev_day).payload) if prev_day else []
     lines += [f"- {c}" for c in changes] or [
         f"- Nenhuma mudança de regime nem de nota acima de {BIG_MOVE:.0f} pontos."
     ]
