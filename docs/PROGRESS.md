@@ -209,4 +209,4 @@ Demonstração: `ci backtest l2` (tabela mês a mês e comparação com o DCA co
 ### Entrega 17 — revisão da ADR-0002 (2026-12-09)
 | Tarefa | Status | Evidência |
 |---|---|---|
-| F2.20 revisão da engine | ✅ aguardando aprovação do Fellipe **[G]** | `docs/adr/0002-backtest-and-live-engine.md` §9: NautilusTrader 2.0 ainda em release candidate (rc10, 30/11/2026) com mudanças incompatíveis no adapter Binance a cada RC; núcleo da engine própria com ~750 linhas e 293 testes no projeto; 5 defeitos achados e corrigidos na Fase 2, todos na camada que seria nossa em qualquer opção. Proposta: manter a engine própria; reavaliar antes da Fase 4 |
+| F2.20 revisão da engine | ✅ aprovada por Fellipe em 2026-12-09 **[G]** | `docs/adr/0002-backtest-and-live-engine.md` §9: NautilusTrader 2.0 ainda em release candidate (rc10, 30/11/2026) com mudanças incompatíveis no adapter Binance a cada RC; núcleo da engine própria com ~750 linhas e 293 testes no projeto; 5 defeitos achados e corrigidos na Fase 2, todos na camada que seria nossa em qualquer opção. Proposta: manter a engine própria; reavaliar antes da Fase 4 |

@@ -106,7 +106,7 @@ O perfil passou de programação avançada para **iniciante**. Reavaliamos a esc
 
 ## 9. Revisão do fim da Fase 2 (F2.20, 2026-12-09)
 
-Ponto de reavaliação previsto na seção 5. Conclusão proposta: **manter a Opção C**.
+Ponto de reavaliação previsto na seção 5. Decisão: **manter a Opção C** (aprovada por Fellipe em 2026-12-09).
 
 ### 9.1 Situação do NautilusTrader (verificado em 2026-12-09)
 - PyPI: versão estável mais recente ainda é a 1.231.0 (02/08/2026), classificada como "4 - Beta".
