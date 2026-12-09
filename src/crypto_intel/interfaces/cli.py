@@ -2275,8 +2275,10 @@ def research_scores(
     )
     typer.echo(
         "conf. = confiança na nota (regra prática, não validada): alta quando os indicadores"
-        " da dimensão apontam para o mesmo lado, todos existem e há 4 anos de histórico"
-        " para comparar. Com um indicador só (pressão compradora), no máximo média."
+        " da dimensão apontam para o mesmo lado, todos existem e há bastante histórico para"
+        " comparar (cai aos poucos com menos de 4 anos). Com um indicador só (pressão"
+        " compradora), no máximo média. Nota relativa: num topo depois de altas ainda maiores,"
+        " a tendência pode sair só moderada."
     )
     typer.echo(
         "A nota diz se o valor está alto ou baixo para o próprio ativo, não em absoluto: compras"
