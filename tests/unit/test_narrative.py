@@ -45,12 +45,16 @@ def asset(regime: str | None = "bear", raw: str | None = "bear", days: int = 31)
 
 def test_asset_text_uses_only_snapshot_numbers() -> None:
     text = explain_asset(asset())
-    assert text.startswith("BTCUSDT em 30/11/2026: regime **de baixa** (há 31 dias)")
+    assert text.startswith(
+        "BTCUSDT em 30/11/2026: regime **de baixa** (há 31 dias desde a confirmação)"
+    )
     assert "Tendência -81 (de baixa, muito forte)" in text
     assert "a média de 50 dias cai 3,1% em 5 dias" in text
     assert "o preço caiu 23,2% em 30 dias" in text  # log return shown as plain change
     assert "Volatilidade +63 (acima do normal, forte)" in text
-    assert text.count("volatilidade anualizada") == 1  # one volatility clause only
+    assert text.count("volatilidade de 30 dias") == 1  # one volatility clause only
+    assert "(pela máxima e mínima), anualizada, está em 57,0%" in text
+    assert "quase equilíbrio" in text
     assert "a oscilação média diária é de 5,2%" in text
     assert "50,7% do volume dos últimos 7 dias foi compra a mercado" in text
     assert "Confiança: alta para tendência e volatilidade; média para pressão compradora." in text
@@ -80,9 +84,14 @@ def test_dimension_words(name: str, score: float, want: str) -> None:
 
 
 def test_feature_clauses() -> None:
-    assert describe_feature("sma200_gap", 0.42) == "está 42,0% acima da média de 200 dias"
-    assert describe_feature("donchian20", 0.05) == "está perto da mínima dos últimos 20 dias"
-    assert describe_feature("donchian20", 0.5) == "está no meio da faixa dos últimos 20 dias"
+    assert describe_feature("sma200_gap", 0.42) == "o preço está 42,0% acima da média de 200 dias"
+    assert (
+        describe_feature("donchian20", 0.05) == "o preço está perto da mínima dos últimos 20 dias"
+    )
+    assert (
+        describe_feature("donchian20", 0.5) == "o preço está no meio da faixa dos últimos 20 dias"
+    )
+    assert "quase equilíbrio" not in (describe_feature("taker_buy7", 0.6) or "")
     assert describe_feature("ret_7d", math.log(1.05)) == "o preço subiu 5,0% em 7 dias"
     assert describe_feature("ret_7d", None) is None
     assert describe_feature("adx14", 30.0) is None
@@ -99,5 +108,16 @@ def test_market_text() -> None:
     assert "regimes diferentes: baixa e lateral" in text
     assert text.endswith(DISCLAIMER)
     b["regime"] = {"regime": "bear", "raw": "bear", "days": 2}
-    assert "todos em baixa" in explain_market(payload)
+    assert "os dois em baixa" in explain_market(payload)
     assert "sem notas" in explain_market({"assets": [], "market": {"trend": None}})
+
+
+def test_price_moves_are_merged_and_low_confidence_explained() -> None:
+    a = asset()
+    a["dimensions"]["trend"] = dim(
+        97.0, [("ret_30d", 98.0, math.log(2.189)), ("ret_90d", 97.0, math.log(3.594))], "baixa"
+    )
+    text = explain_asset(a)
+    assert "o preço subiu 118,9% em 30 dias e 259,4% em 90 dias" in text
+    assert "pouco histórico para comparar" in text
+    assert "pouco histórico" not in explain_asset(asset())

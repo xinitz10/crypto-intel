@@ -43,6 +43,17 @@ DIMENSION_NAME = {
     "buy_pressure": "Pressão compradora",
 }
 
+VOL_NAME = {
+    "vol_cc30": "pelos fechamentos",
+    "vol_park30": "pela máxima e mínima",
+    "vol_gk30": "Garman-Klass",
+}
+
+LOW_CONFIDENCE = (
+    "Confiança baixa costuma vir de pouco histórico para comparar (menos de 4 anos),"
+    " de indicadores apontando para lados diferentes ou de um indicador só."
+)
+
 DISCLAIMER = "Isto descreve o momento com base no passado; não é recomendação de compra ou venda."
 
 
@@ -79,6 +90,13 @@ def describe_dimension(name: str, score: float) -> str:
     return f"{side}, {s}"
 
 
+def _buy_clause(value: float) -> str:
+    text = f"{_pct(value)} do volume dos últimos 7 dias foi compra a mercado"
+    if abs(value - 0.5) < 0.03:
+        text += " (em valor absoluto, quase equilíbrio: a nota compara com o normal do ativo)"
+    return text
+
+
 def describe_feature(feature: str, value: float | None) -> str | None:  # noqa: PLR0911
     """One factual clause per indicator, from its stored value."""
     if value is None or not math.isfinite(value):
@@ -91,7 +109,7 @@ def describe_feature(feature: str, value: float | None) -> str | None:  # noqa: 
     if feature in ("sma50_gap", "sma200_gap"):
         n = feature[3:-4]
         side = "acima" if value >= 0 else "abaixo"
-        return f"está {_pct(value)} {side} da média de {n} dias"
+        return f"o preço está {_pct(value)} {side} da média de {n} dias"
     if feature == "sma50_slope":
         verb = "sobe" if value >= 0 else "cai"
         return f"a média de 50 dias {verb} {_pct(value)} em 5 dias"
@@ -102,15 +120,15 @@ def describe_feature(feature: str, value: float | None) -> str | None:  # noqa: 
             where = "perto da mínima"
         else:
             where = "no meio da faixa"
-        return f"está {where} dos últimos 20 dias"
-    if feature.startswith("vol_"):
-        return f"a volatilidade anualizada está em {_pct(value)}"
+        return f"o preço está {where} dos últimos 20 dias"
+    if feature in VOL_NAME:
+        return f"a volatilidade de 30 dias ({VOL_NAME[feature]}), anualizada, está em {_pct(value)}"
     if feature == "atr14_pct":
         return f"a oscilação média diária é de {_pct(value)}"
     if feature == "bb_width20":
         return f"a faixa das bandas de Bollinger mede {_pct(value)} do preço"
     if feature == "taker_buy7":
-        return f"{_pct(value)} do volume dos últimos 7 dias foi compra a mercado"
+        return _buy_clause(value)
     return None
 
 
@@ -127,7 +145,18 @@ def _factors(dim: dict[str, Any], limit: int = 2) -> list[str]:
             out.append(text)
         if len(out) == limit:
             break
-    return out
+    return _merge_price_moves(out)
+
+
+def _merge_price_moves(parts: list[str]) -> list[str]:
+    """'o preço subiu 5% em 7 dias' + 'o preço subiu 9% em 30 dias' -> one clause."""
+    if len(parts) == 2:
+        a, b = parts
+        for verb in ("subiu", "caiu"):
+            head = f"o preço {verb} "
+            if a.startswith(head) and b.startswith(head):
+                return [a + " e " + b[len(head) :]]
+    return parts
 
 
 def _join(parts: list[str]) -> str:
@@ -151,7 +180,7 @@ def explain_asset(asset: dict[str, Any]) -> str:
     code: str | None = reg.get("regime")
     if code:
         days: int = reg["days"]
-        since = "confirmado hoje" if days == 1 else f"há {days} dias"
+        since = "confirmado hoje" if days == 1 else f"há {days} dias desde a confirmação"
         lines.append(
             f"{pair} em {day}: regime **{REGIME_PHRASE[code]}** ({since}),"
             f" ou seja, {REGIME_MEANING[code]}."
@@ -180,6 +209,8 @@ def explain_asset(asset: dict[str, Any]) -> str:
             + "; ".join(f"{lvl} para {_join(names)}" for lvl, names in confs.items())
             + "."
         )
+        if "baixa" in confs:
+            lines.append(LOW_CONFIDENCE)
     return " ".join(lines)
 
 
@@ -196,8 +227,9 @@ def explain_market(payload: dict[str, Any]) -> str:
         if a.get("regime") and a["regime"].get("regime")
     ]
     same = len(set(regimes)) == 1 and len(regimes) == len(live) and regimes
+    everyone = "os dois" if len(live) == 2 else "todos"
     reg = (
-        f"todos em {regimes[0]}"
+        f"{everyone} em {regimes[0]}"
         if same
         else ("regimes diferentes: " + _join(regimes) if regimes else "sem regime")
     )
