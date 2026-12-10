@@ -94,5 +94,15 @@ Conclusões:
 - Os bytes por linha batem com a previsão; o que pesa é guardar o bruto junto (regra de auditoria: o bruto é imutável). Regra prática: **espaço total ≈ 2 × Parquet**.
 - Velas diárias de centenas de pares em arquivos mensais pequenos custam ~5× mais por linha. Irrelevante hoje (173 MB), mas juntar os meses em um arquivo por ano resolveria se crescer.
 - O Postgres é desprezível (só registros de operação).
-- **Limite real: o disco C: do PC.** O WSL mostra 952 GB livres, mas esse disco é virtual e fica dentro do C:, que tinha só **3,8 GB livres (98% cheio)** em 2026-12-09. Baixar velas de 1m de 15 ativos por 5 anos (≈ 3,6 GB) não cabe. Antes da gravação de 72 h e do 1m em massa: liberar espaço no C: ou mover o disco do WSL para outro disco (decisão do Fellipe).
+- **Limite real: o disco físico onde fica o disco virtual do WSL.** O WSL mostra 952 GB livres, mas esse tamanho é virtual. Na medição de 2026-12-09 parecia estar no C: (3,8 GB livres); em 2026-12-10 o Fellipe moveu o Ubuntu para o D:, conferido abaixo.
+
+### Onde fica cada coisa (conferido no PC em 2026-12-10)
+
+| O quê | Onde | Tamanho | Espaço livre no disco |
+|---|---|---|---|
+| Ubuntu (código e `data/` do projeto) | `D:\WSL\Ubuntu\ext4.vhdx` | 5,5 GB | D: **26 GB livres** (92% usado) |
+| Docker Desktop (inclui o volume do Postgres) | `C:\Users\...\AppData\Local\Docker\wsl\disk\docker_data.vhdx` | 2,6 GB | C: 3,2 GB livres (98% usado) |
+
+- Os dados de mercado e a gravação contínua ficam no D:. Os 26 GB livres cabem com folga a gravação de 72 h e as velas de 1m de 15 ativos por 5 anos (≈ 3,6 GB).
+- O Postgres cresce pouco (só registros de operação, 7,7 MB hoje), então ficar no C: não bloqueia nada agora. Mas o C: com 3,2 GB livres pode travar o Windows e o Docker se encher. Recomendado: no Docker Desktop, em Settings > Resources > Advanced > Disk image location, apontar para uma pasta no D:.
 
