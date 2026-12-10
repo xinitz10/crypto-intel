@@ -151,6 +151,13 @@ uv run ci live record --interval 1m --minutes 3
 ```
 Fica conectado à Binance pelo tempo pedido e grava cada candle que fecha. Antes de conectar, confere os últimos 3 dias e busca na API qualquer candle que esteja faltando. Com `--minutes 0` roda sem parar; para encerrar, aperte Ctrl+C (o que já chegou fica gravado).
 
+Dados que a Binance só guarda por pouco tempo (livro de ofertas e dados de futuros):
+```bash
+uv run ci live snapshots --minutes 10   # grava por 10 minutos
+uv run ci live status --horas 1         # confere se a última hora está completa
+```
+A cada minuto grava as 20 melhores ofertas de compra e de venda de cada moeda do universo e o preço dos contratos futuros (a diferença para o preço à vista se chama *basis*). A cada 5 minutos grava os contratos em aberto, as compras e vendas agressivas e quantas contas estão compradas ou vendidas nos futuros. Uma vez por dia guarda as regras dos pares. Só lê dados públicos: sem chave e sem ordens. O `status` compara as linhas gravadas com as esperadas e diz "ok" se faltar menos de 1%.
+
 O `bars` baixa candles de 1h de todas as moedas que já fizeram parte do universo (cerca de 190 MB, de 5 a 15 minutos na primeira vez).
 O `check` consulta a Binance **ao vivo** (só dados públicos, sem chave e sem ordens): lê as regras de cada par e o livro de ofertas das moedas do universo, e mostra quais passam nos filtros de spread e profundidade.
 O `build` lista todos os pares em USDT que já existiram na Binance (inclusive os que saíram), baixa os candles diários de cada um e escolhe, mês a mês, até 15 ativos. **Na primeira vez leva de 20 a 40 minutos** e ocupa uns 350 MB; depois só baixa o que falta. Se aparecer `ERRO: ... O universo NÃO foi salvo`, rode de novo; se repetir, me mande a mensagem.
@@ -371,6 +378,9 @@ Mostra as taxas em uso, um exemplo de custo/risco e compara o custo estimado com
 | Matriz de transição | Tabela que mostra, para cada regime, com que frequência o mercado continua nele no dia seguinte ou passa para outro. |
 | Painel (dashboard) | Página no navegador que junta as informações do sistema em gráficos e tabelas. O nosso roda só no seu computador (endereço 127.0.0.1, que ninguém de fora acessa). |
 | Agendador | Programa que fica rodando e executa tarefas em horários marcados, como o relatório das 08:00. |
+| Livro de ofertas | Lista das ordens de compra e de venda esperando na corretora, com preço e quantidade. Mostra quanto dá para comprar ou vender sem mexer muito no preço. |
+| Basis | Diferença entre o preço do contrato futuro e o preço à vista da moeda. Basis alto indica muita gente apostando na alta com alavancagem. |
+| Contratos em aberto (open interest) | Quantos contratos futuros estão abertos no momento. Subir junto com o preço indica dinheiro novo entrando na aposta. |
 | Banco de dados (Postgres) | Programa que guarda informações em tabelas, como uma planilha que o sistema consulta. Aqui ele anota cada execução das rotinas automáticas (tabela `job_runs`). Roda dentro do Docker. |
 | DCA | Aportar um valor fixo em datas fixas (ex.: todo mês), sem tentar acertar o melhor momento. |
 | Rebalancear | Voltar a carteira para as proporções combinadas (ex.: 50/50), vendendo o que subiu demais e comprando o que ficou para trás. |
