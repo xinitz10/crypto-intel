@@ -63,4 +63,36 @@ Legenda: ✔ verificado nesta data (link/observação) · ⚠ a verificar na doc
 | Token Terminal, Tokenomist | receita de protocolos, unlocks | L4 (seleção fundamentalista) fica fraco; prioridade baixa |
 
 ## 4. Estimativa de armazenamento
-Ver ARCHITECTURE §6. Medição real na tarefa F1.14.
+Previsão em ARCHITECTURE §6. Medição real (F1.14) feita no PC do Fellipe em 2026-12-09, com `du` e contagem de linhas dos Parquet.
+
+### O que existe hoje (737 MB em `data/`)
+
+| Dado | Arquivos | Linhas | Espaço | Bytes por linha |
+|---|---|---|---|---|
+| Velas 1d, 673 pares (2019 a 2026) | 20.680 | 621.677 | 173 MB | ≈ 278 (muitos arquivos pequenos) |
+| Velas 1h, 69 pares (2022-06 a 2026-12) | 3.139 | 2.249.854 | 138 MB | ≈ 61 |
+| Velas 4h, BTC e ETH (2022-12 a 2026-11) | 96 | 17.532 | 1,7 MB | ≈ 95 |
+| Velas 1m, 13 pares (≈ 1 dia) | 13 | 18.759 | 0,9 MB | ≈ 46 |
+| Métricas e funding de futuros, BTC (2020 a 2026) | 131 | 421.013 | 20 MB | ≈ 47 |
+| Outros Parquet (regras, universo, qualidade, registro) | 11 | ≈ 9.000 | 0,2 MB | |
+| **Total Parquet (normalizados)** | | **3,34 milhões** | **334 MB** | |
+| Arquivos brutos (zips e JSON originais, guardados para auditoria) | | | 331 MB | |
+| Retratos, relatórios, registro de pesquisa | | | ≈ 5 MB | |
+| Postgres (`job_runs`) | | 1 | 7,7 MB (volume Docker de 48 MB) | |
+| Gravação ao vivo (WebSocket, 3 min de teste) | 39 | | 0,2 MB | |
+
+### Previsto x medido
+
+| Item da previsão (15 ativos, 5 anos) | Previsto | Pela medição | Situação |
+|---|---|---|---|
+| Velas 1m spot (≈ 40 M linhas) | 1–2 GB | 40 M × 46 B ≈ **1,8 GB** normalizado, mais ≈ 1,8 GB de brutos ≈ **3,6 GB** | dentro da previsão para os Parquet; a previsão esqueceu os brutos, que **dobram** o espaço |
+| Métricas 5m de futuros (≈ 8 M linhas) | < 0,5 GB | 8 M × 47 B ≈ 0,4 GB (+ brutos) | confere |
+| Funding | < 10 MB | 0,4 MB para 1 ativo; ≈ 6 MB para 15 | confere |
+| Livro de ofertas próprio (top 20, a cada 60 s) | 1–3 GB/ano | ainda não medido (nenhuma gravação longa) | medir na gravação de 72 h (F1.12) |
+
+Conclusões:
+- Os bytes por linha batem com a previsão; o que pesa é guardar o bruto junto (regra de auditoria: o bruto é imutável). Regra prática: **espaço total ≈ 2 × Parquet**.
+- Velas diárias de centenas de pares em arquivos mensais pequenos custam ~5× mais por linha. Irrelevante hoje (173 MB), mas juntar os meses em um arquivo por ano resolveria se crescer.
+- O Postgres é desprezível (só registros de operação).
+- **Limite real: o disco C: do PC.** O WSL mostra 952 GB livres, mas esse disco é virtual e fica dentro do C:, que tinha só **3,8 GB livres (98% cheio)** em 2026-12-09. Baixar velas de 1m de 15 ativos por 5 anos (≈ 3,6 GB) não cabe. Antes da gravação de 72 h e do 1m em massa: liberar espaço no C: ou mover o disco do WSL para outro disco (decisão do Fellipe).
+
