@@ -52,3 +52,6 @@ docker compose up -d postgres
 
 ## Status
 Ver `docs/PROGRESS.md`.
+
+## Quadro do robô (Habblaud)
+O Fellipe acompanha o projeto pelo painel "Quadro do robô" do Habblaud, que lê `docs/STATUS.json` no GitHub (branch `main`). Em todo PR que muda o andamento (entrega concluída, fase nova, pendência dele criada ou resolvida), atualize também `docs/STATUS.json`: `updated`, `headline` (uma frase simples), o `state` das fases, `waiting` (o que depende dele, em palavras simples), `next` (3 a 5 próximos passos) e `recent` (as 5 últimas entregas, a mais nova primeiro). Sem jargão: explique siglas no próprio texto.
