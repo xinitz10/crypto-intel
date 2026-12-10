@@ -651,6 +651,9 @@ def live_snapshots(
         typer.echo(f"PARADO: {exc}. Espere antes de tentar de novo.")
         raise typer.Exit(code=1) from exc
     typer.echo(f"Moedas com contrato perpétuo: {len(recorder.perpetuals)} de {len(symbols)}")
+    missing = [s for s in symbols if s not in recorder.perpetuals]
+    if missing:
+        typer.echo(f"  sem futuro (só livro de ofertas): {', '.join(missing)}")
     typer.echo(f"Ciclos: {stats.cycles}")
     for name in DATASETS:
         typer.echo(f"  {LIVE_NAMES[name]}: {stats.ok[name]:,} ok, {stats.failed[name]} falhas")
@@ -684,19 +687,27 @@ def live_status(
     symbols = _universe_symbols()
     perps = BinanceFuturesClient().perpetual_symbols()
     n_perp = sum(s in perps for s in symbols)
+    minutes = round(hours * 60)
+    span = f"{minutes} min" if minutes < 120 else f"{pt(hours, 1)} h"
     typer.echo(
-        f"Janela: {start:%Y-%m-%d %H:%M} a {end:%Y-%m-%d %H:%M} UTC;"
+        f"Janela: {start:%Y-%m-%d %H:%M} a {end:%Y-%m-%d %H:%M} UTC ({span});"
         f" {len(symbols)} moedas, {n_perp} com futuro"
     )
-    ok = True
+    ok, full = True, True
     for c in coverage(data_dir(), start, end, len(symbols), n_perp):
         good = c.ratio >= 0.99
         ok &= good
+        full &= c.found >= c.expected
         typer.echo(
             f"  {LIVE_NAMES[c.dataset]}: {c.found:,} de {c.expected:,}"
             f" ({pt(c.ratio * 100, 1)}%) {'ok' if good else 'FALTANDO'}"
         )
-    typer.echo("Resultado: dentro de 1% do esperado." if ok else "Resultado: há buracos.")
+    if full:
+        typer.echo("Resultado: tudo completo.")
+    elif ok:
+        typer.echo("Resultado: faltam algumas linhas, mas dentro de 1% do esperado (aprovado).")
+    else:
+        typer.echo("Resultado: há buracos (falta mais de 1%).")
     if not ok:
         raise typer.Exit(code=1)
 

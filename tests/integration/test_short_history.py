@@ -240,14 +240,17 @@ def test_cli_snapshots_and_status(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     assert out.exit_code == 0, out.output
     assert "Gravando livro de ofertas e futuros de 3 moedas por 60 min" in out.output
     assert "Moedas com contrato perpétuo: 2 de 3" in out.output
+    assert "sem futuro (só livro de ofertas): PEPEUSDT" in out.output
     assert "livro de ofertas (spot): 180 ok, 0 falhas" in out.output
 
     status = run.invoke(cli.app, ["live", "status", "--horas", "1", "--ate", "2026-12-10T11:01"])
     assert status.exit_code == 0, status.output
     assert (
-        "Janela: 2026-12-10 10:01 a 2026-12-10 11:01 UTC; 3 moedas, 2 com futuro" in status.output
+        "Janela: 2026-12-10 10:01 a 2026-12-10 11:01 UTC (60 min); 3 moedas, 2 com futuro"
+        in status.output
     )
     assert "livro de ofertas (spot): 180 de 180 (100,0%) ok" in status.output
-    assert "dentro de 1% do esperado" in status.output
+    assert "Resultado: tudo completo." in status.output
     gap = run.invoke(cli.app, ["live", "status", "--horas", "2", "--ate", "2026-12-10T11:01"])
     assert gap.exit_code == 1 and "FALTANDO" in gap.output and "há buracos" in gap.output
+    assert "(2,0 h)" in gap.output
