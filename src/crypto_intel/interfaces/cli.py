@@ -94,6 +94,7 @@ from crypto_intel.data.ingest.short_history import (
     backfill_periods,
     coverage,
     next_slot,
+    recorded_since,
     run_recorder,
     saved_until,
 )
@@ -693,11 +694,17 @@ def live_status(
         end = next_slot(saved)
         typer.echo(f"Dados salvos até {saved:%Y-%m-%d %H:%M} UTC (o gravador salva a cada 15 min).")
     start = end - timedelta(hours=hours)
+    first = recorded_since(data_dir())
+    if first is not None and first > start:
+        start = first.replace(second=0, microsecond=0)
+        typer.echo(
+            f"A gravação começou em {first:%Y-%m-%d %H:%M} UTC; antes disso não há o que conferir."
+        )
     symbols = _universe_symbols()
     perps = BinanceFuturesClient().perpetual_symbols()
     n_perp = sum(s in perps for s in symbols)
-    minutes = round(hours * 60)
-    span = f"{minutes} min" if minutes < 120 else f"{pt(hours, 1)} h"
+    minutes = round((end - start).total_seconds() / 60)
+    span = f"{minutes} min" if minutes < 120 else f"{pt(minutes / 60, 1)} h"
     typer.echo(
         f"Janela: {start:%Y-%m-%d %H:%M} a {end:%Y-%m-%d %H:%M} UTC ({span});"
         f" {len(symbols)} moedas, {n_perp} com futuro"
@@ -711,6 +718,11 @@ def live_status(
             f"  {LIVE_NAMES[c.dataset]}: {c.found:,} de {c.expected:,}"
             f" ({pt(c.ratio * 100, 1)}%) {'ok' if good else 'FALTANDO'}"
         )
+    typer.echo(
+        "Obs.: compras x vendas e contas compradas x vendidas podem ser recuperadas depois"
+        " (ci live backfill, até 30 dias); livro de ofertas, preço de marcação e contratos"
+        " em aberto, não."
+    )
     if full:
         typer.echo("Resultado: tudo completo.")
     elif ok:

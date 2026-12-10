@@ -260,9 +260,19 @@ def test_cli_snapshots_and_status(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     fill = run.invoke(cli.app, ["live", "backfill", "--horas", "1"])
     assert fill.exit_code == 0, fill.output
     assert "2 moedas:" in fill.output and "períodos que faltavam foram buscados" in fill.output
-    gap = run.invoke(cli.app, ["live", "status", "--horas", "2", "--ate", "2026-12-10T11:01"])
+    after_fill = run.invoke(
+        cli.app, ["live", "status", "--horas", "1", "--ate", "2026-12-10T11:30"]
+    )
+    assert "Dados salvos até 2026-12-10 11:00 UTC" in after_fill.output  # backfill ignored
+    early = run.invoke(cli.app, ["live", "status", "--horas", "2", "--ate", "2026-12-10T11:01"])
+    assert early.exit_code == 0, early.output
+    assert "A gravação começou em 2026-12-10 10:01 UTC" in early.output
+    assert "(60 min)" in early.output  # the window shrinks to the recording
+    first_depth = sorted(live_dir(tmp_path, "depth").rglob("*.parquet"))[0]
+    first_depth.unlink()  # lose the first saved block of order books
+    gap = run.invoke(cli.app, ["live", "status", "--horas", "1", "--ate", "2026-12-10T11:01"])
     assert gap.exit_code == 1 and "FALTANDO" in gap.output and "há buracos" in gap.output
-    assert "(2,0 h)" in gap.output
+    assert "livro de ofertas, preço de marcação e contratos em aberto, não" in gap.output
 
 
 def test_late_publication_is_caught_up_and_backfill_fills_gaps(tmp_path: Path) -> None:

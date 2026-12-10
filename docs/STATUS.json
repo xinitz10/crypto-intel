@@ -2,38 +2,152 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-10",
-  "headline": "As Fases 1, 2 e 3 estão prontas. Para começar o treino sem dinheiro de verdade (Fase 4), faltam 4 coisas que dependem de você.",
+  "headline": "A gravação de 3 dias seguidos está rodando no seu PC até 12/12 às 23:29. Depois dela, faltam 3 coisas que dependem de você para começar o treino sem dinheiro de verdade.",
   "current": 4,
   "phases": [
-    { "n": 0, "name": "Fundação", "plain": "a base do projeto: organização, testes automáticos e regras", "state": "open", "note": "pronta, mas 2 itens seus seguram o fechamento" },
-    { "n": 1, "name": "Dados de mercado", "plain": "baixar e conferir o histórico de preços da Binance", "state": "done", "note": "concluída em 08/12" },
-    { "n": 2, "name": "Testes no passado", "plain": "simular estratégias com preços antigos (backtest) para ver se dariam lucro", "state": "done", "note": "concluída em 09/12" },
-    { "n": 3, "name": "Inteligência v1", "plain": "notas e retrato diário do mercado", "state": "done", "note": "concluída em 09/12" },
-    { "n": 4, "name": "Treino sem dinheiro", "plain": "controle de risco e o robô operando com dinheiro de mentira (paper), 24 horas por dia", "state": "current", "note": "esperando o portão de entrada" },
-    { "n": 5, "name": "Inteligência completa", "plain": "mais fontes de dados: blockchain, juros, sentimento, notícias", "state": "todo" },
-    { "n": 6, "name": "Estratégias", "plain": "testar uma a uma e manter só as que passam nos critérios", "state": "todo" },
-    { "n": 7, "name": "Aprendizado de máquina", "plain": "modelos que aprendem com os dados; só entram se forem melhores", "state": "todo" },
-    { "n": 8, "name": "Dinheiro real", "plain": "segurança reforçada e piloto com 5 a 10% do capital, com sua aprovação", "state": "todo" }
+    {
+      "n": 0,
+      "name": "Fundação",
+      "plain": "a base do projeto: organização, testes automáticos e regras",
+      "state": "open",
+      "note": "pronta, mas 2 itens seus seguram o fechamento"
+    },
+    {
+      "n": 1,
+      "name": "Dados de mercado",
+      "plain": "baixar e conferir o histórico de preços da Binance",
+      "state": "done",
+      "note": "concluída em 08/12"
+    },
+    {
+      "n": 2,
+      "name": "Testes no passado",
+      "plain": "simular estratégias com preços antigos (backtest) para ver se dariam lucro",
+      "state": "done",
+      "note": "concluída em 09/12"
+    },
+    {
+      "n": 3,
+      "name": "Inteligência v1",
+      "plain": "notas e retrato diário do mercado",
+      "state": "done",
+      "note": "concluída em 09/12"
+    },
+    {
+      "n": 4,
+      "name": "Treino sem dinheiro",
+      "plain": "controle de risco e o robô operando com dinheiro de mentira (paper), 24 horas por dia",
+      "state": "current",
+      "note": "esperando o portão de entrada"
+    },
+    {
+      "n": 5,
+      "name": "Inteligência completa",
+      "plain": "mais fontes de dados: blockchain, juros, sentimento, notícias",
+      "state": "todo"
+    },
+    {
+      "n": 6,
+      "name": "Estratégias",
+      "plain": "testar uma a uma e manter só as que passam nos critérios",
+      "state": "todo"
+    },
+    {
+      "n": 7,
+      "name": "Aprendizado de máquina",
+      "plain": "modelos que aprendem com os dados; só entram se forem melhores",
+      "state": "todo"
+    },
+    {
+      "n": 8,
+      "name": "Dinheiro real",
+      "plain": "segurança reforçada e piloto com 5 a 10% do capital, com sua aprovação",
+      "state": "todo"
+    }
   ],
   "waiting": [
-    { "id": "F0.21", "title": "Conversar com o contador", "why": "validar as regras de imposto escritas em docs/COMPLIANCE.md", "blocks": "Fase 0 e Fase 4" },
-    { "id": "F0.23", "title": "Criar a subconta na Binance", "why": "separar o dinheiro do robô das suas posições pessoais", "blocks": "Fase 0 e Fase 4" },
-    { "id": "F1.12", "title": "Deixar o PC ligado 72 horas", "why": "gravar 3 dias seguidos de preços ao vivo; ou usar um servidor alugado", "blocks": "Fase 4" },
-    { "id": "F4.12", "title": "Aprovar o custo de um servidor alugado (VPS)", "why": "para o treino rodar dia e noite sem depender do seu PC", "blocks": "Fase 4" },
-    { "id": "F4.06", "title": "Chave da conta de teste da Binance (testnet)", "why": "o robô treina ordens numa Binance de mentira; nenhum dinheiro real", "blocks": "Fase 4", "soon": true },
-    { "id": "F4.08", "title": "Criar o bot do Telegram", "why": "para o robô mandar alertas no seu celular", "blocks": "Fase 4", "soon": true }
+    {
+      "id": "F0.21",
+      "title": "Conversar com o contador",
+      "why": "validar as regras de imposto escritas em docs/COMPLIANCE.md",
+      "blocks": "Fase 0 e Fase 4"
+    },
+    {
+      "id": "F0.23",
+      "title": "Criar a subconta na Binance",
+      "why": "separar o dinheiro do robô das suas posições pessoais",
+      "blocks": "Fase 0 e Fase 4"
+    },
+    {
+      "id": "F1.12",
+      "title": "Deixar o PC ligado até 12/12 às 23:29",
+      "why": "a gravação de 72 horas (3 dias) de preços, ofertas e dados de futuros está rodando; se o PC desligar, ela recomeça do zero",
+      "blocks": "Fase 4"
+    },
+    {
+      "id": "F4.12",
+      "title": "Aprovar o custo de um servidor alugado (VPS)",
+      "why": "para o treino rodar dia e noite sem depender do seu PC",
+      "blocks": "Fase 4"
+    },
+    {
+      "id": "F4.06",
+      "title": "Chave da conta de teste da Binance (testnet)",
+      "why": "o robô treina ordens numa Binance de mentira; nenhum dinheiro real",
+      "blocks": "Fase 4",
+      "soon": true
+    },
+    {
+      "id": "F4.08",
+      "title": "Criar o bot do Telegram",
+      "why": "para o robô mandar alertas no seu celular",
+      "blocks": "Fase 4",
+      "soon": true
+    }
   ],
   "next": [
-    { "title": "Fechar o portão da Fase 4", "detail": "só faltam os itens que dependem de você" },
-    { "title": "Motor de risco completo", "detail": "limites por ordem, por estratégia e no total, com poder de veto" },
-    { "title": "Botão de emergência (kill switch)", "detail": "para tudo na hora, pelo computador ou pelo Telegram" },
-    { "title": "Ligar a conta de teste da Binance", "detail": "ordens de verdade, mas com dinheiro de mentira" }
+    {
+      "title": "Fechar o portão da Fase 4",
+      "detail": "só faltam os itens que dependem de você"
+    },
+    {
+      "title": "Motor de risco completo",
+      "detail": "limites por ordem, por estratégia e no total, com poder de veto"
+    },
+    {
+      "title": "Botão de emergência (kill switch)",
+      "detail": "para tudo na hora, pelo computador ou pelo Telegram"
+    },
+    {
+      "title": "Ligar a conta de teste da Binance",
+      "detail": "ordens de verdade, mas com dinheiro de mentira"
+    }
   ],
   "recent": [
-    { "date": "2026-12-10", "title": "Ubuntu movido para o disco D:", "detail": "26 GB livres para a gravação de 72 h" },
-    { "date": "2026-12-10", "title": "Revisão da engine e do conector CCXT", "detail": "mantida a engine própria" },
-    { "date": "2026-12-09", "title": "Espaço em disco real vs. previsto", "detail": "737 MB hoje, dentro do previsto" },
-    { "date": "2026-12-09", "title": "Registro das rotinas no banco", "detail": "cada execução fica gravada com início, fim e erro" },
-    { "date": "2026-12-09", "title": "Validação estatística da estratégia C1", "detail": "não passou; fica fora do treino na versão 1" }
+    {
+      "date": "2026-12-10",
+      "title": "Gravação de 72 horas ligada",
+      "detail": "livro de ofertas e dados de futuros a cada minuto, mais velas de 1 minuto; termina em 12/12 às 23:29"
+    },
+    {
+      "date": "2026-12-10",
+      "title": "Gravador do livro de ofertas e dos futuros",
+      "detail": "teste de 10 minutos no seu PC: 100% sem falhas"
+    },
+    {
+      "date": "2026-12-10",
+      "title": "Ubuntu movido para o disco D:",
+      "detail": "26 GB livres para a gravação de 72 h"
+    },
+    {
+      "date": "2026-12-10",
+      "title": "Revisão da engine e do conector CCXT",
+      "detail": "mantida a engine própria"
+    },
+    {
+      "date": "2026-12-09",
+      "title": "Espaço em disco real vs. previsto",
+      "detail": "737 MB hoje, dentro do previsto"
+    }
   ]
 }

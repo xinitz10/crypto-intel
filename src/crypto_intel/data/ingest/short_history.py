@@ -355,15 +355,33 @@ def _found_periods(root: Path, dataset: str) -> set[tuple[str, datetime]]:
     return {(str(a), b) for a, b in frame.select("symbol", "period_time").iter_rows()}
 
 
-def saved_until(root: Path) -> datetime | None:
-    """Latest ``available_time`` already written as Parquet (rows still in memory are not)."""
-    latest: datetime | None = None
-    for dataset in DATASETS:
+RECORDER_ONLY = ("depth", "mark")  # never written by backfill
+
+
+def _recorder_times(root: Path) -> list[datetime]:
+    times: list[datetime] = []
+    for dataset in RECORDER_ONLY:
         for f in live_dir(root, dataset).rglob("*.parquet"):
-            value = pl.read_parquet(f, columns=["available_time"])["available_time"].max()
-            if isinstance(value, datetime) and (latest is None or value > latest):
-                latest = value
-    return latest
+            if f.stem.endswith("_backfill"):
+                continue
+            column = pl.read_parquet(f, columns=["available_time"])["available_time"]
+            for value in (column.min(), column.max()):
+                if isinstance(value, datetime):
+                    times.append(value)
+    return times
+
+
+def saved_until(root: Path) -> datetime | None:
+    """Latest moment the recorder itself wrote to Parquet (rows still in memory are not
+    on disk yet). Backfill files are ignored: they say nothing about the recorder."""
+    times = _recorder_times(root)
+    return max(times) if times else None
+
+
+def recorded_since(root: Path) -> datetime | None:
+    """First moment the recorder wrote anything (before that there is nothing to find)."""
+    times = _recorder_times(root)
+    return min(times) if times else None
 
 
 def next_slot(now: datetime) -> datetime:
