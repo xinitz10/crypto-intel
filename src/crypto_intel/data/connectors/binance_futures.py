@@ -7,7 +7,8 @@ market data REST): base ``https://fapi.binance.com``; ``/fapi/v1/exchangeInfo`` 
 ``/fapi/v1/premiumIndex`` (mark price, index price, last funding rate) weight 1 with
 symbol, 10 without; ``/fapi/v1/openInterest`` weight 1; ``/futures/data/takerlongshortRatio``
 and ``/futures/data/globalLongShortAccountRatio`` weight 0 (own limit on the
-``/futures/data`` paths), parameters ``symbol``, ``period`` (5m...), ``limit``.
+``/futures/data`` paths), parameters ``symbol``, ``period`` (5m...), ``limit`` (max 500),
+``startTime``/``endTime``; only the last 30 days are available.
 Errors 429/418 are handled exactly like the spot client (418 stops, fail closed).
 """
 
@@ -62,15 +63,38 @@ class BinanceFuturesClient(BinanceMarketClient):
     def open_interest_raw(self, symbol: str) -> bytes:
         return self._get("/fapi/v1/openInterest", {"symbol": symbol})
 
-    def taker_ratio_raw(self, symbol: str) -> bytes:
-        """Last finished 5-minute taker buy/sell volume."""
+    def _period_params(
+        self, symbol: str, limit: int, start_ms: int | None, end_ms: int | None
+    ) -> dict[str, str]:
+        params = {"symbol": symbol, "period": PERIOD, "limit": str(limit)}
+        if start_ms is not None:
+            params["startTime"] = str(start_ms)
+        if end_ms is not None:
+            params["endTime"] = str(end_ms)
+        return params
+
+    def taker_ratio_raw(
+        self,
+        symbol: str,
+        limit: int = 3,
+        start_ms: int | None = None,
+        end_ms: int | None = None,
+    ) -> bytes:
+        """Taker buy/sell volume per finished 5-minute period (max 500, last 30 days)."""
         return self._get(
-            "/futures/data/takerlongshortRatio", {"symbol": symbol, "period": PERIOD, "limit": "1"}
+            "/futures/data/takerlongshortRatio",
+            self._period_params(symbol, limit, start_ms, end_ms),
         )
 
-    def long_short_raw(self, symbol: str) -> bytes:
-        """Last finished 5-minute long/short account ratio (all accounts)."""
+    def long_short_raw(
+        self,
+        symbol: str,
+        limit: int = 3,
+        start_ms: int | None = None,
+        end_ms: int | None = None,
+    ) -> bytes:
+        """Long/short account ratio (all accounts) per finished 5-minute period."""
         return self._get(
             "/futures/data/globalLongShortAccountRatio",
-            {"symbol": symbol, "period": PERIOD, "limit": "1"},
+            self._period_params(symbol, limit, start_ms, end_ms),
         )

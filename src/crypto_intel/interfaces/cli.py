@@ -91,9 +91,12 @@ from crypto_intel.data.ingest.live import run_live
 from crypto_intel.data.ingest.short_history import (
     DATASETS,
     ShortHistoryRecorder,
+    backfill_periods,
     coverage,
     next_slot,
+    recorded_since,
     run_recorder,
+    saved_until,
 )
 from crypto_intel.data.ingest.universe import (
     UniverseBuildError,
@@ -683,12 +686,25 @@ def live_status(
         if end_text
         else next_slot(SystemClock().now()) - timedelta(minutes=1)
     )
+    saved = saved_until(data_dir())
+    if saved is None:
+        typer.echo("Nada gravado ainda. Rode antes: ci live snapshots")
+        raise typer.Exit(code=1)
+    if saved < end:  # rows are written every 15 min: do not count the unsaved minutes
+        end = next_slot(saved)
+        typer.echo(f"Dados salvos até {saved:%Y-%m-%d %H:%M} UTC (o gravador salva a cada 15 min).")
     start = end - timedelta(hours=hours)
+    first = recorded_since(data_dir())
+    if first is not None and first > start:
+        start = first.replace(second=0, microsecond=0)
+        typer.echo(
+            f"A gravação começou em {first:%Y-%m-%d %H:%M} UTC; antes disso não há o que conferir."
+        )
     symbols = _universe_symbols()
     perps = BinanceFuturesClient().perpetual_symbols()
     n_perp = sum(s in perps for s in symbols)
-    minutes = round(hours * 60)
-    span = f"{minutes} min" if minutes < 120 else f"{pt(hours, 1)} h"
+    minutes = round((end - start).total_seconds() / 60)
+    span = f"{minutes} min" if minutes < 120 else f"{pt(minutes / 60, 1)} h"
     typer.echo(
         f"Janela: {start:%Y-%m-%d %H:%M} a {end:%Y-%m-%d %H:%M} UTC ({span});"
         f" {len(symbols)} moedas, {n_perp} com futuro"
@@ -702,6 +718,11 @@ def live_status(
             f"  {LIVE_NAMES[c.dataset]}: {c.found:,} de {c.expected:,}"
             f" ({pt(c.ratio * 100, 1)}%) {'ok' if good else 'FALTANDO'}"
         )
+    typer.echo(
+        "Obs.: compras x vendas e contas compradas x vendidas podem ser recuperadas depois"
+        " (ci live backfill, até 30 dias); livro de ofertas, preço de marcação e contratos"
+        " em aberto, não."
+    )
     if full:
         typer.echo("Resultado: tudo completo.")
     elif ok:
@@ -710,6 +731,32 @@ def live_status(
         typer.echo("Resultado: há buracos (falta mais de 1%).")
     if not ok:
         raise typer.Exit(code=1)
+
+
+@live_app.command("backfill")
+def live_backfill(
+    hours: float = typer.Option(
+        72, "--horas", min=0.1, max=24 * 30, help="Quantas horas para trás"
+    ),
+) -> None:
+    """Busca na API os períodos de 5 min de futuros que a gravação perdeu (até 30 dias)."""
+    _setup("live_backfill", "ALL")
+    clock = SystemClock()
+    end = next_slot(clock.now()) - timedelta(minutes=1)
+    start = end - timedelta(hours=hours)
+    futures = BinanceFuturesClient()
+    perps = futures.perpetual_symbols()
+    symbols = [s for s in _universe_symbols() if s in perps]
+    try:
+        added = backfill_periods(futures, clock, symbols, start, end)
+    except BinanceBannedError as exc:
+        typer.echo(f"PARADO: {exc}. Espere antes de tentar de novo.")
+        raise typer.Exit(code=1) from exc
+    typer.echo(
+        f"Períodos de {start:%Y-%m-%d %H:%M} a {end:%Y-%m-%d %H:%M} UTC, {len(symbols)} moedas:"
+    )
+    for name, n in added.items():
+        typer.echo(f"  {LIVE_NAMES[name]}: {n} períodos que faltavam foram buscados")
 
 
 def _replay_once(source: HistoricalBarSource, start: datetime) -> tuple[int, int, str, datetime]:

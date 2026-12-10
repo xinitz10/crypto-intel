@@ -157,6 +157,10 @@ uv run ci live snapshots --minutes 10   # grava por 10 minutos
 uv run ci live status --horas 1         # confere se a última hora está completa
 ```
 A cada minuto grava as 20 melhores ofertas de compra e de venda de cada moeda do universo e o preço dos contratos futuros (a diferença para o preço à vista se chama *basis*). A cada 5 minutos grava os contratos em aberto, as compras e vendas agressivas e quantas contas estão compradas ou vendidas nos futuros. Uma vez por dia guarda as regras dos pares. Só lê dados públicos: sem chave e sem ordens. O `status` compara as linhas gravadas com as esperadas e diz "ok" se faltar menos de 1%.
+O gravador salva no disco a cada 15 minutos, então o `status` só confere até o último salvamento e avisa até que horas os dados estão salvos. Se faltarem períodos de futuros (a Binance às vezes publica com atraso), este comando busca o que faltou; a Binance guarda esses dados por 30 dias:
+```bash
+uv run ci live backfill --horas 72
+```
 
 O `bars` baixa candles de 1h de todas as moedas que já fizeram parte do universo (cerca de 190 MB, de 5 a 15 minutos na primeira vez).
 O `check` consulta a Binance **ao vivo** (só dados públicos, sem chave e sem ordens): lê as regras de cada par e o livro de ofertas das moedas do universo, e mostra quais passam nos filtros de spread e profundidade.
