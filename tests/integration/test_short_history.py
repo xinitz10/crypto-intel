@@ -15,6 +15,7 @@ from crypto_intel.data.connectors.binance_market import BinanceBannedError, Bina
 from crypto_intel.data.ingest.short_history import (
     RecorderStats,
     ShortHistoryRecorder,
+    backfill_periods,
     coverage,
     live_dir,
     next_slot,
@@ -167,7 +168,8 @@ def test_records_every_dataset_on_schedule(tmp_path: Path) -> None:
     assert cov["depth"].expected == 90 and cov["depth"].found == 89
     assert cov["mark"].ratio == 1.0
     assert cov["oi"].expected == 12 and cov["oi"].found == 12
-    assert cov["taker"].found == 12 and cov["ls"].found == 12
+    # taker/ls counted by period, up to 10 minutes before the end (publication lag)
+    assert cov["taker"].expected == 8 and cov["taker"].found == 8 and cov["ls"].found == 8
 
 
 def test_banned_ip_stops_and_keeps_what_was_recorded(tmp_path: Path) -> None:
@@ -191,8 +193,8 @@ def test_coverage_without_data(tmp_path: Path) -> None:
         ("depth", 120, 0),
         ("mark", 60, 0),
         ("oi", 12, 0),
-        ("taker", 12, 0),
-        ("ls", 12, 0),
+        ("taker", 10, 0),
+        ("ls", 10, 0),
     ]
     assert cov[0].ratio == 0.0
 
@@ -236,6 +238,8 @@ def test_cli_snapshots_and_status(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
         return run_recorder(rec, dur, sleep=sleeper(clock))
 
     monkeypatch.setattr(cli, "run_recorder", fast_run)
+    empty = run.invoke(cli.app, ["live", "status"])
+    assert empty.exit_code == 1 and "Nada gravado ainda" in empty.output
     out = run.invoke(cli.app, ["live", "snapshots", "--minutes", "60"])
     assert out.exit_code == 0, out.output
     assert "Gravando livro de ofertas e futuros de 3 moedas por 60 min" in out.output
@@ -251,6 +255,65 @@ def test_cli_snapshots_and_status(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     )
     assert "livro de ofertas (spot): 180 de 180 (100,0%) ok" in status.output
     assert "Resultado: tudo completo." in status.output
+    late = run.invoke(cli.app, ["live", "status", "--horas", "1", "--ate", "2026-12-10T11:30"])
+    assert "Dados salvos até 2026-12-10 11:00 UTC" in late.output and late.exit_code == 0
+    fill = run.invoke(cli.app, ["live", "backfill", "--horas", "1"])
+    assert fill.exit_code == 0, fill.output
+    assert "2 moedas:" in fill.output and "períodos que faltavam foram buscados" in fill.output
     gap = run.invoke(cli.app, ["live", "status", "--horas", "2", "--ate", "2026-12-10T11:01"])
     assert gap.exit_code == 1 and "FALTANDO" in gap.output and "há buracos" in gap.output
     assert "(2,0 h)" in gap.output
+
+
+def test_late_publication_is_caught_up_and_backfill_fills_gaps(tmp_path: Path) -> None:
+    clock = SimulatedClock(START)
+    lag = {"periods": 2}  # Binance answers with the period before the one just closed
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path, params = request.url.path, request.url.params
+        if path == "/fapi/v1/exchangeInfo":
+            sym = {
+                "symbol": "BTCUSDT",
+                "contractType": "PERPETUAL",
+                "quoteAsset": "USDT",
+                "status": "TRADING",
+            }
+            return httpx.Response(200, json={"symbols": [sym]})
+        if path == "/fapi/v1/premiumIndex":
+            return httpx.Response(200, json=[])
+        if path == "/fapi/v1/openInterest":
+            return httpx.Response(200, json={"openInterest": "1", "time": 0})
+        now_ms = int(clock.now().timestamp() * 1000)
+        if "startTime" in params:
+            first, last = int(params["startTime"]), int(params["endTime"])
+            stamps = list(range(first - first % PERIOD_MS, last, PERIOD_MS))
+        else:
+            newest = now_ms - now_ms % PERIOD_MS - lag["periods"] * PERIOD_MS
+            stamps = [newest - k * PERIOD_MS for k in (2, 1, 0)][-int(params["limit"]) :]
+        item = (
+            {"buySellRatio": "1", "buyVol": "1", "sellVol": "1"}
+            if "taker" in path
+            else {"longShortRatio": "1", "longAccount": "0.5", "shortAccount": "0.5"}
+        )
+        return httpx.Response(200, json=[{**item, "timestamp": t} for t in stamps])
+
+    rec = recorder(tmp_path, clock, set())
+    rec.symbols = ["BTCUSDT"]
+    rec.futures = BinanceFuturesClient(
+        client=httpx.Client(transport=httpx.MockTransport(handler)), base_url="https://fapi.test"
+    )
+    run_recorder(rec, timedelta(minutes=30), sleep=sleeper(clock))
+    taker = pl.concat([pl.read_parquet(f) for f in live_dir(tmp_path, "taker").rglob("*.parquet")])
+    assert taker.select("symbol", "period_time").is_unique().all()  # no repeated period
+    assert taker.height == 6 + 2  # 6 polls; the first one also brought 2 older periods
+
+    end = datetime(2026, 12, 10, 10, 31, tzinfo=UTC)
+    start = end - timedelta(hours=2)
+    before = {c.dataset: c for c in coverage(tmp_path, start, end, 1, 1)}
+    assert before["taker"].ratio < 0.99
+    added = backfill_periods(rec.futures, clock, ["BTCUSDT"], start, end, root=tmp_path)
+    assert added["taker"] > 0 and added["ls"] == added["taker"]
+    after = {c.dataset: c for c in coverage(tmp_path, start, end, 1, 1)}
+    assert after["taker"].ratio == 1.0 and after["ls"].ratio == 1.0
+    again = backfill_periods(rec.futures, clock, ["BTCUSDT"], start, end, root=tmp_path)
+    assert again == {"taker": 0, "ls": 0}  # nothing missing: nothing written

@@ -84,6 +84,7 @@ class ShortHistoryRecorder:
         self._raw: dict[str, list[str]] = {d: [] for d in DATASETS}
         self._last_flush: datetime | None = None
         self._rules_day: date | None = None
+        self._seen: dict[str, set[tuple[str, datetime]]] = {"taker": set(), "ls": set()}
 
     # -- setup -------------------------------------------------------------------------
 
@@ -186,6 +187,8 @@ class ShortHistoryRecorder:
         self.stats.ok["oi"] += 1
 
     def _period_row(self, dataset: str, symbol: str, call: Callable[[], bytes]) -> None:
+        """Keep every returned period not seen yet: Binance sometimes still answers with
+        the previous period, so asking for the last few and de-duplicating closes gaps."""
         got = self._fetch(dataset, symbol, call)
         if got is None:
             return
@@ -193,20 +196,9 @@ class ShortHistoryRecorder:
         if not body:
             self._fail(dataset, f"{dataset} {symbol}: resposta vazia")
             return
-        item = body[-1]
-        row: dict[str, Any] = {
-            "symbol": symbol,
-            "period_time": _ms(item["timestamp"]),
-            "available_time": received,
-        }
-        keys = (
-            ("buySellRatio", "buyVol", "sellVol")
-            if dataset == "taker"
-            else ("longShortRatio", "longAccount", "shortAccount")
-        )
-        row.update({k: str(item[k]) for k in keys})
-        self._rows[dataset].append(row)
-        self.stats.ok[dataset] += 1
+        fresh = period_rows(dataset, symbol, body, received, self._seen[dataset])
+        self._rows[dataset].extend(fresh)
+        self.stats.ok[dataset] += len(fresh)
 
     # -- cycle -------------------------------------------------------------------------
 
@@ -257,13 +249,121 @@ class ShortHistoryRecorder:
         for dataset, rows in self._rows.items():
             if not rows:
                 continue
-            frame = pl.DataFrame(rows).with_columns(
-                pl.col(pl.Datetime).dt.cast_time_unit("us").dt.replace_time_zone("UTC")
-            )
-            target = live_dir(self.root, dataset) / f"{now:%Y-%m-%d}" / f"{_stamp(now)}.parquet"
-            atomic_write(target, frame.write_parquet)
+            _write_rows(self.root, dataset, rows, now, "")
             rows.clear()
         self._last_flush = now
+
+
+PERIOD_KEYS = {
+    "taker": ("buySellRatio", "buyVol", "sellVol"),
+    "ls": ("longShortRatio", "longAccount", "shortAccount"),
+}
+
+
+def period_rows(
+    dataset: str,
+    symbol: str,
+    body: list[dict[str, Any]],
+    received: datetime,
+    seen: set[tuple[str, datetime]],
+) -> list[dict[str, Any]]:
+    """Rows for the 5-minute periods in ``body`` that are not in ``seen`` (updated)."""
+    out: list[dict[str, Any]] = []
+    for item in body:
+        period = _ms(item["timestamp"])
+        if (symbol, period) in seen:
+            continue
+        seen.add((symbol, period))
+        row: dict[str, Any] = {"symbol": symbol, "period_time": period, "available_time": received}
+        row.update({k: str(item[k]) for k in PERIOD_KEYS[dataset]})
+        out.append(row)
+    return out
+
+
+def _write_rows(
+    root: Path, dataset: str, rows: list[dict[str, Any]], now: datetime, tag: str
+) -> None:
+    frame = pl.DataFrame(rows).with_columns(
+        pl.col(pl.Datetime).dt.cast_time_unit("us").dt.replace_time_zone("UTC")
+    )
+    target = live_dir(root, dataset) / f"{now:%Y-%m-%d}" / f"{_stamp(now)}{tag}.parquet"
+    atomic_write(target, frame.write_parquet)
+
+
+def backfill_periods(
+    futures: BinanceFuturesClient,
+    clock: Clock,
+    symbols: list[str],
+    start: datetime,
+    end: datetime,
+    root: Path | None = None,
+) -> dict[str, int]:
+    """Fetch the 5-minute taker and long/short periods missing in [start, end) from the
+    API (it keeps the last 30 days). Rows keep ``available_time`` = when we got them,
+    so the gap stays visible to point-in-time analysis; only coverage is completed."""
+    root = root or data_dir()
+    added: dict[str, int] = {}
+    page = timedelta(minutes=FUTURES_EVERY_MINUTES * 500)
+    for dataset in ("taker", "ls"):
+        existing = _found_periods(root, dataset)
+        call = futures.taker_ratio_raw if dataset == "taker" else futures.long_short_raw
+        rows: list[dict[str, Any]] = []
+        raw: list[str] = []
+        for symbol in symbols:
+            cursor = start
+            while cursor < end:
+                stop = min(cursor + page, end)
+                payload = call(
+                    symbol,
+                    limit=500,
+                    start_ms=int(cursor.timestamp() * 1000),
+                    end_ms=int(stop.timestamp() * 1000) - 1,
+                )
+                received = clock.now()
+                body = json.loads(payload)
+                raw.append(
+                    json.dumps(
+                        {"symbol": symbol, "received": received.isoformat(), "body": body},
+                        separators=(",", ":"),
+                    )
+                )
+                rows.extend(period_rows(dataset, symbol, body, received, existing))
+                cursor = stop
+        now = clock.now()
+        if raw:
+            path = (
+                root
+                / "raw"
+                / SOURCE
+                / "live"
+                / dataset
+                / f"{now:%Y/%m/%d}"
+                / f"{_stamp(now)}_backfill.jsonl"
+            )
+            write_raw_once(path, ("\n".join(raw) + "\n").encode())
+        if rows:
+            _write_rows(root, dataset, rows, now, "_backfill")
+        added[dataset] = len(rows)
+    return added
+
+
+def _found_periods(root: Path, dataset: str) -> set[tuple[str, datetime]]:
+    files = sorted(live_dir(root, dataset).rglob("*.parquet"))
+    if not files:
+        return set()
+    frame = pl.concat([pl.read_parquet(f) for f in files], how="diagonal_relaxed")
+    return {(str(a), b) for a, b in frame.select("symbol", "period_time").iter_rows()}
+
+
+def saved_until(root: Path) -> datetime | None:
+    """Latest ``available_time`` already written as Parquet (rows still in memory are not)."""
+    latest: datetime | None = None
+    for dataset in DATASETS:
+        for f in live_dir(root, dataset).rglob("*.parquet"):
+            value = pl.read_parquet(f, columns=["available_time"])["available_time"].max()
+            if isinstance(value, datetime) and (latest is None or value > latest):
+                latest = value
+    return latest
 
 
 def next_slot(now: datetime) -> datetime:
@@ -303,35 +403,45 @@ class Coverage:
         return self.found / self.expected if self.expected else 0.0
 
 
+PUBLISH_LAG = timedelta(minutes=10)
+
+
 def _found(root: Path, dataset: str, start: datetime, end: datetime) -> pl.DataFrame:
     files = sorted(live_dir(root, dataset).rglob("*.parquet"))
     if not files:
         return pl.DataFrame()
     frame = pl.concat([pl.read_parquet(f) for f in files], how="diagonal_relaxed")
-    return frame.filter(pl.col("available_time").is_between(start, end, closed="left"))
+    column = "period_time" if dataset in PERIOD_KEYS else "available_time"
+    return frame.filter(pl.col(column).is_between(start, end, closed="left"))
 
 
 def coverage(
     root: Path, start: datetime, end: datetime, symbols: int, perpetuals: int
 ) -> list[Coverage]:
     """Rows found vs. expected in [start, end): one per symbol and minute (depth, mark) or
-    per symbol and 5-minute period (oi, taker, ls). Repeated periods count once."""
+    per symbol and 5-minute period (oi). Taker and long/short are counted by the period
+    they describe (each once), up to ``PUBLISH_LAG`` before ``end``: Binance publishes
+    a period a few minutes after it closes."""
     minutes = int((end - start) / MINUTE)
     periods = minutes // FUTURES_EVERY_MINUTES
+    lagged_end = end - PUBLISH_LAG
+    lagged_periods = max(0, int((lagged_end - start) / MINUTE) // FUTURES_EVERY_MINUTES)
     out: list[Coverage] = []
     for dataset in DATASETS:
-        frame = _found(root, dataset, start, end)
+        window_end = lagged_end if dataset in PERIOD_KEYS else end
+        frame = _found(root, dataset, start, window_end)
         if frame.is_empty():
             count = 0
         elif dataset == "depth":
             count = frame.select("symbol", "available_time").unique().height
-        elif dataset in ("taker", "ls"):
+        elif dataset in PERIOD_KEYS:
             count = frame.select("symbol", "period_time").unique().height
         else:
             count = frame.height
         expected = {
             "depth": minutes * symbols,
             "mark": minutes * perpetuals,
-        }.get(dataset, periods * perpetuals)
+            "oi": periods * perpetuals,
+        }.get(dataset, lagged_periods * perpetuals)
         out.append(Coverage(dataset, expected, count))
     return out
