@@ -63,7 +63,8 @@ from crypto_intel.core.ledger import Ledger
 from crypto_intel.core.logging import bind_correlation_id, configure_logging, get_logger
 from crypto_intel.core.market import BarInterval, instrument_id
 from crypto_intel.core.symbol_rules import SymbolRules
-from crypto_intel.data.connectors.binance_market import BinanceMarketClient
+from crypto_intel.data.connectors.binance_futures import BinanceFuturesClient
+from crypto_intel.data.connectors.binance_market import BinanceBannedError, BinanceMarketClient
 from crypto_intel.data.connectors.binance_vision import BinanceVisionClient
 from crypto_intel.data.connectors.binance_vision_listing import BinanceVisionLister
 from crypto_intel.data.cost_calibration import calibrate, pt
@@ -87,6 +88,13 @@ from crypto_intel.data.ingest.binance_vision import (
     summarize_metrics,
 )
 from crypto_intel.data.ingest.live import run_live
+from crypto_intel.data.ingest.short_history import (
+    DATASETS,
+    ShortHistoryRecorder,
+    coverage,
+    next_slot,
+    run_recorder,
+)
 from crypto_intel.data.ingest.universe import (
     UniverseBuildError,
     build_universe,
@@ -584,12 +592,7 @@ def live_record(
 ) -> None:
     """Grava candles fechados ao vivo das moedas do universo atual e conserta buracos."""
     _setup("live_record", "ALL")
-    history = load_universe_history()
-    if history.is_empty():
-        typer.echo("Nenhum universo guardado. Rode antes: ci universe build")
-        raise typer.Exit(code=1)
-    latest = history.filter(pl.col("rebalance_time") == pl.col("rebalance_time").max())
-    symbols = [str(i).split(":", 1)[1] for i in latest.sort("rank")["instrument_id"]]
+    symbols = _universe_symbols()
     duration = timedelta(minutes=minutes) if minutes else None
     how_long = f"por {minutes:g} min" if duration else "sem parar (Ctrl+C para encerrar)"
     typer.echo(f"Gravando candles de {interval.value} de {len(symbols)} moedas {how_long}...")
@@ -613,6 +616,100 @@ def live_record(
     typer.echo(f"Quedas de conexão: {len(stats.errors)}")
     for error in stats.errors[:5]:
         typer.echo(f"  - {error}")
+
+
+def _universe_symbols() -> list[str]:
+    history = load_universe_history()
+    if history.is_empty():
+        typer.echo("Nenhum universo guardado. Rode antes: ci universe build")
+        raise typer.Exit(code=1)
+    latest = history.filter(pl.col("rebalance_time") == pl.col("rebalance_time").max())
+    return [str(i).split(":", 1)[1] for i in latest.sort("rank")["instrument_id"]]
+
+
+@live_app.command("snapshots")
+def live_snapshots(
+    minutes: float = typer.Option(
+        0, min=0, help="Por quantos minutos gravar (0 = sem parar; Ctrl+C encerra)"
+    ),
+) -> None:
+    """Grava a cada minuto o livro de ofertas e dados de futuros que a Binance não guarda."""
+    _setup("live_snapshots", "ALL")
+    symbols = _universe_symbols()
+    recorder = ShortHistoryRecorder(
+        BinanceMarketClient(), BinanceFuturesClient(), SystemClock(), symbols
+    )
+    duration = timedelta(minutes=minutes) if minutes else None
+    how_long = f"por {minutes:g} min" if duration else "sem parar (Ctrl+C para encerrar)"
+    typer.echo(f"Gravando livro de ofertas e futuros de {len(symbols)} moedas {how_long}...")
+    try:
+        stats = run_recorder(recorder, duration)
+    except KeyboardInterrupt:
+        typer.echo("Encerrado pelo usuário. O que já chegou foi gravado.")
+        return
+    except BinanceBannedError as exc:
+        typer.echo(f"PARADO: {exc}. Espere antes de tentar de novo.")
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"Moedas com contrato perpétuo: {len(recorder.perpetuals)} de {len(symbols)}")
+    missing = [s for s in symbols if s not in recorder.perpetuals]
+    if missing:
+        typer.echo(f"  sem futuro (só livro de ofertas): {', '.join(missing)}")
+    typer.echo(f"Ciclos: {stats.cycles}")
+    for name in DATASETS:
+        typer.echo(f"  {LIVE_NAMES[name]}: {stats.ok[name]:,} ok, {stats.failed[name]} falhas")
+    for error in stats.errors[:5]:
+        typer.echo(f"  - {error}")
+
+
+LIVE_NAMES = {
+    "depth": "livro de ofertas (spot)",
+    "mark": "preço de marcação e basis (futuros)",
+    "oi": "contratos em aberto (futuros)",
+    "taker": "compras x vendas agressivas (futuros)",
+    "ls": "contas compradas x vendidas (futuros)",
+}
+
+
+@live_app.command("status")
+def live_status(
+    hours: float = typer.Option(72, "--horas", min=0.1, help="Janela a conferir, em horas"),
+    end_text: str = typer.Option(
+        "", "--ate", help="Fim da janela em UTC, AAAA-MM-DDTHH:MM (padrão: agora)"
+    ),
+) -> None:
+    """Confere se a gravação contínua tem as linhas esperadas (tolerância de 1%)."""
+    end = (
+        datetime.fromisoformat(end_text).replace(tzinfo=UTC)
+        if end_text
+        else next_slot(SystemClock().now()) - timedelta(minutes=1)
+    )
+    start = end - timedelta(hours=hours)
+    symbols = _universe_symbols()
+    perps = BinanceFuturesClient().perpetual_symbols()
+    n_perp = sum(s in perps for s in symbols)
+    minutes = round(hours * 60)
+    span = f"{minutes} min" if minutes < 120 else f"{pt(hours, 1)} h"
+    typer.echo(
+        f"Janela: {start:%Y-%m-%d %H:%M} a {end:%Y-%m-%d %H:%M} UTC ({span});"
+        f" {len(symbols)} moedas, {n_perp} com futuro"
+    )
+    ok, full = True, True
+    for c in coverage(data_dir(), start, end, len(symbols), n_perp):
+        good = c.ratio >= 0.99
+        ok &= good
+        full &= c.found >= c.expected
+        typer.echo(
+            f"  {LIVE_NAMES[c.dataset]}: {c.found:,} de {c.expected:,}"
+            f" ({pt(c.ratio * 100, 1)}%) {'ok' if good else 'FALTANDO'}"
+        )
+    if full:
+        typer.echo("Resultado: tudo completo.")
+    elif ok:
+        typer.echo("Resultado: faltam algumas linhas, mas dentro de 1% do esperado (aprovado).")
+    else:
+        typer.echo("Resultado: há buracos (falta mais de 1%).")
+    if not ok:
+        raise typer.Exit(code=1)
 
 
 def _replay_once(source: HistoricalBarSource, start: datetime) -> tuple[int, int, str, datetime]:
