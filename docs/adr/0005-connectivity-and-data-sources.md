@@ -19,3 +19,9 @@ Operamos só Binance spot; analisamos dados públicos de USD-M. Histórico em ma
 ## Consequências
 - Fixtures reais (respostas gravadas) em `tests/fixtures/binance/` para testes de integração sem rede.
 - Atualizar CCXT só com PR dedicado e testes de adapter passando (versões saem quase diariamente).
+
+## Revisão do portão da Fase 4 (F1.09, 2026-12-10)
+- **Dados de mercado:** os clientes próprios (`BinanceVisionClient`, `BinanceMarketClient`, WebSocket) já cobrem tudo que as Fases 1–3 usam, com limites de taxa (429/418) testados. Trocar por CCXT agora seria retrabalho sem ganho; ficam como estão.
+- **Ordens e saldos:** continua valendo a decisão de usar CCXT. Ele entra na Fase 4 junto com o `Broker` da testnet (spot testnet da Binance), e não antes, porque só lá existe ordem para enviar. Versão fixada no lock no PR dedicado (última vista: 4.5.97, 09/12/2026).
+- Com isso, F1.09 deixa de ser pendência separada do portão e passa a fazer parte da tarefa do `Broker` de testnet na Fase 4.
+

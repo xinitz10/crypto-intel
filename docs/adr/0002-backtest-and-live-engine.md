@@ -141,3 +141,9 @@ Nenhum desses defeitos seria evitado só por trocar de engine: os itens 1, 3, 4 
 ### 9.4 Decisão proposta
 - **Manter C.** Os critérios para trocar não foram atingidos: a 2.0 do Nautilus não é final e o adapter Binance ainda muda a cada RC; o nosso simulador não exigiu trabalho desproporcional.
 - **Próximo ponto de reavaliação:** antes da Fase 4 (paper contínuo), comparando as execuções simuladas com as do paper (implementation shortfall). Se o desvio for grande e não corrigível no CostModel, reavaliar trocar só a camada de execução.
+
+### 9.5 Conferência do portão da Fase 4 (2026-12-10)
+- PyPI conferido em 2026-12-10: a estável ainda é a 1.231.0; a última da linha 2.0 continua sendo a rc10 (30/11/2026). Nada mudou desde a seção 9.1.
+- O critério que sobrou na seção 9.4 (desvio entre execução simulada e execução do paper) **só pode ser medido com o paper rodando**. Por isso, esta ADR não bloqueia o início da Fase 4: a próxima revisão acontece **depois de 4 semanas de paper contínuo**, com o implementation shortfall medido por ativo e por estratégia.
+- Gatilho para reabrir antes disso: o `SimBroker` errar o preço de execução do paper em mais de 2× o custo estimado pelo `CostModel`, de forma sistemática, por 2 semanas.
+
