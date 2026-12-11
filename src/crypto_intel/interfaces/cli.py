@@ -95,6 +95,7 @@ from crypto_intel.data.ingest.short_history import (
     coverage,
     next_slot,
     recorded_since,
+    recording_gaps,
     run_recorder,
     saved_until,
 )
@@ -679,6 +680,11 @@ def live_status(
     end_text: str = typer.Option(
         "", "--ate", help="Fim da janela em UTC, AAAA-MM-DDTHH:MM (padrão: agora)"
     ),
+    since_text: str = typer.Option(
+        "",
+        "--desde",
+        help="Início da janela em UTC, AAAA-MM-DDTHH:MM (ex.: início da gravação longa)",
+    ),
 ) -> None:
     """Confere se a gravação contínua tem as linhas esperadas (tolerância de 1%)."""
     end = (
@@ -694,6 +700,8 @@ def live_status(
         end = next_slot(saved)
         typer.echo(f"Dados salvos até {saved:%Y-%m-%d %H:%M} UTC (o gravador salva a cada 15 min).")
     start = end - timedelta(hours=hours)
+    if since_text:
+        start = max(start, datetime.fromisoformat(since_text).replace(tzinfo=UTC))
     first = recorded_since(data_dir())
     if first is not None and first > start:
         start = first.replace(second=0, microsecond=0)
@@ -715,9 +723,17 @@ def live_status(
         ok &= good
         full &= c.found >= c.expected
         typer.echo(
-            f"  {LIVE_NAMES[c.dataset]}: {c.found:,} de {c.expected:,}"
+            f"  {LIVE_NAMES[c.dataset]}: {pt(c.found, 0)} de {pt(c.expected, 0)}"
             f" ({pt(c.ratio * 100, 1)}%) {'ok' if good else 'FALTANDO'}"
         )
+    gaps = recording_gaps(data_dir(), start, end)
+    if gaps:
+        typer.echo("Trechos sem gravação (gravador parado ou PC desligado):")
+        for a, b in gaps[:10]:
+            span_gap = round((b - a).total_seconds() / 60)
+            typer.echo(f"  {a:%Y-%m-%d %H:%M} a {b:%Y-%m-%d %H:%M} UTC ({span_gap} min)")
+        if len(gaps) > 10:
+            typer.echo(f"  ... e mais {len(gaps) - 10}")
     typer.echo(
         "Obs.: compras x vendas e contas compradas x vendidas podem ser recuperadas depois"
         " (ci live backfill, até 30 dias); livro de ofertas, preço de marcação e contratos"

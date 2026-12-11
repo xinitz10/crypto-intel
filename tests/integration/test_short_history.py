@@ -13,6 +13,8 @@ from crypto_intel.core.clock import SimulatedClock
 from crypto_intel.data.connectors.binance_futures import BinanceFuturesClient
 from crypto_intel.data.connectors.binance_market import BinanceBannedError, BinanceMarketClient
 from crypto_intel.data.ingest.short_history import (
+    MINUTE,
+    PUBLISH_LAG,
     RecorderStats,
     ShortHistoryRecorder,
     backfill_periods,
@@ -20,6 +22,7 @@ from crypto_intel.data.ingest.short_history import (
     live_dir,
     next_slot,
     run_recorder,
+    slots,
 )
 
 from .test_binance_market import FIXTURES, btc_book
@@ -199,6 +202,19 @@ def test_coverage_without_data(tmp_path: Path) -> None:
     assert cov[0].ratio == 0.0
 
 
+def test_slots_count_aligned_minutes_in_unaligned_windows() -> None:
+    t = datetime(2026, 12, 10, 2, 10, 30, tzinfo=UTC)
+    assert slots(t, t + timedelta(minutes=10), 5) == 2  # 02:15, 02:20
+    assert slots(t.replace(second=0), t.replace(second=0) + timedelta(minutes=10), 5) == 2
+    assert slots(t, t, 5) == 0 and slots(t, t - MINUTE, 1) == 0
+    # oi and taker/ls use the same rule: same window -> same expected count
+    end = datetime(2026, 12, 11, 11, 18, tzinfo=UTC)
+    start = datetime(2026, 12, 10, 2, 10, tzinfo=UTC)
+    cov = {c.dataset: c.expected for c in coverage(Path("/nonexistent"), start, end, 1, 1)}
+    assert cov["oi"] == slots(start, end, 5)
+    assert cov["taker"] == cov["ls"] == slots(start, end - PUBLISH_LAG, 5)
+
+
 def test_cli_snapshots_and_status(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from typer.testing import CliRunner  # noqa: PLC0415
 
@@ -272,6 +288,21 @@ def test_cli_snapshots_and_status(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     first_depth.unlink()  # lose the first saved block of order books
     gap = run.invoke(cli.app, ["live", "status", "--horas", "1", "--ate", "2026-12-10T11:01"])
     assert gap.exit_code == 1 and "FALTANDO" in gap.output and "há buracos" in gap.output
+    assert "Trechos sem gravação" in gap.output and "2026-12-10 10:01 a" in gap.output
+    since = run.invoke(
+        cli.app,
+        [
+            "live",
+            "status",
+            "--horas",
+            "1",
+            "--ate",
+            "2026-12-10T11:01",
+            "--desde",
+            "2026-12-10T10:31",
+        ],
+    )
+    assert "Janela: 2026-12-10 10:31 a 2026-12-10 11:01 UTC (30 min)" in since.output
     assert "livro de ofertas, preço de marcação e contratos em aberto, não" in gap.output
 
 
