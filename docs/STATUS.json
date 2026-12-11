@@ -1,8 +1,8 @@
 {
   "version": 1,
   "title": "Robô de trading",
-  "updated": "2026-12-10",
-  "headline": "A gravação de 3 dias seguidos está rodando no seu PC até 12/12 às 23:29. Depois dela, faltam 3 coisas que dependem de você para começar o treino sem dinheiro de verdade.",
+  "updated": "2026-12-11",
+  "headline": "A gravação de 3 dias parou depois de 33 horas: o Windows Update reiniciou o PC sozinho. O que foi gravado está aprovado na conferência. Para recomeçar, pause as atualizações do Windows e autorize a nova rodada.",
   "current": 4,
   "phases": [
     {
@@ -80,8 +80,8 @@
     },
     {
       "id": "F1.12",
-      "title": "Deixar o PC ligado até 12/12 às 23:29",
-      "why": "a gravação de 72 horas (3 dias) de preços, ofertas e dados de futuros está rodando; se o PC desligar, ela recomeça do zero",
+      "title": "Pausar o Windows Update e autorizar uma nova gravação de 72 h",
+      "why": "o Windows reiniciou o PC sozinho em 11/12 às 08:27 e a gravação parou em 33 de 72 horas; pausar as atualizações por 1 semana (Configurações > Windows Update) evita que isso se repita",
       "blocks": "Fase 4"
     },
     {
@@ -125,6 +125,11 @@
   ],
   "recent": [
     {
+      "date": "2026-12-11",
+      "title": "Gravação interrompida pelo Windows Update",
+      "detail": "33 de 72 horas gravadas; dados completos entre 99,3% e 100%, dentro da tolerância de 1%"
+    },
+    {
       "date": "2026-12-10",
       "title": "Gravação de 72 horas ligada",
       "detail": "livro de ofertas e dados de futuros a cada minuto, mais velas de 1 minuto; termina em 12/12 às 23:29"
@@ -143,11 +148,6 @@
       "date": "2026-12-10",
       "title": "Revisão da engine e do conector CCXT",
       "detail": "mantida a engine própria"
-    },
-    {
-      "date": "2026-12-09",
-      "title": "Espaço em disco real vs. previsto",
-      "detail": "737 MB hoje, dentro do previsto"
     }
   ]
 }

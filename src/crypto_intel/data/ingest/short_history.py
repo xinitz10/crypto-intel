@@ -433,17 +433,27 @@ def _found(root: Path, dataset: str, start: datetime, end: datetime) -> pl.DataF
     return frame.filter(pl.col(column).is_between(start, end, closed="left"))
 
 
+def slots(start: datetime, end: datetime, every_minutes: int) -> int:
+    """How many whole minutes divisible by ``every_minutes`` fall in [start, end)."""
+    if end <= start:
+        return 0
+    step = every_minutes * 60
+    first = -(-int(start.timestamp()) // step)  # ceil
+    last = -(-int(end.timestamp()) // step)  # first slot not before end
+    return max(0, last - first)
+
+
 def coverage(
     root: Path, start: datetime, end: datetime, symbols: int, perpetuals: int
 ) -> list[Coverage]:
     """Rows found vs. expected in [start, end): one per symbol and minute (depth, mark) or
-    per symbol and 5-minute period (oi). Taker and long/short are counted by the period
-    they describe (each once), up to ``PUBLISH_LAG`` before ``end``: Binance publishes
-    a period a few minutes after it closes."""
-    minutes = int((end - start) / MINUTE)
-    periods = minutes // FUTURES_EVERY_MINUTES
+    per symbol and 5-minute slot (oi, taker, ls). Taker and long/short are counted by the
+    period they describe (each once), up to ``PUBLISH_LAG`` before ``end``: Binance
+    publishes a period a few minutes after it closes."""
+    minutes = slots(start, end, 1)
+    periods = slots(start, end, FUTURES_EVERY_MINUTES)
     lagged_end = end - PUBLISH_LAG
-    lagged_periods = max(0, int((lagged_end - start) / MINUTE) // FUTURES_EVERY_MINUTES)
+    lagged_periods = slots(start, lagged_end, FUTURES_EVERY_MINUTES)
     out: list[Coverage] = []
     for dataset in DATASETS:
         window_end = lagged_end if dataset in PERIOD_KEYS else end
@@ -463,3 +473,32 @@ def coverage(
         }.get(dataset, lagged_periods * perpetuals)
         out.append(Coverage(dataset, expected, count))
     return out
+
+
+def recording_gaps(
+    root: Path, start: datetime, end: datetime, min_minutes: int = 2
+) -> list[tuple[datetime, datetime]]:
+    """Stretches of at least ``min_minutes`` in [start, end) with no order-book row at all:
+    the recorder was not running (PC off, process stopped, between two runs)."""
+    frame = _found(root, "depth", start, end)
+    seen: set[datetime] = set()
+    if not frame.is_empty():
+        for value in frame["available_time"]:
+            if isinstance(value, datetime):
+                seen.add(value.replace(second=0, microsecond=0))
+    gaps: list[tuple[datetime, datetime]] = []
+    t = start.replace(second=0, microsecond=0)
+    if t < start:
+        t += MINUTE
+    gap_start: datetime | None = None
+    while t < end:
+        if t in seen:
+            if gap_start is not None and t - gap_start >= min_minutes * MINUTE:
+                gaps.append((gap_start, t))
+            gap_start = None
+        elif gap_start is None:
+            gap_start = t
+        t += MINUTE
+    if gap_start is not None and end - gap_start >= min_minutes * MINUTE:
+        gaps.append((gap_start, end))
+    return gaps
