@@ -64,7 +64,15 @@ def state(**over: str) -> RiskState:
         "scope_peak_equity": "8000",
     }
     base.update(over)
-    return RiskState(**{k: D(v) for k, v in base.items()})
+    v = {k: D(x) for k, x in base.items()}
+    return RiskState(
+        price=v["price"],
+        current_qty=v["current_qty"],
+        sleeve_equity=v["sleeve_equity"],
+        sleeve_equity_day_start=v["sleeve_equity_day_start"],
+        scope_equity=v["scope_equity"],
+        scope_peak_equity=v["scope_peak_equity"],
+    )
 
 
 def failed(decision: object) -> set[str]:

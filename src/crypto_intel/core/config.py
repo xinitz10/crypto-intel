@@ -121,6 +121,25 @@ class TaxConfig(_Frozen):
     alerta_vendas_limiares: tuple[Fraction, ...] = (Decimal("0.7"), Decimal("0.9"))
 
 
+class RiskConfig(_Frozen):
+    """Limits of the full risk engine (F4.01, SPEC §11). Proposed 2026-12-13; any change
+    needs Fellipe's recorded approval (DECISIONS_LOG)."""
+
+    # per order (pre-trade)
+    ordem_valor_maximo_fracao_subcarteira: Fraction = Decimal("0.25")  # fat-finger
+    ordem_desvio_maximo_preco: Fraction = Decimal("0.02")  # price vs mid of the book
+    ordens_maximas_por_minuto: Annotated[int, Field(gt=0)] = 10
+    # per trade
+    estrategias_com_preco_medio: tuple[str, ...] = ("L2",)  # may buy more below entry (DCA)
+    # per strategy
+    estrategia_alocacao_maxima: Fraction = Decimal(1)  # fraction of the sleeve
+    estrategia_drawdown_maximo: Fraction = Decimal("0.10")  # reached -> paused for review
+    estrategia_perdas_consecutivas: Annotated[int, Field(gt=0)] = 5  # -> temporary pause
+    estrategia_pausa_horas: Annotated[int, Field(gt=0)] = 24
+    # counterparty
+    depeg_maximo_stablecoin: Fraction = Decimal("0.02")  # |USDT - 1 USD| above this -> no new risk
+
+
 class LanguageConfig(_Frozen):
     comunicacao_docs_relatorios: str
     codigo_e_identificadores: str
@@ -138,6 +157,7 @@ class ProjectConfig(_Frozen):
     infraestrutura: InfraConfig
     fiscal: TaxConfig
     idioma: LanguageConfig
+    risco: RiskConfig = RiskConfig()
 
     @model_validator(mode="after")
     def _ai_budget_consistent(self) -> Self:

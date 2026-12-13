@@ -135,6 +135,7 @@ from crypto_intel.intelligence.snapshot import (
     snapshot_path,
     with_chain,
 )
+from crypto_intel.interfaces.kill_cli import kill_app
 from crypto_intel.portfolio.sizing import SizingConfig, SizingError, size_signal
 from crypto_intel.reporting.daily import DISPLAY_TZ
 from crypto_intel.reporting.html_report import (
@@ -183,6 +184,7 @@ report_app = typer.Typer(help="Relatórios automáticos.")
 app.add_typer(report_app, name="report")
 live_app = typer.Typer(help="Preços ao vivo (WebSocket público da Binance).")
 app.add_typer(live_app, name="live")
+app.add_typer(kill_app, name="kill")
 
 DEFAULT_CONFIG = Path("configs/base.yaml")
 DEFAULT_UNIVERSE_CONFIG = Path("configs/universe.yaml")
@@ -1494,7 +1496,7 @@ def backtest_strategy(
             rules=rules,
             costs=costs,
             sizing=SizingConfig.from_project(project, risk_per_trade=risk),
-            limits=RiskLimits.from_project(project),
+            limits=RiskLimits.from_project(project, max_trade_risk=risk),
             capital=Decimal(capital),
         )
     except (MissingDataError, ValueError) as exc:
@@ -1770,6 +1772,20 @@ RISK_CHECK_LABELS = {
     "cost_to_risk": "custo/risco",
     "daily_loss": "perda do dia",
     "drawdown": "queda desde o pico",
+    "kill_switch": "botão de emergência",
+    "state": "dados de risco",
+    "fat_finger": "ordem grande demais",
+    "price_deviation": "preço longe do livro",
+    "cash": "saldo",
+    "order_rate": "ordens por minuto",
+    "duplicate": "ordem repetida",
+    "averaging_down": "preço médio contra a posição",
+    "strategy_paused": "estratégia pausada",
+    "strategy_drawdown": "queda da estratégia",
+    "strategy_losses": "perdas seguidas",
+    "gross_exposure": "exposição total",
+    "exchange_health": "saúde da exchange",
+    "depeg": "stablecoin fora de 1 dólar",
 }
 
 

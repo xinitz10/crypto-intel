@@ -1,8 +1,8 @@
 {
   "version": 1,
   "title": "Robô de trading",
-  "updated": "2026-12-11",
-  "headline": "A gravação de 3 dias parou depois de 33 horas: o Windows Update reiniciou o PC sozinho. O que foi gravado está aprovado na conferência. Para recomeçar, pause as atualizações do Windows e autorize a nova rodada.",
+  "updated": "2026-12-13",
+  "headline": "O controle de risco completo e o botão de emergência estão prontos e passaram no ensaio (10 de 10). Falta você aprovar os limites novos de risco.",
   "current": 4,
   "phases": [
     {
@@ -38,7 +38,7 @@
       "name": "Treino sem dinheiro",
       "plain": "controle de risco e o robô operando com dinheiro de mentira (paper), 24 horas por dia",
       "state": "current",
-      "note": "esperando o portão de entrada"
+      "note": "controle de risco e botão de emergência prontos; faltam itens seus para o treino"
     },
     {
       "n": 5,
@@ -66,6 +66,12 @@
     }
   ],
   "waiting": [
+    {
+      "id": "DL#14",
+      "title": "Aprovar os limites novos do controle de risco",
+      "why": "por exemplo: recusar ordem acima de 25% da subcarteira, pausar uma estratégia que cair 10% ou perder 5 vezes seguidas. Estão em docs/DECISIONS_LOG.md, item 14",
+      "blocks": "Fase 4"
+    },
     {
       "id": "F0.21",
       "title": "Conversar com o contador",
@@ -107,23 +113,33 @@
   ],
   "next": [
     {
-      "title": "Fechar o portão da Fase 4",
-      "detail": "só faltam os itens que dependem de você"
+      "title": "Gatilhos automáticos do botão de emergência",
+      "detail": "parar sozinho se os dados atrasarem, a Binance der erros seguidos ou o relógio desacertar"
     },
     {
-      "title": "Motor de risco completo",
-      "detail": "limites por ordem, por estratégia e no total, com poder de veto"
+      "title": "Registro de ordens salvo no banco de dados",
+      "detail": "se o robô cair no meio de uma ordem, volta sem repetir a ordem"
     },
     {
-      "title": "Botão de emergência (kill switch)",
-      "detail": "para tudo na hora, pelo computador ou pelo Telegram"
+      "title": "Ligar a conta de teste da Binance (testnet)",
+      "detail": "ordens de verdade, mas com dinheiro de mentira; precisa da sua chave"
     },
     {
-      "title": "Ligar a conta de teste da Binance",
-      "detail": "ordens de verdade, mas com dinheiro de mentira"
+      "title": "Bot do Telegram",
+      "detail": "alertas no celular e o botão de emergência com PIN; precisa do token do bot"
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-13",
+      "title": "Botão de emergência (kill switch)",
+      "detail": "3 níveis (bloquear, cancelar, zerar o curto prazo), salvo no disco, volta ao normal só com reset manual; ensaio aprovado em 10 de 10 passos"
+    },
+    {
+      "date": "2026-12-13",
+      "title": "Controle de risco completo",
+      "detail": "limites por ordem, por operação, por estratégia, no total e contra problemas da Binance ou do USDT; pode recusar qualquer ordem"
+    },
     {
       "date": "2026-12-11",
       "title": "Gravação interrompida pelo Windows Update",
@@ -138,16 +154,6 @@
       "date": "2026-12-10",
       "title": "Gravador do livro de ofertas e dos futuros",
       "detail": "teste de 10 minutos no seu PC: 100% sem falhas"
-    },
-    {
-      "date": "2026-12-10",
-      "title": "Ubuntu movido para o disco D:",
-      "detail": "26 GB livres para a gravação de 72 h"
-    },
-    {
-      "date": "2026-12-10",
-      "title": "Revisão da engine e do conector CCXT",
-      "detail": "mantida a engine própria"
     }
   ]
 }
