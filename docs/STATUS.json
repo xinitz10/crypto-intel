@@ -1,8 +1,8 @@
 {
   "version": 1,
   "title": "Robô de trading",
-  "updated": "2026-12-13",
-  "headline": "O controle de risco completo e o botão de emergência estão prontos e passaram no ensaio (10 de 10). Falta você aprovar os limites novos de risco.",
+  "updated": "2026-12-14",
+  "headline": "O controle de risco completo e o botão de emergência estão prontos, passaram no ensaio (10 de 10) e os limites novos foram aprovados por você.",
   "current": 4,
   "phases": [
     {
@@ -66,12 +66,6 @@
     }
   ],
   "waiting": [
-    {
-      "id": "DL#14",
-      "title": "Aprovar os limites novos do controle de risco",
-      "why": "por exemplo: recusar ordem acima de 25% da subcarteira, pausar uma estratégia que cair 10% ou perder 5 vezes seguidas. Estão em docs/DECISIONS_LOG.md, item 14",
-      "blocks": "Fase 4"
-    },
     {
       "id": "F0.21",
       "title": "Conversar com o contador",

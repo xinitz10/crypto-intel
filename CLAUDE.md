@@ -50,7 +50,7 @@ docker compose up -d postgres
 - Caixa e pares em USDT, com monitor de depeg (2026-12-08).
 - Perfil de programação alterado para iniciante (2026-12-08).
 - Máximo de 20% de uma subcarteira em qualquer ativo (2026-12-08, DECISIONS_LOG #13).
-- Limites novos do motor de risco (seção `risco:` do base.yaml): PROPOSTA de 2026-12-13, aguardando aprovação (DECISIONS_LOG #14).
+- Limites novos do motor de risco (seção `risco:` do base.yaml): aprovados em 2026-12-14 (DECISIONS_LOG #14).
 - Fellipe autorizou construir sem pedir permissão a cada passo (2026-12-13); continuam valendo as perguntas obrigatórias acima (dinheiro, limites de risco, real).
 
 ## Status

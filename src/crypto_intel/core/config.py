@@ -122,8 +122,8 @@ class TaxConfig(_Frozen):
 
 
 class RiskConfig(_Frozen):
-    """Limits of the full risk engine (F4.01, SPEC §11). Proposed 2026-12-13; any change
-    needs Fellipe's recorded approval (DECISIONS_LOG)."""
+    """Limits of the full risk engine (F4.01, SPEC §11). Approved by Fellipe on 2026-12-14
+    (DECISIONS_LOG #14); any change needs a new recorded approval."""
 
     # per order (pre-trade)
     ordem_valor_maximo_fracao_subcarteira: Fraction = Decimal("0.25")  # fat-finger
