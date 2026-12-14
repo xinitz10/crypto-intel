@@ -88,7 +88,7 @@ Previsão em ARCHITECTURE §6. Medição real (F1.14) feita no PC do Fellipe em 
 | Velas 1m spot (≈ 40 M linhas) | 1–2 GB | 40 M × 46 B ≈ **1,8 GB** normalizado, mais ≈ 1,8 GB de brutos ≈ **3,6 GB** | dentro da previsão para os Parquet; a previsão esqueceu os brutos, que **dobram** o espaço |
 | Métricas 5m de futuros (≈ 8 M linhas) | < 0,5 GB | 8 M × 47 B ≈ 0,4 GB (+ brutos) | confere |
 | Funding | < 10 MB | 0,4 MB para 1 ativo; ≈ 6 MB para 15 | confere |
-| Livro de ofertas próprio (top 20, a cada 60 s) | 1–3 GB/ano | ainda não medido (nenhuma gravação longa) | medir na gravação de 72 h (F1.12) |
+| Livro de ofertas próprio (top 20, a cada 60 s) | 1–3 GB/ano | 72 h (13 moedas, com futuros): ≈ 1,1 GB de brutos JSON e ≈ 0,02 GB de Parquet; ≈ 0,2 GB de brutos de velas 1m pelo WebSocket. Total ≈ 1,3 GB a cada 3 dias, ≈ 13 GB/mês | os Parquet cabem na previsão; os **brutos JSON passam muito** (≈ 130 GB/ano). Antes de gravar sem parar: compactar os brutos (gzip) ou guardar só alguns dias |
 
 Conclusões:
 - Os bytes por linha batem com a previsão; o que pesa é guardar o bruto junto (regra de auditoria: o bruto é imutável). Regra prática: **espaço total ≈ 2 × Parquet**.
@@ -96,13 +96,14 @@ Conclusões:
 - O Postgres é desprezível (só registros de operação).
 - **Limite real: o disco físico onde fica o disco virtual do WSL.** O WSL mostra 952 GB livres, mas esse tamanho é virtual. Na medição de 2026-12-09 parecia estar no C: (3,8 GB livres); em 2026-12-10 o Fellipe moveu o Ubuntu para o D:, conferido abaixo.
 
-### Onde fica cada coisa (conferido no PC em 2026-12-10)
+### Onde fica cada coisa (conferido no PC em 2026-12-10; atualizado em 2026-12-14)
 
 | O quê | Onde | Tamanho | Espaço livre no disco |
 |---|---|---|---|
-| Ubuntu (código e `data/` do projeto) | `D:\WSL\Ubuntu\ext4.vhdx` | 5,5 GB | D: **26 GB livres** (92% usado) |
-| Docker Desktop (inclui o volume do Postgres) | `C:\Users\...\AppData\Local\Docker\wsl\disk\docker_data.vhdx` | 2,6 GB | C: 3,2 GB livres (98% usado) |
+| Ubuntu (código e `data/` do projeto) | `D:\WSL\Ubuntu\ext4.vhdx` | 5,5 GB em 10/12; cresceu ≈ 1,9 GB com as duas gravações | D: **20 GB livres** (94% usado, 14/12) |
+| Docker Desktop (inclui o volume do Postgres) | `D:\DockerDesktopWSL` (movido pelo Fellipe em 10/12) | 2,6 GB | D: (mesmo disco acima); C: ficou com 8,9 GB livres (14/12) |
 
 - Os dados de mercado e a gravação contínua ficam no D:. Os 26 GB livres cabem com folga a gravação de 72 h e as velas de 1m de 15 ativos por 5 anos (≈ 3,6 GB).
-- O Postgres cresce pouco (só registros de operação, 7,7 MB hoje), então ficar no C: não bloqueia nada agora. Mas o C: com 3,2 GB livres pode travar o Windows e o Docker se encher. Recomendado: no Docker Desktop, em Settings > Resources > Advanced > Disk image location, apontar para uma pasta no D:.
+- O Postgres cresce pouco (só registros de operação). Desde 10/12 o Docker fica no D:, e o C: só guarda o Windows.
+- Atenção ao D:: com 20 GB livres e ≈ 13 GB/mês de brutos numa gravação contínua, ele enche em cerca de 6 semanas. Resolver antes do paper 24 h (compactar ou descartar brutos antigos, ou VPS).
 

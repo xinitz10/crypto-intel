@@ -1,8 +1,8 @@
 {
   "version": 1,
   "title": "Robô de trading",
-  "updated": "2026-12-11",
-  "headline": "A gravação de 3 dias parou depois de 33 horas: o Windows Update reiniciou o PC sozinho. O que foi gravado está aprovado na conferência. Para recomeçar, pause as atualizações do Windows e autorize a nova rodada.",
+  "updated": "2026-12-14",
+  "headline": "A gravação de 3 dias seguidos terminou e foi aprovada: 99,8% a 100% dos dados, sem nenhuma vela de 1 minuto faltando. Para começar o treino sem dinheiro de verdade, faltam só os itens que dependem de você.",
   "current": 4,
   "phases": [
     {
@@ -79,12 +79,6 @@
       "blocks": "Fase 0 e Fase 4"
     },
     {
-      "id": "F1.12",
-      "title": "Pausar o Windows Update e autorizar uma nova gravação de 72 h",
-      "why": "o Windows reiniciou o PC sozinho em 11/12 às 08:27 e a gravação parou em 33 de 72 horas; pausar as atualizações por 1 semana (Configurações > Windows Update) evita que isso se repita",
-      "blocks": "Fase 4"
-    },
-    {
       "id": "F4.12",
       "title": "Aprovar o custo de um servidor alugado (VPS)",
       "why": "para o treino rodar dia e noite sem depender do seu PC",
@@ -107,23 +101,32 @@
   ],
   "next": [
     {
-      "title": "Fechar o portão da Fase 4",
-      "detail": "só faltam os itens que dependem de você"
+      "title": "Botão de emergência (kill switch)",
+      "detail": "para tudo na hora, pelo computador ou pelo Telegram"
     },
     {
       "title": "Motor de risco completo",
       "detail": "limites por ordem, por estratégia e no total, com poder de veto"
     },
     {
-      "title": "Botão de emergência (kill switch)",
-      "detail": "para tudo na hora, pelo computador ou pelo Telegram"
+      "title": "Alertas no Telegram",
+      "detail": "o robô avisa no seu celular quando algo acontece"
     },
     {
-      "title": "Ligar a conta de teste da Binance",
+      "title": "Guardar menos espaço com os dados brutos",
+      "detail": "compactar os arquivos da gravação antes de deixá-la ligada sem parar"
+    },
+    {
+      "title": "Ligar a conta de teste da Binance (testnet)",
       "detail": "ordens de verdade, mas com dinheiro de mentira"
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-14",
+      "title": "Gravação de 72 horas aprovada",
+      "detail": "livro de ofertas e futuros a cada minuto por 3 dias: 99,8% a 100% completos; velas de 1 minuto 100%"
+    },
     {
       "date": "2026-12-11",
       "title": "Gravação interrompida pelo Windows Update",
@@ -143,11 +146,6 @@
       "date": "2026-12-10",
       "title": "Ubuntu movido para o disco D:",
       "detail": "26 GB livres para a gravação de 72 h"
-    },
-    {
-      "date": "2026-12-10",
-      "title": "Revisão da engine e do conector CCXT",
-      "detail": "mantida a engine própria"
     }
   ]
 }

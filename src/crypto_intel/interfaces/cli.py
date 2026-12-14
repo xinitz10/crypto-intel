@@ -614,9 +614,11 @@ def live_record(
     except KeyboardInterrupt:
         typer.echo("Encerrado pelo usuário. O que já chegou foi gravado.")
         return
-    typer.echo(f"Conexões abertas: {stats.connections}  mensagens recebidas: {stats.messages:,}")
-    typer.echo(f"Candles fechados gravados ao vivo: {stats.closed_bars}")
-    typer.echo(f"Candles que faltavam e foram buscados na API: {stats.repaired_bars}")
+    typer.echo(
+        f"Conexões abertas: {stats.connections}  mensagens recebidas: {pt(stats.messages, 0)}"
+    )
+    typer.echo(f"Candles fechados gravados ao vivo: {pt(stats.closed_bars, 0)}")
+    typer.echo(f"Candles que faltavam e foram buscados na API: {pt(stats.repaired_bars, 0)}")
     typer.echo(f"Quedas de conexão: {len(stats.errors)}")
     for error in stats.errors[:5]:
         typer.echo(f"  - {error}")
@@ -658,9 +660,17 @@ def live_snapshots(
     missing = [s for s in symbols if s not in recorder.perpetuals]
     if missing:
         typer.echo(f"  sem futuro (só livro de ofertas): {', '.join(missing)}")
-    typer.echo(f"Ciclos: {stats.cycles}")
+    cycles = f"Ciclos: {pt(stats.cycles, 0)}"
+    if stats.skipped:
+        cycles += (
+            f" ({stats.skipped} minutos pulados: um ciclo demorou mais de 1 minuto,"
+            " e o livro de ofertas daquele minuto não pode ser recuperado)"
+        )
+    typer.echo(cycles)
     for name in DATASETS:
-        typer.echo(f"  {LIVE_NAMES[name]}: {stats.ok[name]:,} ok, {stats.failed[name]} falhas")
+        typer.echo(
+            f"  {LIVE_NAMES[name]}: {pt(stats.ok[name], 0)} ok, {pt(stats.failed[name], 0)} falhas"
+        )
     for error in stats.errors[:5]:
         typer.echo(f"  - {error}")
 
