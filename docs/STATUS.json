@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-14",
-  "headline": "A gravação de 3 dias seguidos terminou e foi aprovada: 99,8% a 100% dos dados, sem nenhuma vela de 1 minuto faltando. Para começar o treino sem dinheiro de verdade, faltam só os itens que dependem de você.",
+  "headline": "A gravação de 3 dias foi aprovada e a chave da conta de teste da Binance (testnet) já funciona. Agora começa o botão de emergência; para o treino sem dinheiro de verdade faltam o contador, a subconta e o custo do servidor.",
   "current": 4,
   "phases": [
     {
@@ -85,13 +85,6 @@
       "blocks": "Fase 4"
     },
     {
-      "id": "F4.06",
-      "title": "Chave da conta de teste da Binance (testnet)",
-      "why": "o robô treina ordens numa Binance de mentira; nenhum dinheiro real",
-      "blocks": "Fase 4",
-      "soon": true
-    },
-    {
       "id": "F4.08",
       "title": "Criar o bot do Telegram",
       "why": "para o robô mandar alertas no seu celular",
@@ -124,6 +117,11 @@
   "recent": [
     {
       "date": "2026-12-14",
+      "title": "Chave da conta de teste da Binance funcionando",
+      "detail": "o robô conectou na testnet (Binance de mentira) e leu o saldo de teste: 10.000 USDT; nenhuma ordem enviada"
+    },
+    {
+      "date": "2026-12-14",
       "title": "Gravação de 72 horas aprovada",
       "detail": "livro de ofertas e futuros a cada minuto por 3 dias: 99,8% a 100% completos; velas de 1 minuto 100%"
     },
@@ -141,11 +139,6 @@
       "date": "2026-12-10",
       "title": "Gravador do livro de ofertas e dos futuros",
       "detail": "teste de 10 minutos no seu PC: 100% sem falhas"
-    },
-    {
-      "date": "2026-12-10",
-      "title": "Ubuntu movido para o disco D:",
-      "detail": "26 GB livres para a gravação de 72 h"
     }
   ]
 }
