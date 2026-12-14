@@ -16,6 +16,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import cast
 
+import httpx
 import polars as pl
 import psycopg
 import typer
@@ -124,6 +125,11 @@ from crypto_intel.data.universe import (
     load_universe_config,
     suggest_renames,
 )
+from crypto_intel.execution.adapters.binance_testnet import (
+    BinanceTestnetClient,
+    BinanceTestnetNotConfiguredError,
+    load_credentials,
+)
 from crypto_intel.features.engine import FEATURES, FeatureEngine, FeatureRow
 from crypto_intel.intelligence.regimes import RegimeRow, regime_rows, spells, transition_matrix
 from crypto_intel.intelligence.scores import DimensionScore, ScoreParams, ScoreRow, score_rows
@@ -183,6 +189,8 @@ report_app = typer.Typer(help="Relatórios automáticos.")
 app.add_typer(report_app, name="report")
 live_app = typer.Typer(help="Preços ao vivo (WebSocket público da Binance).")
 app.add_typer(live_app, name="live")
+testnet_app = typer.Typer(help="Conta de teste da Binance (testnet): dinheiro de mentira.")
+app.add_typer(testnet_app, name="testnet")
 
 DEFAULT_CONFIG = Path("configs/base.yaml")
 DEFAULT_UNIVERSE_CONFIG = Path("configs/universe.yaml")
@@ -2967,3 +2975,37 @@ def scheduler() -> None:
         sched.start()  # blocks until Ctrl+C
     except (KeyboardInterrupt, SystemExit):
         typer.echo("Agendador parado.")
+
+
+@testnet_app.command("check")
+def testnet_check() -> None:
+    """Confere a chave da testnet: lê o saldo da conta de teste (não envia ordens)."""
+    try:
+        credentials = load_credentials()
+    except BinanceTestnetNotConfiguredError as exc:
+        typer.echo(f"Chave da testnet não configurada ({exc}).")
+        typer.echo("Coloque BINANCE_TESTNET_API_KEY e BINANCE_TESTNET_API_SECRET no arquivo .env.")
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"Chave encontrada: {credentials.masked_key} (o segredo nunca é mostrado)")
+    try:
+        account = BinanceTestnetClient(credentials, SystemClock()).account()
+    except httpx.HTTPStatusError as exc:
+        typer.echo(f"A testnet recusou a chave: {exc}")
+        typer.echo(
+            "Confira se copiou a chave e o segredo inteiros, sem espaços,"
+            " e se a chave é do tipo HMAC criada em testnet.binance.vision."
+        )
+        raise typer.Exit(code=1) from exc
+    except httpx.TransportError as exc:
+        typer.echo(f"Sem conexão com a testnet: {exc}")
+        raise typer.Exit(code=1) from exc
+    typer.echo("Conexão com a testnet: ok (dinheiro de mentira, nada é real)")
+    typer.echo(f"Tipo de conta: {account.get('accountType', '?')}")
+    typer.echo(f"Pode negociar: {'sim' if account.get('canTrade') else 'não'}")
+    balances = cast(list[dict[str, str]], account.get("balances", []))
+    shown = [b for b in balances if b.get("asset") in {"USDT", "BTC", "ETH", "BNB"}]
+    typer.echo(f"Moedas com saldo: {len(balances)}. Principais:")
+    for b in shown:
+        free = float(Decimal(b.get("free", "0")))
+        typer.echo(f"  {b['asset']}: {pt(free, 8 if b['asset'] != 'USDT' else 2)} livre")
+    typer.echo("Saque: o robô não tem nenhuma função de saque, e a testnet não permite saques.")
