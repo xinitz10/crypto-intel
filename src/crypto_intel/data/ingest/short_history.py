@@ -62,6 +62,7 @@ class RecorderStats:
     failed: dict[str, int] = field(default_factory=lambda: dict.fromkeys(DATASETS, 0))
     errors: list[str] = field(default_factory=list[str])
     rules_snapshots: int = 0
+    skipped: int = 0  # minutes with no cycle because the previous one ran past the minute
 
 
 class ShortHistoryRecorder:
@@ -396,11 +397,15 @@ def run_recorder(
     """Tick at the start of every minute until ``duration`` has passed (None = forever)."""
     recorder.setup()
     end = None if duration is None else recorder.clock.now() + duration
+    last: datetime | None = None
     try:
         while True:
             slot = next_slot(recorder.clock.now())
             if end is not None and slot > end:
                 break
+            if last is not None and slot - last > MINUTE:
+                recorder.stats.skipped += int((slot - last) / MINUTE) - 1
+            last = slot
             wait = (slot - recorder.clock.now()).total_seconds()
             if wait > 0:
                 sleep(wait)

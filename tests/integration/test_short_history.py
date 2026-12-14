@@ -358,3 +358,20 @@ def test_late_publication_is_caught_up_and_backfill_fills_gaps(tmp_path: Path) -
     assert after["taker"].ratio == 1.0 and after["ls"].ratio == 1.0
     again = backfill_periods(rec.futures, clock, ["BTCUSDT"], start, end, root=tmp_path)
     assert again == {"taker": 0, "ls": 0}  # nothing missing: nothing written
+
+
+def test_slow_cycle_counts_skipped_minutes(tmp_path: Path) -> None:
+    clock = SimulatedClock(START)
+    rec = recorder(tmp_path, clock, set())
+    real_tick = rec.tick
+    slow = datetime(2026, 12, 10, 10, 5, tzinfo=UTC)
+
+    def tick(slot: datetime) -> None:
+        real_tick(slot)
+        if slot == slow:  # this cycle takes 2,5 minutes: 10:06 and 10:07 get no cycle
+            clock.advance_to(clock.now() + timedelta(seconds=150))
+
+    rec.tick = tick  # type: ignore[method-assign]
+    stats = run_recorder(rec, timedelta(minutes=10), sleep=sleeper(clock))
+    assert stats.skipped == 2
+    assert stats.cycles + stats.skipped == 10
