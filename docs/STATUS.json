@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-14",
-  "headline": "O controle de risco completo e o botão de emergência estão prontos, passaram no ensaio (10 de 10) e os limites novos foram aprovados por você.",
+  "headline": "O controle de risco completo e o botão de emergência estão prontos e passaram no ensaio (10 de 10); a gravação de 3 dias foi aprovada e a conta de teste da Binance já funciona. Para o treino faltam o contador, a subconta e o custo do servidor.",
   "current": 4,
   "phases": [
     {
@@ -79,23 +79,10 @@
       "blocks": "Fase 0 e Fase 4"
     },
     {
-      "id": "F1.12",
-      "title": "Pausar o Windows Update e autorizar uma nova gravação de 72 h",
-      "why": "o Windows reiniciou o PC sozinho em 11/12 às 08:27 e a gravação parou em 33 de 72 horas; pausar as atualizações por 1 semana (Configurações > Windows Update) evita que isso se repita",
-      "blocks": "Fase 4"
-    },
-    {
       "id": "F4.12",
       "title": "Aprovar o custo de um servidor alugado (VPS)",
       "why": "para o treino rodar dia e noite sem depender do seu PC",
       "blocks": "Fase 4"
-    },
-    {
-      "id": "F4.06",
-      "title": "Chave da conta de teste da Binance (testnet)",
-      "why": "o robô treina ordens numa Binance de mentira; nenhum dinheiro real",
-      "blocks": "Fase 4",
-      "soon": true
     },
     {
       "id": "F4.08",
@@ -115,12 +102,16 @@
       "detail": "se o robô cair no meio de uma ordem, volta sem repetir a ordem"
     },
     {
-      "title": "Ligar a conta de teste da Binance (testnet)",
-      "detail": "ordens de verdade, mas com dinheiro de mentira; precisa da sua chave"
+      "title": "Alertas no Telegram",
+      "detail": "o robô avisa no seu celular quando algo acontece"
     },
     {
-      "title": "Bot do Telegram",
-      "detail": "alertas no celular e o botão de emergência com PIN; precisa do token do bot"
+      "title": "Guardar menos espaço com os dados brutos",
+      "detail": "compactar os arquivos da gravação antes de deixá-la ligada sem parar"
+    },
+    {
+      "title": "Ligar a conta de teste da Binance (testnet)",
+      "detail": "ordens de verdade, mas com dinheiro de mentira"
     }
   ],
   "recent": [
@@ -132,22 +123,22 @@
     {
       "date": "2026-12-13",
       "title": "Controle de risco completo",
-      "detail": "limites por ordem, por operação, por estratégia, no total e contra problemas da Binance ou do USDT; pode recusar qualquer ordem"
+      "detail": "limites por ordem, por operação, por estratégia, no total e contra problemas da Binance ou do USDT; limites aprovados por você em 14/12"
+    },
+    {
+      "date": "2026-12-14",
+      "title": "Chave da conta de teste da Binance funcionando",
+      "detail": "o robô conectou na testnet (Binance de mentira) e leu o saldo de teste: 10.000 USDT; nenhuma ordem enviada"
+    },
+    {
+      "date": "2026-12-14",
+      "title": "Gravação de 72 horas aprovada",
+      "detail": "livro de ofertas e futuros a cada minuto por 3 dias: 99,8% a 100% completos; velas de 1 minuto 100%"
     },
     {
       "date": "2026-12-11",
       "title": "Gravação interrompida pelo Windows Update",
       "detail": "33 de 72 horas gravadas; dados completos entre 99,3% e 100%, dentro da tolerância de 1%"
-    },
-    {
-      "date": "2026-12-10",
-      "title": "Gravação de 72 horas ligada",
-      "detail": "livro de ofertas e dados de futuros a cada minuto, mais velas de 1 minuto; termina em 12/12 às 23:29"
-    },
-    {
-      "date": "2026-12-10",
-      "title": "Gravador do livro de ofertas e dos futuros",
-      "detail": "teste de 10 minutos no seu PC: 100% sem falhas"
     }
   ]
 }
