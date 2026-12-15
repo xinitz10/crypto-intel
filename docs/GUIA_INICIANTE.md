@@ -310,7 +310,9 @@ O arquivo `.env` (na pasta do projeto, dentro do Ubuntu: `\\wsl.localhost\Ubuntu
 uv run ci testnet check     # confere a chave da testnet (Binance de mentira) e mostra o saldo de teste
 uv run ci telegram setup    # descobre o seu chat com o bot e guarda TELEGRAM_CHAT_ID no .env
 uv run ci telegram test     # manda uma mensagem de teste para o seu Telegram
+uv run ci testnet ordem-teste --valor 20   # compra e vende 20 USDT de BTC na testnet (dinheiro de mentira)
 ```
+A `ordem-teste` passa pelo mesmo caminho que o robô vai usar: botão de emergência, controle de risco, registro das ordens (`data/testnet/orders.json`) e a corretora. Se o botão de emergência estiver acionado, a compra é vetada, e esse é o comportamento certo.
 Antes do `setup`, mande um "oi" para o seu bot no Telegram: é assim que o robô descobre para quem escrever. O token do bot é uma senha; nunca é mostrado na tela.
 
 ## Parte 3 — Glossário rápido
