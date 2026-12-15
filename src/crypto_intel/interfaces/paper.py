@@ -287,6 +287,7 @@ class PaperRobot:
             if applied:
                 report.new_fills += applied
                 self._record(order, "simulada: executada")
+        report.divergences.extend(check_fills(oms, result))
 
     def _apply(self, oms: OrderManager, order: ManagedOrder, fills: list[Fill]) -> list[Fill]:
         """Apply the fills not counted yet; returns them."""
@@ -404,7 +405,7 @@ class PaperRobot:
         today = datetime.fromisoformat(status["updated"]).date().isoformat()
         if self.notify is None or status["last_summary"] >= today:
             return
-        text = daily_summary(status, since=status["last_summary"])
+        text = daily_summary(status, since=status["last_summary"], until=today)
         try:
             self.notify(text)
         except Exception:  # a failed message never stops the robot; try next round
@@ -425,6 +426,43 @@ class PaperRobot:
             return
 
 
+def check_fills(oms: OrderManager, result: StrategyResult) -> list[str]:
+    """Hourly check: the order journal must hold exactly the replay's fills and position.
+
+    Per order, the executions recorded (ids and quantity) must be the replay's. Per pair,
+    the journal's buys minus sells, minus fees paid in the coin itself, must equal what the
+    replay's ledger holds. Anything else is a divergence (emergency button, level 2).
+    """
+    diffs: list[str] = []
+    sleeve = result.ledger.sleeve
+    by_order: dict[str, list[Fill]] = {}
+    for f in result.fills:
+        by_order.setdefault(f.client_order_id, []).append(f)
+    net: dict[str, Decimal] = {}
+    for coid, order in sorted(oms.orders.items()):
+        if order.intent.sleeve is not sleeve:
+            continue
+        fills = by_order.get(coid, [])
+        ids = {f.trade_id for f in fills}
+        qty = sum((f.quantity for f in fills), Decimal(0))
+        if order.trade_ids != ids or order.filled_qty != qty:
+            diffs.append(
+                f"{coid}: registro com {order.filled_qty} executado"
+                f" ({len(order.trade_ids)} execuções), recálculo com {qty} ({len(ids)})"
+            )
+        inst = order.intent.instrument
+        sign = 1 if order.intent.side.value == "BUY" else -1
+        net[inst] = net.get(inst, Decimal(0)) + sign * order.filled_qty
+    for f in result.fills:
+        if f.fee_asset == result.ledger.base_asset(f.instrument):
+            net[f.instrument] = net.get(f.instrument, Decimal(0)) - f.fee
+    for inst, qty in sorted(net.items()):
+        held = result.ledger.balance(result.ledger.base_asset(inst))
+        if qty != held:
+            diffs.append(f"posição em {inst.split(':')[-1]}: registro {qty}, recálculo {held}")
+    return diffs
+
+
 def _floor(t: datetime, interval: BarInterval) -> datetime:
     """Open time of the candle in progress at ``t`` (candles are aligned to UTC epoch)."""
     step = int(interval.duration.total_seconds())
@@ -432,19 +470,31 @@ def _floor(t: datetime, interval: BarInterval) -> datetime:
     return datetime.fromtimestamp(epoch - epoch % step, tz=t.tzinfo)
 
 
-def daily_summary(status: dict[str, Any], since: str | None = None) -> str:
-    """Plain-language summary of the training, from ``status.json`` (sent to Telegram)."""
+def daily_summary(
+    status: dict[str, Any], since: str | None = None, until: str | None = None
+) -> str:
+    """Plain-language summary of the training, from ``status.json`` (sent to Telegram).
+
+    Rounds are counted for the UTC days in ``[since, until)``: the automatic summary goes
+    out on the first round of a new day and covers the whole days before it, so each
+    round lands in exactly one summary (the sending round belongs to the next one).
+    """
     days = len(status.get("days_running", []))
     lines = [
         "📊 Treino (dinheiro de mentira): resumo do dia",
         f"Dias com o robô rodando sem problema: {days} de {TRAINING_DAYS}",
     ]
     rounds: dict[str, dict[str, int]] = status.get("rounds", {})
-    counted = [c for d, c in rounds.items() if since is None or d >= since]
+    counted = [
+        c
+        for d, c in rounds.items()
+        if (since is None or d >= since) and (until is None or d < until)
+    ]
     ok = sum(c.get("ok", 0) for c in counted)
     bad = sum(c.get("problems", 0) for c in counted)
     if counted:
-        lines.append(f"Rodadas desde o último resumo: {ok + bad} ({ok} ok, {bad} com problema)")
+        label = "Rodadas no dia" if until is not None else "Rodadas desde o último resumo"
+        lines.append(f"{label}: {ok + bad} ({ok} ok, {bad} com problema)")
     for s in status.get("strategies", []):
         equity, capital = Decimal(s["equity"]), Decimal(s["capital"])
         change = (equity / capital - 1) * 100 if capital else Decimal(0)

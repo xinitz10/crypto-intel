@@ -207,7 +207,8 @@ def paper_summary(
     if not path.is_file():
         typer.echo("Ainda não há rodadas. Rode: uv run ci paper rodar")
         raise typer.Exit(code=1)
-    text = daily_summary(json.loads(path.read_text(encoding="utf-8")))
+    status: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    text = daily_summary(status, since=status.get("last_summary"))
     typer.echo(text)
     if enviar:
         try:

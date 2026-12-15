@@ -261,11 +261,14 @@ def test_daily_summary_once_per_day(robot: Robot) -> None:
     assert len(summaries) == 1
     text = summaries[0]
     assert "2 de 14" in text and "m1:" in text and "nível 0" in text
-    assert "3 (3 ok, 0 com problema)" in text  # rounds of day 0 and day 1 so far
+    assert "Rodadas no dia: 2 (2 ok, 0 com problema)" in text  # the 2 rounds of day 0
     robot.restart()  # a restart never repeats the summary of the same day
     robot.robot.notify = robot.notes.append
     robot.robot.tick()
     assert len([n for n in robot.notes if "resumo do dia" in n]) == 1
+    robot.at(2).tick()  # next summary: day 1 only (3 rounds), the sending round counted once
+    summaries = [n for n in robot.notes if "resumo do dia" in n]
+    assert len(summaries) == 2 and "Rodadas no dia: 3 (3 ok, 0 com problema)" in summaries[1]
 
 
 def test_failed_summary_is_retried_next_round(robot: Robot) -> None:
@@ -292,7 +295,8 @@ def test_summary_text_shows_problems_and_emergency_level() -> None:
         "problems": ["BINANCE:BTCUSDT 4h: vela atrasada"],
     }
     text = daily_summary(status, since="2026-12-15")
-    assert "0 de 14" in text and "5 (3 ok, 2 com problema)" in text
+    assert "0 de 14" in text and "desde o último resumo: 5 (3 ok, 2 com problema)" in text
+    assert "Rodadas no dia: 5 (5 ok" in daily_summary(status, "2026-12-14", "2026-12-15")
     assert "c1: 3960.00 USDT (-1.00%), posições: nenhuma" in text
     assert "nível 2" in text and "vela atrasada" in text
 
@@ -321,3 +325,35 @@ def test_cli_summary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(telegram, "send_alert", unconfigured)
     bad = run.invoke(cli.app, ["paper", "resumo", "--enviar"])
     assert bad.exit_code == 1 and "não configurado" in bad.output
+
+
+def _filled_row(robot: Robot) -> tuple[str, dict[str, Any]]:
+    assert robot.journal is not None
+    for coid, row in robot.journal.rows.items():
+        if row["trade_ids"]:
+            return coid, row  # type: ignore[return-value]
+    raise AssertionError("no filled order")
+
+
+def test_phantom_execution_in_the_journal_is_a_divergence(robot: Robot) -> None:
+    robot.at(40).tick()
+    coid, row = _filled_row(robot)
+    row["trade_ids"] = [*row["trade_ids"], "sim-fantasma"]
+    report = robot.at(41).tick()
+    assert not report.ok and any(coid in d and "recálculo" in d for d in report.divergences)
+    assert robot.robot.switch.level is KillLevel.CANCEL_OPEN
+
+
+def test_wrong_quantity_in_the_journal_is_a_divergence(robot: Robot) -> None:
+    robot.at(40).tick()
+    coid, row = _filled_row(robot)
+    row["filled_qty"] = str(D(row["filled_qty"]) / 2)
+    report = robot.at(41).tick()
+    assert any(coid in d for d in report.divergences)
+    assert any(d.startswith("posição em") for d in report.divergences)
+
+
+def test_clean_journal_passes_the_hourly_check(robot: Robot) -> None:
+    for day in (40, 41, 42):
+        report = robot.at(day).tick()
+        assert report.ok, report.divergences

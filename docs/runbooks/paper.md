@@ -26,7 +26,7 @@ uv run ci paper resumo      # o resumo do dia (o mesmo do Telegram); --enviar ma
 ```
 
 ### Resumo diário no Telegram
-Todo dia, na primeira rodada depois da meia-noite em UTC (21h05 em Brasília), o robô manda um resumo: dias contados (N de 14), rodadas desde o último resumo (quantas ok e quantas com problema), patrimônio e posições de cada estratégia, nível do botão de emergência e problemas da última rodada. Vai um resumo por dia, mesmo que o robô reinicie. O primeiro dia do treino só marca o início, então o primeiro resumo chega no dia seguinte. Se o Telegram falhar, o robô segue e tenta de novo na rodada seguinte. Com o PC desligado às 21h, o resumo chega na primeira rodada quando ele voltar.
+Todo dia, na primeira rodada depois da meia-noite em UTC (21h05 em Brasília), o robô manda um resumo: dias contados (N de 14), rodadas do dia que fechou (quantas ok e quantas com problema; cada rodada entra em um resumo só), patrimônio e posições de cada estratégia, nível do botão de emergência e problemas da última rodada. Vai um resumo por dia, mesmo que o robô reinicie. O primeiro dia do treino só marca o início, então o primeiro resumo chega no dia seguinte. Se o Telegram falhar, o robô segue e tenta de novo na rodada seguinte. Com o PC desligado às 21h, o resumo chega na primeira rodada quando ele voltar.
 
 ### Deixar rodando sozinho (volta quando o PC religa)
 Com o Docker Desktop aberto:
@@ -43,4 +43,4 @@ O serviço `paper` está com `restart: unless-stopped`. Quando o PC religa e o D
 ## Quando algo dá errado
 - **"dados atrasados"**: a vela não chegou até 10 minutos depois de fechar. Confira a internet. O botão sobe para o nível 1 e, depois de conferir, você volta com `uv run ci kill reset`.
 - **"erros seguidos da exchange"**: 5 tentativas seguidas de baixar velas falharam. É a mesma coisa: internet ou Binance fora do ar.
-- **divergência**: não resete sozinho. Me mande a saída de `uv run ci paper status`.
+- **divergência**: a cada rodada o robô confere se as ordens e execuções registradas (no banco e no arquivo) são exatamente as do recálculo, ordem por ordem, e se a posição em cada moeda bate (compras menos vendas, menos as taxas pagas na própria moeda). Qualquer diferença é divergência e leva o botão ao nível 2. Não resete sozinho. Me mande a saída de `uv run ci paper status`.
