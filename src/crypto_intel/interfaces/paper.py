@@ -405,7 +405,7 @@ class PaperRobot:
         today = datetime.fromisoformat(status["updated"]).date().isoformat()
         if self.notify is None or status["last_summary"] >= today:
             return
-        text = daily_summary(status, since=status["last_summary"])
+        text = daily_summary(status, since=status["last_summary"], until=today)
         try:
             self.notify(text)
         except Exception:  # a failed message never stops the robot; try next round
@@ -470,19 +470,31 @@ def _floor(t: datetime, interval: BarInterval) -> datetime:
     return datetime.fromtimestamp(epoch - epoch % step, tz=t.tzinfo)
 
 
-def daily_summary(status: dict[str, Any], since: str | None = None) -> str:
-    """Plain-language summary of the training, from ``status.json`` (sent to Telegram)."""
+def daily_summary(
+    status: dict[str, Any], since: str | None = None, until: str | None = None
+) -> str:
+    """Plain-language summary of the training, from ``status.json`` (sent to Telegram).
+
+    Rounds are counted for the UTC days in ``[since, until)``: the automatic summary goes
+    out on the first round of a new day and covers the whole days before it, so each
+    round lands in exactly one summary (the sending round belongs to the next one).
+    """
     days = len(status.get("days_running", []))
     lines = [
         "📊 Treino (dinheiro de mentira): resumo do dia",
         f"Dias com o robô rodando sem problema: {days} de {TRAINING_DAYS}",
     ]
     rounds: dict[str, dict[str, int]] = status.get("rounds", {})
-    counted = [c for d, c in rounds.items() if since is None or d >= since]
+    counted = [
+        c
+        for d, c in rounds.items()
+        if (since is None or d >= since) and (until is None or d < until)
+    ]
     ok = sum(c.get("ok", 0) for c in counted)
     bad = sum(c.get("problems", 0) for c in counted)
     if counted:
-        lines.append(f"Rodadas desde o último resumo: {ok + bad} ({ok} ok, {bad} com problema)")
+        label = "Rodadas no dia" if until is not None else "Rodadas desde o último resumo"
+        lines.append(f"{label}: {ok + bad} ({ok} ok, {bad} com problema)")
     for s in status.get("strategies", []):
         equity, capital = Decimal(s["equity"]), Decimal(s["capital"])
         change = (equity / capital - 1) * 100 if capital else Decimal(0)

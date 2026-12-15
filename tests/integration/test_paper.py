@@ -261,11 +261,14 @@ def test_daily_summary_once_per_day(robot: Robot) -> None:
     assert len(summaries) == 1
     text = summaries[0]
     assert "2 de 14" in text and "m1:" in text and "nível 0" in text
-    assert "3 (3 ok, 0 com problema)" in text  # rounds of day 0 and day 1 so far
+    assert "Rodadas no dia: 2 (2 ok, 0 com problema)" in text  # the 2 rounds of day 0
     robot.restart()  # a restart never repeats the summary of the same day
     robot.robot.notify = robot.notes.append
     robot.robot.tick()
     assert len([n for n in robot.notes if "resumo do dia" in n]) == 1
+    robot.at(2).tick()  # next summary: day 1 only (3 rounds), the sending round counted once
+    summaries = [n for n in robot.notes if "resumo do dia" in n]
+    assert len(summaries) == 2 and "Rodadas no dia: 3 (3 ok, 0 com problema)" in summaries[1]
 
 
 def test_failed_summary_is_retried_next_round(robot: Robot) -> None:
@@ -292,7 +295,8 @@ def test_summary_text_shows_problems_and_emergency_level() -> None:
         "problems": ["BINANCE:BTCUSDT 4h: vela atrasada"],
     }
     text = daily_summary(status, since="2026-12-15")
-    assert "0 de 14" in text and "5 (3 ok, 2 com problema)" in text
+    assert "0 de 14" in text and "desde o último resumo: 5 (3 ok, 2 com problema)" in text
+    assert "Rodadas no dia: 5 (5 ok" in daily_summary(status, "2026-12-14", "2026-12-15")
     assert "c1: 3960.00 USDT (-1.00%), posições: nenhuma" in text
     assert "nível 2" in text and "vela atrasada" in text
 
