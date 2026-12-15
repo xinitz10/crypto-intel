@@ -313,6 +313,7 @@ uv run ci telegram test     # manda uma mensagem de teste para o seu Telegram
 uv run ci testnet ordem-teste --valor 20   # compra e vende 20 USDT de BTC na testnet (dinheiro de mentira); precisa do Docker aberto
 uv run ci testnet ordens    # últimas ordens gravadas no banco de dados
 uv run ci testnet conferir  # compara as ordens do robô com as da Binance de teste (só mostra)
+uv run ci paper status      # robô de treino: dias rodando, patrimônio, posições (docs/runbooks/paper.md)
 uv run ci testnet relogio   # confere se o relógio do PC está certo
 ```
 A `ordem-teste` passa pelo mesmo caminho que o robô vai usar: botão de emergência, controle de risco, registro das ordens (`data/testnet/orders.json`) e a corretora. Se o botão de emergência estiver acionado, a compra é vetada, e esse é o comportamento certo.

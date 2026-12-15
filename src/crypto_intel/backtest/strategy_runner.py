@@ -12,7 +12,7 @@ than ``band`` (strategy card parameter), so tiny daily changes do not churn.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
@@ -41,6 +41,7 @@ from crypto_intel.execution.oms import make_client_order_id
 from crypto_intel.portfolio.sizing import SizingConfig, SizingError, size_signal
 from crypto_intel.reporting.metrics import EquityPoint, TradeRecord
 from crypto_intel.risk.engine import RiskEngine, RiskLimits, RiskState
+from crypto_intel.risk.kill_switch import KillLevel
 from crypto_intel.strategies.base import Strategy
 
 ZERO = Decimal(0)
@@ -55,6 +56,25 @@ class _Trip:
     bought: Decimal = ZERO
     sold: Decimal = ZERO
     fees: Decimal = ZERO
+
+
+@dataclass(frozen=True)
+class Replay:
+    """How the paper robot reuses the backtest chain (F4.11).
+
+    * ``trade_from``: signals before it only warm the strategy up; nothing is traded;
+    * ``kill_level_at``: the emergency-button level at each moment, so the risk engine
+      blocks new risk exactly while the switch was on (read from the switch's log).
+    """
+
+    trade_from: datetime | None = None
+    kill_level_at: Callable[[datetime], KillLevel] | None = None
+
+    def trades_at(self, t: datetime) -> bool:
+        return self.trade_from is None or t >= self.trade_from
+
+    def kill_level(self, t: datetime) -> KillLevel:
+        return self.kill_level_at(t) if self.kill_level_at is not None else KillLevel.NORMAL
 
 
 @dataclass
@@ -80,8 +100,9 @@ class StrategyResult:
 
 
 class _Runner:
-    def __init__(
+    def __init__(  # noqa: PLR0913 - explicit dependencies, keyword-only
         self,
+        *,
         strategy: Strategy,
         source: HistoricalBarSource,
         rules: Mapping[str, SymbolRules],
@@ -90,8 +111,10 @@ class _Runner:
         limits: RiskLimits,
         capital: Decimal,
         band: Decimal,
+        replay: Replay | None = None,
     ) -> None:
         self.strategy = strategy
+        self.replay = replay or Replay()
         self.source = source
         self.rules = rules
         self.sizing = sizing
@@ -164,7 +187,11 @@ class _Runner:
         return [*out, *signals]
 
     def on_signal(self, event: Event) -> list[Event]:
-        if not isinstance(event, Signal) or event.instrument not in self.symbols:
+        if (
+            not isinstance(event, Signal)
+            or event.instrument not in self.symbols
+            or not self.replay.trades_at(event.available_time)
+        ):
             return []
         rules = self.rules[self.symbols[event.instrument]]
         vol = event.rationale.get("vol")
@@ -209,6 +236,7 @@ class _Runner:
             sleeve_equity_day_start=self.day_start,
             scope_equity=equity,
             scope_peak_equity=self.peak,
+            kill_level=self.replay.kill_level(event.available_time),
         )
         return [self.risk.evaluate(event, state, self.rules.get(self.symbols[event.instrument]))]
 
@@ -329,7 +357,7 @@ class _Runner:
         )
 
 
-def run_strategy(
+def run_strategy(  # noqa: PLR0913 - explicit dependencies, keyword-only
     strategy: Strategy,
     *,
     source: HistoricalBarSource,
@@ -339,8 +367,19 @@ def run_strategy(
     limits: RiskLimits,
     capital: Decimal,
     band: Decimal = Decimal("0.25"),
+    replay: Replay | None = None,
 ) -> StrategyResult:
     missing = sorted(s for s in (i.split(":", 1)[1] for i in source.instruments) if s not in rules)
     if missing:
         raise ValueError(f"sem regras de negociação para {missing}")
-    return _Runner(strategy, source, rules, costs, sizing, limits, capital, band).run()
+    return _Runner(
+        strategy=strategy,
+        source=source,
+        rules=rules,
+        costs=costs,
+        sizing=sizing,
+        limits=limits,
+        capital=capital,
+        band=band,
+        replay=replay,
+    ).run()

@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-15",
-  "headline": "O robô agora confere as ordens e os saldos com a Binance de teste antes de operar e para sozinho se algo não bater. Nada depende de você agora.",
+  "headline": "O robô de treino está pronto: opera de hora em hora com dinheiro de mentira e preços reais, e volta sozinho quando o PC religa. Falta você autorizar ligar o treino de 2 semanas.",
   "current": 4,
   "phases": [
     {
@@ -66,22 +66,34 @@
       "note": "antes do dinheiro real: chave só para negociar, com saque desligado (a Binance Brasil não tem subconta)"
     }
   ],
-  "waiting": [],
+  "waiting": [
+    {
+      "id": "F4.11",
+      "title": "Autorizar ligar o robô de treino por 2 semanas no seu PC",
+      "why": "o sistema precisa rodar 14 dias sem falha grave para fechar a Fase 4; usa as estratégias M1 e C1 com dinheiro de mentira, sem aprová-las para dinheiro real",
+      "blocks": "Fase 4"
+    }
+  ],
   "next": [
     {
-      "title": "Robô de treino ligado na conta de teste",
-      "detail": "a estratégia aprovada manda sinais e o robô opera sozinho com dinheiro de mentira, todo dia"
-    },
-    {
-      "title": "Robô voltar sozinho depois de religar o PC",
-      "detail": "retoma do ponto salvo e confere tudo com a conta de teste antes de continuar"
+      "title": "Ligar o treino e acompanhar os 14 dias",
+      "detail": "roda as estratégias M1 e C1 com dinheiro de mentira, uma rodada por hora. Nenhuma das duas foi aprovada para dinheiro real: o treino testa o sistema, não as estratégias"
     },
     {
       "title": "Relatório do treino",
       "detail": "resumo diário no Telegram com ordens, resultado e se algo parou o robô"
+    },
+    {
+      "title": "Ajustar o PEPE no mercado futuro",
+      "detail": "na Binance o contrato chama 1000PEPEUSDT; falta ligar os dois nomes"
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-15",
+      "title": "Robô de treino pronto",
+      "detail": "recalcula tudo desde o início a cada hora, então desligar o PC não perde nada; volta sozinho pelo Docker"
+    },
     {
       "date": "2026-12-15",
       "title": "Conferência com a Binance de teste",
@@ -101,11 +113,6 @@
       "date": "2026-12-15",
       "title": "Decidido onde o treino roda",
       "detail": "as 2 primeiras semanas no seu PC, sem custo; servidor alugado (VPS) só antes do dinheiro real, perguntando de novo. Se o PC desligar e o robô voltar certo, a contagem continua"
-    },
-    {
-      "date": "2026-12-15",
-      "title": "Regras de imposto validadas com o contador",
-      "detail": "Binance Brasil no regime nacional, isenção de R$ 35 mil por mês; o robô conta as trocas por USDT como venda, por segurança"
     }
   ]
 }

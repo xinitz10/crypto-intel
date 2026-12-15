@@ -160,3 +160,23 @@ def test_errors_fire_iff_five_failures_in_a_row(
         longest = max(longest, streak)
     expected = KillLevel.BLOCK_NEW if longest >= 5 else KillLevel.NORMAL
     assert m.switch.level is expected
+
+
+def test_level_timeline_rebuilds_the_log(tmp_path: Path) -> None:
+    from crypto_intel.risk.kill_switch import level_timeline  # noqa: PLC0415
+
+    clock = SimulatedClock(T)
+    switch = KillSwitch(tmp_path, clock)
+    clock.advance_to(T + timedelta(hours=1))
+    switch.trigger(KillLevel.BLOCK_NEW, "a", "test")
+    clock.advance_to(T + timedelta(hours=2))
+    switch.trigger(KillLevel.BLOCK_NEW, "same level", "test")  # ignored
+    switch.trigger(KillLevel.CANCEL_OPEN, "b", "test")
+    clock.advance_to(T + timedelta(hours=3))
+    switch.reset("ok", "Fellipe")
+    at = level_timeline(switch.history())
+    assert at(T) is KillLevel.NORMAL
+    assert at(T + timedelta(minutes=90)) is KillLevel.BLOCK_NEW
+    assert at(T + timedelta(hours=2, minutes=1)) is KillLevel.CANCEL_OPEN
+    assert at(T + timedelta(hours=3)) is KillLevel.NORMAL
+    assert level_timeline([])(T) is KillLevel.NORMAL

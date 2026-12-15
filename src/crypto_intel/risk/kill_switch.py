@@ -23,6 +23,8 @@ from __future__ import annotations
 
 import json
 import os
+from bisect import bisect_right
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
@@ -247,3 +249,26 @@ def level_for_breach(failed_checks: set[str]) -> KillLevel:
     if "drawdown" in failed_checks:
         return KillLevel.CANCEL_OPEN
     return KillLevel.NORMAL
+
+
+def level_timeline(history: list[dict[str, Any]]) -> Callable[[datetime], KillLevel]:
+    """The switch level at any moment, rebuilt from its audit log (paper replay, F4.11).
+
+    ``trigger`` and ``fail_closed`` raise the level, ``reset`` brings it back to NORMAL;
+    ``trigger_ignored`` changes nothing. Before the first record the level is NORMAL."""
+    changes: list[tuple[datetime, KillLevel]] = []
+    for record in history:
+        action = record.get("action")
+        if action not in {"trigger", "fail_closed", "reset"}:
+            continue
+        at = ensure_utc(datetime.fromisoformat(str(record["time"])))
+        level = KillLevel.NORMAL if action == "reset" else KillLevel(int(record["level"]))
+        changes.append((at, level))
+    changes.sort(key=lambda c: c[0])
+    times = [c[0] for c in changes]
+
+    def level_at(t: datetime) -> KillLevel:
+        i = bisect_right(times, t)
+        return changes[i - 1][1] if i else KillLevel.NORMAL
+
+    return level_at

@@ -25,5 +25,26 @@ services:
     command: ["ci", "config", "check"]
     profiles: ["app"]
 
+  # Robô de treino (F4.11): roda de hora em hora e volta sozinho quando o Docker Desktop
+  # abre (restart: unless-stopped). Ligar: docker compose --profile paper up -d --build
+  paper:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres        # dentro do Docker, o banco atende por este nome
+      POSTGRES_PORT: "5432"
+      CI_DATA_DIR: /app/data
+    user: "1000:1000"                # mesmo dono da pasta data/ no Ubuntu (WSL)
+    volumes:
+      - ./data:/app/data             # mesmos dados, mesmo botão de emergência do PC
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["ci", "paper", "rodar"]
+    restart: unless-stopped
+    profiles: ["paper"]
+
 volumes:
   pgdata:

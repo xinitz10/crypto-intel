@@ -115,3 +115,17 @@ def test_cli_orders(
     journal.record(order, T, "registrada")
     out = run.invoke(cli.app, ["testnet", "ordens"])
     assert out.exit_code == 0 and COID in out.output and "registrada" in out.output
+
+
+def test_paper_book_is_separate(journal: PostgresOrderJournal) -> None:
+    with psycopg.connect(DSN, autocommit=True) as conn:
+        conn.execute("DROP TABLE IF EXISTS paper_order_events")
+        conn.execute("DROP TABLE IF EXISTS paper_orders")
+    paper = PostgresOrderJournal(DSN, prefix="paper_")
+    oms = OrderManager()
+    order, _ = oms.register(intent())
+    paper.record(order, T, "simulada: registrada")
+    assert COID in paper.load().orders
+    assert not journal.load().orders  # the testnet book does not see paper orders
+    with pytest.raises(ValueError, match="prefixo"):
+        PostgresOrderJournal(DSN, prefix="x; DROP TABLE orders")
