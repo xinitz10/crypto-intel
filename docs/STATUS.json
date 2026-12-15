@@ -73,8 +73,8 @@
       "detail": "uma rodada por hora com M1 e C1 (nenhuma aprovada para dinheiro real) e T1, um exercitador que opera várias vezes por semana para testar as ordens. Aprovado com 14 dias completos (29/12 07:00) e nenhuma falha grave"
     },
     {
-      "title": "Roteiro para o dinheiro real",
-      "detail": "lista do que precisa estar pronto antes de usar dinheiro de verdade e como montar o servidor, só em documento, sem gastar nada"
+      "title": "Procurar uma estratégia que passe nos testes",
+      "detail": "Fase 6: testar estratégias novas, uma de cada vez, com as regras escritas antes do teste. Sem uma aprovada, não vamos para o dinheiro real"
     },
     {
       "title": "Relatório final do treino",
@@ -82,6 +82,11 @@
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-15",
+      "title": "Roteiro para o dinheiro real",
+      "detail": "lista do que falta antes do real e passo a passo do servidor alugado, sem gastar nada. O ponto principal: ainda falta uma estratégia aprovada nos testes com preços antigos"
+    },
     {
       "date": "2026-12-15",
       "title": "Teste de estresse diário",
@@ -100,11 +105,6 @@
       "date": "2026-12-15",
       "title": "Regras do treino claras e teste mais frequente",
       "detail": "o que é medido e o critério de aprovado ficaram escritos e aparecem no resumo diário; entrou T1, um exercitador que opera várias vezes por semana com dinheiro de mentira"
-    },
-    {
-      "date": "2026-12-15",
-      "title": "Robô voltou sozinho depois de um desligamento",
-      "detail": "o PC desligou de repente (provável queda de luz) e, ao religar, o robô refez as contas e seguiu sem perder nada; valeu como o teste de religar"
     }
   ]
 }
