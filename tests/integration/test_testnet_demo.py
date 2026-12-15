@@ -18,6 +18,7 @@ from crypto_intel.execution.adapters.binance_testnet import (
     BinanceTestnetCredentials,
 )
 from crypto_intel.execution.oms import OrderManager
+from crypto_intel.execution.order_journal import OrderJournal
 from crypto_intel.interfaces.testnet_demo import TestnetDemo
 from crypto_intel.risk.engine import RiskEngine, RiskLimits
 from crypto_intel.risk.kill_switch import KillLevel, KillSwitch
@@ -69,7 +70,9 @@ class FakeTestnet:
         return httpx.Response(200, json=body)
 
 
-def demo(tmp_path: Path, fake: FakeTestnet) -> tuple[TestnetDemo, KillSwitch]:
+def demo(
+    tmp_path: Path, fake: FakeTestnet, journal: OrderJournal | None = None
+) -> tuple[TestnetDemo, KillSwitch]:
     clock = SimulatedClock(NOW)
     http = httpx.Client(transport=httpx.MockTransport(fake))
     client = BinanceTestnetClient(
@@ -82,7 +85,10 @@ def demo(tmp_path: Path, fake: FakeTestnet) -> tuple[TestnetDemo, KillSwitch]:
         CostModel(load_fee_schedule(ROOT / "configs/fees/binance.yaml")),
         strict=True,
     )
-    return TestnetDemo(client, market, switch, engine, clock, tmp_path / "orders.json"), switch
+    d = TestnetDemo(
+        client, market, switch, engine, clock, tmp_path / "orders.json", journal=journal
+    )
+    return d, switch
 
 
 def test_buy_and_sell_through_risk(tmp_path: Path) -> None:
@@ -120,3 +126,26 @@ def test_cli_without_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.delenv("BINANCE_TESTNET_API_SECRET", raising=False)
     out = CliRunner().invoke(cli.app, ["testnet", "ordem-teste"])
     assert out.exit_code == 1 and "não configurada" in out.output
+
+
+def test_cli_stops_when_database_is_down(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Database configured but unreachable: stop before any order (fail closed)."""
+    from typer.testing import CliRunner  # noqa: PLC0415
+
+    from crypto_intel.interfaces import cli  # noqa: PLC0415
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("BINANCE_TESTNET_API_KEY", "key-12345678")
+    monkeypatch.setenv("BINANCE_TESTNET_API_SECRET", "s")
+    monkeypatch.setenv("POSTGRES_USER", "nobody")
+    monkeypatch.setenv("POSTGRES_DB", "nothing")
+    monkeypatch.setenv("POSTGRES_HOST", "127.0.0.1")
+    monkeypatch.setenv("POSTGRES_PORT", "1")
+
+    def no_http(*_: object, **__: object) -> None:
+        raise AssertionError("no request may leave before the database answers")
+
+    monkeypatch.setattr(httpx.Client, "send", no_http)
+    out = CliRunner().invoke(cli.app, ["testnet", "ordem-teste"])
+    assert out.exit_code == 1 and "fora do ar" in out.output
+    assert "nenhuma ordem foi enviada" in out.output

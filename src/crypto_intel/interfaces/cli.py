@@ -131,6 +131,7 @@ from crypto_intel.execution.adapters.binance_testnet import (
     BinanceTestnetNotConfiguredError,
     load_credentials,
 )
+from crypto_intel.execution.order_journal import PostgresOrderJournal
 from crypto_intel.features.engine import FEATURES, FeatureEngine, FeatureRow
 from crypto_intel.intelligence.regimes import RegimeRow, regime_rows, spells, transition_matrix
 from crypto_intel.intelligence.scores import DimensionScore, ScoreParams, ScoreRow, score_rows
@@ -3132,6 +3133,48 @@ def telegram_test() -> None:
     typer.echo("Mensagem de teste enviada. Confira no seu Telegram.")
 
 
+def _order_journal() -> PostgresOrderJournal | None:
+    """The order journal in Postgres, or None when the database is not configured.
+    Configured but unreachable: stop here, before any order (fail closed)."""
+    try:
+        journal = PostgresOrderJournal(conninfo())
+    except DatabaseNotConfiguredError:
+        typer.echo("Banco de dados não configurado: ordens registradas só no arquivo.")
+        return None
+    try:
+        journal.check()
+    except psycopg.Error as exc:
+        typer.echo(
+            f"Banco de dados fora do ar ({type(exc).__name__}); nenhuma ordem foi enviada."
+            " Abra o Docker Desktop e rode: docker compose up -d postgres"
+        )
+        raise typer.Exit(code=1) from exc
+    typer.echo("Registro de ordens: banco de dados (tabelas orders e order_events).")
+    return journal
+
+
+@testnet_app.command("ordens")
+def testnet_orders(
+    limite: int = typer.Option(20, "--limite", min=1, max=500, help="Quantos eventos mostrar"),
+) -> None:
+    """Mostra os últimos eventos de ordens gravados no banco de dados."""
+    try:
+        journal = PostgresOrderJournal(conninfo())
+        events = journal.events(limite)
+    except DatabaseNotConfiguredError as exc:
+        typer.echo(f"Banco de dados não configurado ({exc}).")
+        raise typer.Exit(code=1) from exc
+    except psycopg.Error as exc:
+        typer.echo(f"Banco de dados fora do ar ({type(exc).__name__}).")
+        raise typer.Exit(code=1) from exc
+    if not events:
+        typer.echo("Nenhuma ordem gravada no banco ainda.")
+        return
+    typer.echo("Últimos eventos de ordens (mais novo primeiro):")
+    for at, coid, event, status, filled in events:
+        typer.echo(f"  {at:%d/%m %H:%M:%S} UTC  {coid}  {event}  {status}  executado {filled}")
+
+
 @testnet_app.command("ordem-teste")
 def testnet_order_test(
     valor: float = typer.Option(
@@ -3150,6 +3193,7 @@ def testnet_order_test(
     except BinanceTestnetNotConfiguredError as exc:
         typer.echo(f"Chave da testnet não configurada ({exc}). Rode antes: ci testnet check")
         raise typer.Exit(code=1) from exc
+    journal = _order_journal()  # before anything else: no database, no order
     clock = SystemClock()
     engine = RiskEngine(
         RiskLimits.from_project(load_config(DEFAULT_CONFIG)),
@@ -3163,6 +3207,7 @@ def testnet_order_test(
         engine,
         clock,
         data_dir() / "testnet" / "orders.json",
+        journal=journal,
     )
     typer.echo("Testnet: dinheiro de mentira. Nenhuma ordem vai para a Binance de verdade.")
     try:

@@ -1,4 +1,4 @@
-"""Automatic kill-switch triggers (F4.02b)."""
+"""Automatic kill-switch triggers (F4.03)."""
 
 from __future__ import annotations
 

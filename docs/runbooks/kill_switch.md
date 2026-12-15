@@ -45,7 +45,7 @@ uv run ci kill pin
 
 Ele pede o PIN duas vezes (6 ou mais números; não aparece na tela) e imprime uma linha `CI_KILL_PIN_HASH=...` para colar no arquivo `.env`. Três PINs errados bloqueiam o comando por 15 minutos e geram alerta. Depois de usar o PIN no Telegram, apague a mensagem do histórico do chat.
 
-## Gatilhos automáticos (F4.02b)
+## Gatilhos automáticos (F4.03)
 
 Com o robô ligado, o botão também é acionado sozinho. Os limites ficam em `configs/base.yaml`, na seção `kill_switch_automatico`.
 

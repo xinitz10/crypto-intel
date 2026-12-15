@@ -17,6 +17,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from crypto_intel.core.clock import Clock
+from crypto_intel.core.config import AutoKillConfig
 from crypto_intel.core.events import (
     Fill,
     OrderIntent,
@@ -31,7 +32,10 @@ from crypto_intel.core.symbol_rules import SymbolRules, floor_to_step, parse_exc
 from crypto_intel.data.connectors.binance_market import BinanceMarketClient
 from crypto_intel.execution.adapters.binance_broker import BinanceTestnetBroker, symbol_of
 from crypto_intel.execution.adapters.binance_testnet import BinanceTestnetClient
-from crypto_intel.execution.oms import OrderManager, make_client_order_id
+from crypto_intel.execution.oms import ManagedOrder, OrderManager, make_client_order_id
+from crypto_intel.execution.order_journal import OrderJournal
+from crypto_intel.execution.recovery import recover_open_orders
+from crypto_intel.risk.auto_kill import AutoKillMonitor
 from crypto_intel.risk.engine import RiskEngine, RiskState, StrategyRiskState
 from crypto_intel.risk.kill_switch import KillSwitch
 
@@ -85,6 +89,7 @@ class TestnetDemo:
         clock: Clock,
         oms_path: Path,
         sleeve_equity: Decimal = DEFAULT_SLEEVE_EQUITY,
+        journal: OrderJournal | None = None,
     ) -> None:
         self.client = client
         self.market = market
@@ -93,7 +98,11 @@ class TestnetDemo:
         self.clock = clock
         self.broker = BinanceTestnetBroker(client, clock)
         self.oms_path = oms_path
-        self.oms = OrderManager.load(oms_path) if oms_path.is_file() else OrderManager()
+        self.journal = journal
+        if journal is not None:
+            self.oms = journal.load()  # the database is the source of truth when configured
+        else:
+            self.oms = OrderManager.load(oms_path) if oms_path.is_file() else OrderManager()
         self.sleeve_equity = sleeve_equity
         self.report = DemoReport()
         self.seq = 0
@@ -153,10 +162,10 @@ class TestnetDemo:
             quantity=qty,
             risk_decision_id=decision.event_id,
         )
-        _, created = self.oms.register(intent)
+        order, created = self.oms.register(intent)
         if not created:
             raise RuntimeError(f"{coid} já foi enviada; não reenvio")
-        self.oms.save(self.oms_path)  # recorded before sending: a crash cannot hide it
+        self._persist(order, "registrada")  # recorded before sending: a crash cannot hide it
         fills: list[Fill] = []
         for event in self.broker.submit(intent):
             if isinstance(event, OrderUpdate):
@@ -166,11 +175,37 @@ class TestnetDemo:
                 self.report.fees[event.fee_asset] = (
                     self.report.fees.get(event.fee_asset, D(0)) + event.fee
                 )
-        self.oms.save(self.oms_path)
+        self._persist(order, "resposta da corretora")
         return fills
+
+    def _persist(self, order: ManagedOrder, event: str) -> None:
+        """File and database (when configured). A database failure raises: nothing is sent."""
+        if self.journal is not None:
+            self.journal.record(order, self.clock.now(), event)
+        self.oms.save(self.oms_path)
+
+    def recover(self) -> bool:
+        """Check orders left open by a previous run before any new order (F4.04)."""
+        rec = recover_open_orders(self.oms, self.broker, self.clock, self.journal)
+        if rec.checked or rec.updated or rec.not_sent:
+            self.oms.save(self.oms_path)
+        if not rec.ok:
+            AutoKillMonitor(self.switch, AutoKillConfig(), self.clock).check_reconciliation(
+                rec.divergences
+            )
+            return self.report.add("Ordens pendentes conferidas", False, "; ".join(rec.divergences))
+        detail = (
+            f"{rec.checked} pendente(s): {len(rec.updated)} atualizada(s),"
+            f" {len(rec.not_sent)} não chegou(aram) à corretora"
+            if rec.checked
+            else "nenhuma ordem pendente"
+        )
+        return self.report.add("Ordens pendentes conferidas", True, detail)
 
     def run(self, notional: Decimal, stop_fraction: Decimal = DEFAULT_STOP) -> DemoReport:
         r = self.report
+        if not self.recover():
+            return r
         account = self.client.account()
         usdt = next(
             (D(b["free"]) for b in account.get("balances", []) if b["asset"] == "USDT"), D(0)
