@@ -357,3 +357,73 @@ def test_clean_journal_passes_the_hourly_check(robot: Robot) -> None:
     for day in (40, 41, 42):
         report = robot.at(day).tick()
         assert report.ok, report.divergences
+
+
+def test_history_and_final_report(robot: Robot) -> None:
+    from crypto_intel.interfaces.paper_report import build_report, load_history  # noqa: PLC0415
+
+    for day in (0, 0.5, 40, 40.5):
+        robot.at(day).tick()
+    history = load_history(robot.root)
+    assert len(history.rounds) == 4 and all(r["ok"] for r in history.rounds)
+    assert history.rounds[-1]["equity"]["m1"]
+    with (session_dir(robot.root) / "history.jsonl").open("a") as fh:
+        fh.write("{quebrada\n")
+    session = load_session(robot.root)
+    assert session is not None
+    text = build_report(robot.root, session, robot.clock.now())
+    assert "Rodadas registradas: 4 (4 ok, 0 com problema)" in text
+    assert "Linhas do histórico ilegíveis (PC desligado no meio): 1" in text
+    assert "Falhas graves (o registro de ordens não bateu com o recálculo): 0" in text
+    assert "Períodos sem rodada (robô ou PC desligado): 3" in text  # 3 gaps of 12 h+
+    assert "- m1: 4000.00 ->" in text and "Ordens simuladas:" in text
+    assert "Critério ainda não atingido: faltam 12 dias" in text  # 2 days counted
+
+
+def test_report_verdicts_and_drawdown() -> None:
+    from crypto_intel.interfaces.paper import Session  # noqa: PLC0415
+    from crypto_intel.interfaces.paper_report import (  # noqa: PLC0415
+        History,
+        max_drawdown,
+        training_report,
+    )
+
+    assert max_drawdown([D(100), D(120), D(90), D(130)]) == D(25)
+    start = datetime.fromisoformat("2026-12-15T10:00:00+00:00")
+    session = Session(start=start, created=start)
+    rounds = [
+        {
+            "at": (start + timedelta(hours=h)).isoformat(),
+            "ok": h != 3,
+            "kill_level": 2 if h == 3 else 0,
+            "divergences": ["m-x-1: registrada antes, não aparece mais"] if h == 3 else [],
+            "data_errors": [],
+            "equity": {"c1": "4000"},
+            "trades": {"c1": 0},
+        }
+        for h in range(5)
+    ]
+    days = {"days_running": [f"2026-12-{d:02d}" for d in range(1, 15)]}
+    now = start + timedelta(hours=4, minutes=10)
+    bad = training_report(session, days, History(rounds), now)
+    assert "Falhas graves (o registro de ordens não bateu com o recálculo): 1" in bad
+    assert "Nível mais alto do botão de emergência: 2" in bad
+    assert "houve falha grave" in bad
+    for r in rounds:
+        r["divergences"], r["ok"], r["kill_level"] = [], True, 0
+    good = training_report(session, days, History(rounds), now)
+    assert "Critério atingido: 14 dias sem falha grave" in good
+    assert "Períodos sem rodada (robô ou PC desligado): 0" in good
+    empty = training_report(session, {}, History(), now)
+    assert "Ainda não há rodadas" in empty
+
+
+def test_cli_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(ROOT)
+    monkeypatch.setenv("CI_DATA_DIR", str(tmp_path))
+    run = CliRunner()
+    assert run.invoke(cli.app, ["paper", "relatorio"]).exit_code == 1
+    run.invoke(cli.app, ["paper", "iniciar"])
+    out = run.invoke(cli.app, ["paper", "relatorio", "--salvar"])
+    assert out.exit_code == 0 and "Ainda não há rodadas" in out.output
+    assert (session_dir(tmp_path) / "relatorio.md").is_file()
