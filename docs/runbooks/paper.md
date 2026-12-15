@@ -23,6 +23,7 @@ uv run ci paper iniciar     # uma vez só: marca o início (os 14 dias contam a 
 uv run ci paper rodada      # uma rodada agora, para conferir
 uv run ci paper status      # como está: dias rodando, patrimônio, posições, problemas
 uv run ci paper resumo      # o resumo do dia (o mesmo do Telegram); --enviar manda agora
+uv run ci paper relatorio   # relatório do treino inteiro; --salvar grava em data/paper/relatorio.md
 ```
 
 ### Resumo diário no Telegram
@@ -36,6 +37,9 @@ docker compose logs -f paper        # ver as rodadas (Ctrl+C sai do log, o robô
 docker compose --profile paper stop paper   # parar
 ```
 O serviço `paper` está com `restart: unless-stopped`. Quando o PC religa e o Docker Desktop abre sozinho, o robô volta, recalcula do início e segue.
+
+### Relatório final
+Cada rodada acrescenta uma linha em `data/paper/history.jsonl` (o arquivo só cresce). `ci paper relatorio` lê esse histórico e mostra: dias contados, rodadas ok e com problema, falhas graves (o registro não bateu com o recálculo), problemas de dados, o nível mais alto do botão de emergência, os períodos sem rodada (robô ou PC desligado), o resultado e a maior queda de cada estratégia e o veredito: 14 dias contados e nenhuma falha grave fecham o critério do treino. O histórico começa na versão que o trouxe; rodadas anteriores não aparecem nele.
 
 ## Contagem dos 14 dias (decisão nº 17)
 `ci paper status` mostra "Dias com o robô rodando sem problema: N de 14". Só entram os dias com pelo menos uma rodada sem problema. Os dias com o PC desligado não contam, mas também não zeram a contagem. Uma divergência é falha grave: a contagem volta ao dia 1 (`ci paper iniciar` num treino novo, depois de entender a causa).

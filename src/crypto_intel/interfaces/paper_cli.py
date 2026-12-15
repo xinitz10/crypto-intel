@@ -220,3 +220,22 @@ def paper_summary(
             typer.echo(f"Telegram recusou a mensagem ({type(exc).__name__}).")
             raise typer.Exit(code=1) from exc
         typer.echo("Resumo enviado ao Telegram.")
+
+
+@paper_app.command("relatorio")
+def paper_report(
+    salvar: bool = typer.Option(False, "--salvar", help="Também grava em data/paper/relatorio.md."),
+) -> None:
+    """Relatório do treino: dias contados, falhas, períodos parados e resultado das estratégias."""
+    from crypto_intel.interfaces.paper_report import build_report  # noqa: PLC0415
+
+    session = load_session(data_dir())
+    if session is None:
+        typer.echo("Treino não iniciado. Rode: uv run ci paper iniciar")
+        raise typer.Exit(code=1)
+    text = build_report(data_dir(), session, SystemClock().now())
+    typer.echo(text)
+    if salvar:
+        path = session_dir(data_dir()) / "relatorio.md"
+        path.write_text(text + "\n", encoding="utf-8")
+        typer.echo(f"\nRelatório gravado em {path}")

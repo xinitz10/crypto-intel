@@ -74,7 +74,7 @@
     },
     {
       "title": "Relatório final do treino",
-      "detail": "no fim dos 14 dias, um relatório com o que o robô fez, as falhas e se a Fase 4 pode ser fechada"
+      "detail": "o comando já está pronto (ci paper relatorio); no fim dos 14 dias ele mostra o que o robô fez, as falhas e se a Fase 4 pode ser fechada"
     },
     {
       "title": "Teste de religar o PC",
@@ -82,6 +82,11 @@
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-15",
+      "title": "Relatório do treino pronto",
+      "detail": "o robô guarda um histórico de cada rodada e um comando monta o relatório: dias contados, falhas, horas parado e resultado de cada estratégia"
+    },
     {
       "date": "2026-12-15",
       "title": "PEPE ligado ao contrato futuro",
@@ -101,11 +106,6 @@
       "date": "2026-12-15",
       "title": "Robô de treino ligado no seu PC",
       "detail": "primeiras rodadas ok; volta sozinho pelo Docker quando o PC religa e você entra na sua conta"
-    },
-    {
-      "date": "2026-12-15",
-      "title": "Robô de treino pronto",
-      "detail": "recalcula tudo desde o início a cada hora, então desligar o PC não perde nada; volta sozinho pelo Docker"
     }
   ]
 }

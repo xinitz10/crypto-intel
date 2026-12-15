@@ -17,7 +17,8 @@ Each tick:
    identical; anything else is a divergence (the reconciliation trigger, level 2);
 5. record the new orders and fills (journal + file), tell Telegram about new fills, and
    write ``status.json`` (equity, positions, days running, rounds per day);
-6. on the first round of each new day (UTC, 21h in Brasília) send the daily summary.
+6. on the first round of each new day (UTC, 21h in Brasília) send the daily summary;
+7. append one line to ``history.jsonl`` (the final report of the 14 days reads it).
 
 Fills are simulated (SimBroker: next candle's open, half the spread, slippage, taker fee).
 Nothing is sent to any exchange here.
@@ -57,6 +58,7 @@ EXCHANGE = "BINANCE"
 SESSION_FILE = "session.json"
 STATUS_FILE = "status.json"
 ORDERS_FILE = "orders.json"
+HISTORY_FILE = "history.jsonl"  # one line per round, only grows (final report)
 WARMUP_FACTOR = 2  # replay twice the strategy's warm-up before the start
 DATA_GRACE = timedelta(minutes=10)  # a candle may arrive this late after closing
 TRAINING_DAYS = 14  # DECISIONS_LOG #18
@@ -185,6 +187,7 @@ class PaperRobot:
         report.kill_level = int(self.switch.level)
         self._save_book(oms)
         status = self._write_status(session, report)
+        self._append_history(report)
         self._tell(report)
         self._daily(status)
         return report
@@ -399,6 +402,23 @@ class PaperRobot:
         }
         self._save_status(status)
         return status
+
+    def _append_history(self, report: TickReport) -> None:
+        line = {
+            "at": report.at.isoformat(),
+            "ok": report.ok,
+            "kill_level": report.kill_level,
+            "new_orders": report.new_orders,
+            "new_fills": len(report.new_fills),
+            "data_errors": report.data_errors,
+            "divergences": report.divergences,
+            "equity": {s.key: str(s.equity) for s in report.statuses},
+            "trades": {s.key: s.trades for s in report.statuses},
+        }
+        path = session_dir(self.root) / HISTORY_FILE
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(line, ensure_ascii=False) + "\n")
 
     def _daily(self, status: dict[str, Any]) -> None:
         """Send the daily summary on the first round of a new (UTC) day, once."""
