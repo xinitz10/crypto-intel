@@ -140,6 +140,16 @@ class RiskConfig(_Frozen):
     depeg_maximo_stablecoin: Fraction = Decimal("0.02")  # |USDT - 1 USD| above this -> no new risk
 
 
+class AutoKillConfig(_Frozen):
+    """Thresholds of the automatic kill-switch triggers (SPEC §11). They only stop the robot
+    (block new orders or cancel open ones); none of them loosens a risk limit."""
+
+    dados_atraso_maximo_segundos: Annotated[int, Field(gt=0)] = 180  # data older -> block new
+    exchange_erros_seguidos: Annotated[int, Field(gt=0)] = 5  # consecutive errors -> block new
+    relogio_desvio_maximo_ms: Annotated[int, Field(gt=0)] = 1000  # |local - exchange| -> block
+    slippage_maximo: Fraction = Decimal("0.01")  # fill worse than decision price -> block new
+
+
 class LanguageConfig(_Frozen):
     comunicacao_docs_relatorios: str
     codigo_e_identificadores: str
@@ -158,6 +168,7 @@ class ProjectConfig(_Frozen):
     fiscal: TaxConfig
     idioma: LanguageConfig
     risco: RiskConfig = RiskConfig()
+    kill_switch_automatico: AutoKillConfig = AutoKillConfig()
 
     @model_validator(mode="after")
     def _ai_budget_consistent(self) -> Self:

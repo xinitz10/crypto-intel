@@ -19,6 +19,7 @@ import hmac
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
@@ -157,6 +158,13 @@ class BinanceTestnetClient:
             "GET", "/api/v3/myTrades", {"symbol": symbol, "orderId": str(order_id)}
         )
         return body
+
+    def server_time(self) -> datetime:
+        """GET /api/v3/time (weight 1, public): the exchange clock, to check our own clock."""
+        response = self._client.get(f"{self._base_url}/api/v3/time")
+        response.raise_for_status()
+        millis = int(response.json()["serverTime"])
+        return datetime.fromtimestamp(millis / 1000, tz=UTC)
 
     def account(self) -> dict[str, Any]:
         """Account info with only the non-zero balances (weight 20)."""

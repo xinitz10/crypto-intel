@@ -123,3 +123,52 @@ def test_cli_check(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "abcd...5678" in out.output and CREDS.secret not in out.output
     assert "USDT: 10.000,00 livre" in out.output and "BTC: 1,00000000 livre" in out.output
     assert "Moedas com saldo: 3" in out.output
+
+
+def test_server_time() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/v3/time"
+        assert "X-MBX-APIKEY" not in request.headers  # public endpoint
+        return httpx.Response(200, json={"serverTime": 1797289200123})
+
+    client = BinanceTestnetClient(
+        CREDS, SimulatedClock(NOW), client=httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    assert client.server_time() == datetime(2026, 12, 14, 23, 0, 0, 123000, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(("offset_s", "code", "text"), [(0, 0, "ok"), (-5, 2, "FORA")])
+def test_cli_clock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, offset_s: int, code: int, text: str
+) -> None:
+    import shutil  # noqa: PLC0415
+    from datetime import timedelta  # noqa: PLC0415
+
+    from typer.testing import CliRunner  # noqa: PLC0415
+
+    from crypto_intel.core.clock import SystemClock  # noqa: PLC0415
+    from crypto_intel.interfaces import cli  # noqa: PLC0415
+
+    (tmp_path / "configs").mkdir()
+    shutil.copy(Path("configs/base.yaml").resolve(), tmp_path / "configs/base.yaml")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("BINANCE_TESTNET_API_KEY", CREDS.api_key)
+    monkeypatch.setenv("BINANCE_TESTNET_API_SECRET", CREDS.secret)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        exchange = SystemClock().now() + timedelta(seconds=offset_s)
+        return httpx.Response(200, json={"serverTime": int(exchange.timestamp() * 1000)})
+
+    real_init = BinanceTestnetClient.__init__
+
+    def fake_init(
+        self: BinanceTestnetClient, credentials: BinanceTestnetCredentials, clock: SystemClock
+    ) -> None:
+        real_init(
+            self, credentials, clock, client=httpx.Client(transport=httpx.MockTransport(handler))
+        )
+
+    monkeypatch.setattr(BinanceTestnetClient, "__init__", fake_init)
+    out = CliRunner().invoke(cli.app, ["testnet", "relogio"])
+    assert out.exit_code == code, out.output
+    assert text in out.output and "1.000 ms" in out.output

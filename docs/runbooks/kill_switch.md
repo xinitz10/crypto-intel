@@ -45,6 +45,25 @@ uv run ci kill pin
 
 Ele pede o PIN duas vezes (6 ou mais números; não aparece na tela) e imprime uma linha `CI_KILL_PIN_HASH=...` para colar no arquivo `.env`. Três PINs errados bloqueiam o comando por 15 minutos e geram alerta. Depois de usar o PIN no Telegram, apague a mensagem do histórico do chat.
 
+## Gatilhos automáticos (F4.02b)
+
+Com o robô ligado, o botão também é acionado sozinho. Os limites ficam em `configs/base.yaml`, na seção `kill_switch_automatico`.
+
+| Gatilho | Quando dispara | Nível |
+|---|---|---|
+| Dados atrasados | um fluxo de dados fica mais de 180 s sem dado novo | 1 (bloquear ordens novas) |
+| Erros da Binance | 5 chamadas seguidas falham (uma que dá certo zera a contagem) | 1 |
+| Relógio errado | o relógio do PC fica mais de 1 s longe do relógio da Binance | 1 |
+| Slippage anormal | uma ordem é executada mais de 1% pior que o preço da decisão (slippage é essa diferença entre o preço planejado e o executado) | 1 |
+| Conferência não bate | as ordens e os saldos do robô não batem com os da Binance | 2 (também cancela as ordens abertas) |
+| Limite de risco | o drawdown total passa do limite (drawdown é a queda desde o pico) | 2 |
+
+Regras:
+- Nenhum gatilho automático zera posições. Só uma pessoa pode pedir o nível 3.
+- Um gatilho nunca baixa o nível. Voltar ao normal é sempre manual (`ci kill reset`).
+- A cada subida de nível chega uma mensagem no Telegram com o motivo. Se o Telegram falhar, o robô para do mesmo jeito.
+- Para conferir o relógio, rode `uv run ci testnet relogio`. O comando só mostra a diferença, não aciona nada.
+
 ## Drill (ensaio)
 
 O drill usa as peças reais (botão, controle de risco, registro de ordens, corretora simulada e o tratador de comandos do Telegram) com posições inventadas, numa pasta separada. **Não mexe no botão de verdade nem na exchange.** Rode antes de ligar o paper e depois uma vez por mês.
