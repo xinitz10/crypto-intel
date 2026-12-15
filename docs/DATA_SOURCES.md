@@ -30,6 +30,7 @@ Legenda: ✔ verificado nesta data (link/observação) · ⚠ a verificar na doc
 - exchangeInfo de pares TRADING: 1.387 símbolos, ~6 MB.
 - `MARKET_LOT_SIZE` vem com `minQty`/`stepSize` = 0 (BTC e PEPE): significa "sem restrição extra", não é divisor.
 - PEPEUSDT: o passo de preço (1e-8) num preço de ~3,6e-6 obriga um spread mínimo de ~28 bps (0,28%), mesmo com liquidez enorme. BTCUSDT: valor mínimo de ordem 5 USDT; PEPE: 1 USDT.
+- Futuros USD-M em pacotes (lido em `/fapi/v1/exchangeInfo` em 2026-12-15, pelo PC do Fellipe, porque a API de futuros recusa a nuvem por região): o contrato de PEPE é `1000PEPEUSDT` (`baseAsset` `1000PEPE`, preço e quantidade por 1.000 PEPE); há o mesmo para SHIB, BONK, FLOKI, LUNC, XEC e outros, além de `1000000MOG`/`1000000BOB` e `1MBABYDOGE`. Nomes como `1INCH`, `0G` e `2Z` são moedas, não pacotes: o projeto tenta primeiro o nome igual ao do par à vista e só depois cada prefixo conhecido (`binance_futures.match_perpetuals`).
 - Não há arquivo histórico grátis de livro de ofertas spot; spread/profundidade passam a ter histórico a partir das nossas próprias medições. Testei um estimador de spread a partir de candles diários (Abdi-Ranaldo): ruidoso demais (0 bps para BTC e PEPE), descartado.
 
 ### WebSocket público (wss://data-stream.binance.vision), documentação conferida em 2026-12-08

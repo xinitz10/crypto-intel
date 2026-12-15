@@ -77,15 +77,16 @@
       "detail": "no fim dos 14 dias, um relatório com o que o robô fez, as falhas e se a Fase 4 pode ser fechada"
     },
     {
-      "title": "Ajustar o PEPE no mercado futuro",
-      "detail": "na Binance o contrato chama 1000PEPEUSDT; falta ligar os dois nomes"
-    },
-    {
       "title": "Teste de religar o PC",
       "detail": "desligar e ligar o PC de propósito uma vez para provar que o treino volta sozinho e continua a contagem"
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-15",
+      "title": "PEPE ligado ao contrato futuro",
+      "detail": "no mercado futuro (contratos que acompanham o preço da moeda) o PEPE se chama 1000PEPEUSDT, um pacote de 1.000 PEPE; agora o gravador de dados acha esse contrato sozinho"
+    },
     {
       "date": "2026-12-15",
       "title": "Conferência de hora em hora no treino",
@@ -105,11 +106,6 @@
       "date": "2026-12-15",
       "title": "Robô de treino pronto",
       "detail": "recalcula tudo desde o início a cada hora, então desligar o PC não perde nada; volta sozinho pelo Docker"
-    },
-    {
-      "date": "2026-12-15",
-      "title": "Conferência com a Binance de teste",
-      "detail": "antes de operar, o robô compara as ordens abertas e os saldos com a corretora; se não bater, aciona o botão de emergência"
     }
   ]
 }

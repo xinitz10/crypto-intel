@@ -674,8 +674,14 @@ def live_snapshots(
     except BinanceBannedError as exc:
         typer.echo(f"PARADO: {exc}. Espere antes de tentar de novo.")
         raise typer.Exit(code=1) from exc
-    typer.echo(f"Moedas com contrato perpétuo: {len(recorder.perpetuals)} de {len(symbols)}")
-    missing = [s for s in symbols if s not in recorder.perpetuals]
+    typer.echo(f"Moedas com contrato perpétuo: {len(recorder.contracts)} de {len(symbols)}")
+    for spot, c in recorder.contracts.items():
+        if c.symbol != spot:
+            base = spot.removesuffix("USDT")
+            typer.echo(
+                f"  {spot} no futuro é {c.symbol} (1 unidade = {pt(float(c.multiplier), 0)} {base})"
+            )
+    missing = [s for s in symbols if s not in recorder.contracts]
     if missing:
         typer.echo(f"  sem futuro (só livro de ofertas): {', '.join(missing)}")
     cycles = f"Ciclos: {pt(stats.cycles, 0)}"
@@ -756,8 +762,7 @@ def live_status(
             f"A gravação começou em {first:%Y-%m-%d %H:%M} UTC; antes disso não há o que conferir."
         )
     symbols = _universe_symbols()
-    perps = BinanceFuturesClient().perpetual_symbols()
-    n_perp = sum(s in perps for s in symbols)
+    n_perp = len(BinanceFuturesClient().perpetuals_for(symbols))
     minutes = round((end - start).total_seconds() / 60)
     span = f"{minutes} min" if minutes < 120 else f"{pt(minutes / 60, 1)} h"
     typer.echo(
@@ -808,8 +813,7 @@ def live_backfill(
     end = next_slot(clock.now()) - timedelta(minutes=1)
     start = end - timedelta(hours=hours)
     futures = BinanceFuturesClient()
-    perps = futures.perpetual_symbols()
-    symbols = [s for s in _universe_symbols() if s in perps]
+    symbols = [c.symbol for c in futures.perpetuals_for(_universe_symbols()).values()]
     try:
         added = backfill_periods(futures, clock, symbols, start, end)
     except BinanceBannedError as exc:

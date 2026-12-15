@@ -45,7 +45,7 @@ def spot_api(clock: SimulatedClock, fail_at: set[datetime]) -> httpx.MockTranspo
     return httpx.MockTransport(handler)
 
 
-def futures_api(clock: SimulatedClock) -> httpx.MockTransport:
+def futures_api(clock: SimulatedClock, extra: tuple[str, ...] = ()) -> httpx.MockTransport:
     def handler(request: httpx.Request) -> httpx.Response:
         now_ms = int(clock.now().timestamp() * 1000)
         period = now_ms - now_ms % PERIOD_MS - PERIOD_MS
@@ -70,6 +70,15 @@ def futures_api(clock: SimulatedClock) -> httpx.MockTransport:
                     "quoteAsset": "USDT",
                     "status": "SETTLING",
                 },
+                *(
+                    {
+                        "symbol": s,
+                        "contractType": "PERPETUAL",
+                        "quoteAsset": "USDT",
+                        "status": "TRADING",
+                    }
+                    for s in extra
+                ),
             ]
             return httpx.Response(200, json={"symbols": symbols})
         if path == "/fapi/v1/premiumIndex":
@@ -82,7 +91,7 @@ def futures_api(clock: SimulatedClock) -> httpx.MockTransport:
                     "nextFundingTime": now_ms,
                     "time": now_ms,
                 }
-                for s in ("BTCUSDT", "ETHUSDT", "SOLUSDT")
+                for s in ("BTCUSDT", "ETHUSDT", "SOLUSDT", *extra)
             ]
             return httpx.Response(200, json=items)
         if path == "/fapi/v1/openInterest":
@@ -112,7 +121,9 @@ def futures_api(clock: SimulatedClock) -> httpx.MockTransport:
     return httpx.MockTransport(handler)
 
 
-def recorder(root: Path, clock: SimulatedClock, fail_at: set[datetime]) -> ShortHistoryRecorder:
+def recorder(
+    root: Path, clock: SimulatedClock, fail_at: set[datetime], extra: tuple[str, ...] = ()
+) -> ShortHistoryRecorder:
     spot = BinanceMarketClient(
         client=httpx.Client(transport=spot_api(clock, fail_at)),
         base_url="https://api.test",
@@ -120,7 +131,7 @@ def recorder(root: Path, clock: SimulatedClock, fail_at: set[datetime]) -> Short
         max_retries=0,
     )
     futures = BinanceFuturesClient(
-        client=httpx.Client(transport=futures_api(clock)),
+        client=httpx.Client(transport=futures_api(clock, extra)),
         base_url="https://fapi.test",
         backoff_seconds=0,
     )
@@ -375,3 +386,59 @@ def test_slow_cycle_counts_skipped_minutes(tmp_path: Path) -> None:
     stats = run_recorder(rec, timedelta(minutes=10), sleep=sleeper(clock))
     assert stats.skipped == 2
     assert stats.cycles + stats.skipped == 10
+
+
+def test_pepe_is_recorded_through_its_1000_pack_contract(tmp_path: Path) -> None:
+    clock = SimulatedClock(START)
+    rec = recorder(tmp_path, clock, set(), extra=("1000PEPEUSDT",))
+    stats = run_recorder(rec, timedelta(minutes=10), sleep=sleeper(clock))
+    assert rec.perpetuals == ["BTCUSDT", "ETHUSDT", "1000PEPEUSDT"]
+    assert rec.contracts["PEPEUSDT"].multiplier == 1000
+    assert stats.ok["mark"] == 10 * 3 and stats.ok["oi"] == 2 * 3 and not stats.errors
+    oi = pl.concat([pl.read_parquet(f) for f in live_dir(tmp_path, "oi").rglob("*.parquet")])
+    assert "1000PEPEUSDT" in set(oi["symbol"])  # rows keep the contract's own name
+
+
+def test_cli_shows_the_pack_contract(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from typer.testing import CliRunner  # noqa: PLC0415
+
+    from crypto_intel.data.ingest.universe import save_universe  # noqa: PLC0415
+    from crypto_intel.interfaces import cli  # noqa: PLC0415
+
+    run = CliRunner()
+    monkeypatch.setenv("CI_DATA_DIR", str(tmp_path))
+    month = datetime(2026, 12, 1, tzinfo=UTC)
+    history = pl.DataFrame(
+        {
+            "rebalance_time": [month] * 3,
+            "available_time": [month] * 3,
+            "rank": [1, 2, 3],
+            "instrument_id": ["BINANCE:BTCUSDT", "BINANCE:ETHUSDT", "BINANCE:PEPEUSDT"],
+            "adv_usdt": [1e9, 5e8, 4e7],
+            "history_days": [1600, 1600, 1300],
+        },
+        schema={
+            "rebalance_time": pl.Datetime("us", "UTC"),
+            "available_time": pl.Datetime("us", "UTC"),
+            "rank": pl.Int64(),
+            "instrument_id": pl.String(),
+            "adv_usdt": pl.Float64(),
+            "history_days": pl.Int64(),
+        },
+    )
+    save_universe(history, [], tmp_path)
+    clock = SimulatedClock(START)
+    fake = recorder(tmp_path, clock, set(), extra=("1000PEPEUSDT",))
+    monkeypatch.setattr(cli, "BinanceMarketClient", lambda: fake.spot)
+    monkeypatch.setattr(cli, "BinanceFuturesClient", lambda: fake.futures)
+    monkeypatch.setattr(cli, "SystemClock", lambda: clock)
+
+    def fast_run(rec: ShortHistoryRecorder, dur: timedelta | None) -> RecorderStats:
+        return run_recorder(rec, dur, sleep=sleeper(clock))
+
+    monkeypatch.setattr(cli, "run_recorder", fast_run)
+    out = run.invoke(cli.app, ["live", "snapshots", "--minutes", "10"])
+    assert out.exit_code == 0, out.output
+    assert "Moedas com contrato perpétuo: 3 de 3" in out.output
+    assert "PEPEUSDT no futuro é 1000PEPEUSDT (1 unidade = 1.000 PEPE)" in out.output
+    assert "sem futuro" not in out.output

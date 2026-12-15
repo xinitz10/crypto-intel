@@ -5,7 +5,9 @@ Every minute (aligned to the clock):
 - futures mark price, index price and funding of every contract in one call (``mark``).
 Every 5 minutes:
 - futures open interest (``oi``), taker buy/sell volume (``taker``) and the long/short
-  account ratio (``ls``) for each symbol that has a USDT perpetual.
+  account ratio (``ls``) for each symbol that has a USDT perpetual (found by name, packs
+  included: spot ``PEPEUSDT`` -> contract ``1000PEPEUSDT``). Futures rows carry the
+  contract's own name, so their prices and quantities are per contract unit.
 Once a day: the spot ``exchangeInfo`` (symbol rules, point-in-time universe).
 
 Each answer is stored raw (one immutable JSONL file per dataset per cycle) and as rows
@@ -29,7 +31,7 @@ import polars as pl
 
 from crypto_intel.core.clock import Clock
 from crypto_intel.core.logging import get_logger
-from crypto_intel.data.connectors.binance_futures import BinanceFuturesClient
+from crypto_intel.data.connectors.binance_futures import BinanceFuturesClient, PerpContract
 from crypto_intel.data.connectors.binance_market import BinanceBannedError, BinanceMarketClient
 from crypto_intel.data.ingest.binance_market import snapshot_symbol_rules
 from crypto_intel.data.storage import atomic_write, data_dir, write_raw_once
@@ -79,7 +81,8 @@ class ShortHistoryRecorder:
         self.symbols = symbols
         self.root = root or data_dir()
         self.flush_every = flush_every
-        self.perpetuals: list[str] = []
+        self.contracts: dict[str, PerpContract] = {}  # spot pair -> its perpetual
+        self.perpetuals: list[str] = []  # contract names, as the futures API wants them
         self.stats = RecorderStats()
         self._rows: dict[str, list[dict[str, Any]]] = {d: [] for d in DATASETS}
         self._raw: dict[str, list[str]] = {d: [] for d in DATASETS}
@@ -90,8 +93,8 @@ class ShortHistoryRecorder:
     # -- setup -------------------------------------------------------------------------
 
     def setup(self) -> None:
-        available = self.futures.perpetual_symbols()
-        self.perpetuals = [s for s in self.symbols if s in available]
+        self.contracts = self.futures.perpetuals_for(self.symbols)
+        self.perpetuals = [c.symbol for c in self.contracts.values()]
 
     # -- one request -------------------------------------------------------------------
 
