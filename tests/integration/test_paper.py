@@ -377,7 +377,7 @@ def test_history_and_final_report(robot: Robot) -> None:
     assert "Falhas graves (o registro de ordens não bateu com o recálculo): 0" in text
     assert "Períodos sem rodada (robô ou PC desligado): 3" in text  # 3 gaps of 12 h+
     assert "- m1: 4000.00 ->" in text and "Ordens simuladas:" in text
-    assert "Critério ainda não atingido: faltam 12 dias" in text  # 2 days counted
+    assert "Critério ainda não atingido: faltam 12 dias contados" in text  # 2 days counted
 
 
 def test_report_verdicts_and_drawdown() -> None:
@@ -411,9 +411,13 @@ def test_report_verdicts_and_drawdown() -> None:
     assert "houve falha grave" in bad
     for r in rounds:
         r["divergences"], r["ok"], r["kill_level"] = [], True, 0
-    good = training_report(session, days, History(rounds), now)
+    early = training_report(session, days, History(rounds), now)  # 14 counted, 4 h real
+    assert "14 dias completos só em 29/12 07:00 (Brasília)" in early
+    assert "Critério atingido" not in early
+    later = start + timedelta(days=14)
+    good = training_report(session, days, History(rounds), later)
     assert "Critério atingido: 14 dias sem falha grave" in good
-    assert "Períodos sem rodada (robô ou PC desligado): 0" in good
+    assert "Períodos sem rodada (robô ou PC desligado): 0" in early
     empty = training_report(session, {}, History(), now)
     assert "Ainda não há rodadas" in empty
 

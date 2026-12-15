@@ -1,9 +1,10 @@
 """Final report of the paper training (F4.12): what the robot did in the 14 days.
 
 Reads ``status.json`` (days counted) and ``history.jsonl`` (one line per round) and writes a
-plain pt-BR text. The verdict follows DECISIONS_LOG #17/#18: 14 days counted and no serious
-failure (a divergence between the journal and the replay). Everything else (late data,
-exchange errors, the PC off) is listed so that a person can judge it.
+plain pt-BR text. The verdict follows DECISIONS_LOG #17/#18: 14 days counted, 14 full days
+since the start (the count goes by UTC date, so it alone could close after ~12.5 real days)
+and no serious failure (a divergence between the journal and the replay). Everything else
+(late data, exchange errors, the PC off) is listed so that a person can judge it.
 """
 
 from __future__ import annotations
@@ -145,7 +146,10 @@ def training_report(
     lines.append(f"Ordens simuladas: {orders}; execuções simuladas: {fills}.")
 
     lines += ["", "## Veredito (decisões nº 17 e 18)"]
-    if days >= TRAINING_DAYS and not divergences:
+    # days are counted by UTC date and the first one is partial, so 14 counted days can
+    # come after ~12.5 real days: also require 14 full days since the start
+    full_end = session.start + timedelta(days=TRAINING_DAYS)
+    if days >= TRAINING_DAYS and now >= full_end and not divergences:
         lines.append(
             f"Critério atingido: {days} dias sem falha grave. O treino testou o sistema;"
             " M1 e C1 continuam sem aprovação para dinheiro real."
@@ -153,7 +157,9 @@ def training_report(
     else:
         missing: list[str] = []
         if days < TRAINING_DAYS:
-            missing.append(f"faltam {TRAINING_DAYS - days} dias")
+            missing.append(f"faltam {TRAINING_DAYS - days} dias contados")
+        if now < full_end:
+            missing.append(f"14 dias completos só em {_brt(full_end)} (Brasília)")
         if divergences:
             missing.append("houve falha grave: a contagem volta ao dia 1 depois de achar a causa")
         lines.append("Critério ainda não atingido: " + "; ".join(missing) + ".")
