@@ -70,18 +70,19 @@
   "next": [
     {
       "title": "Acompanhar os 14 dias do treino",
-      "detail": "uma rodada por hora com as estratégias M1 e C1 (nenhuma aprovada para dinheiro real; o treino testa o sistema). Dia 1 de 14 em 15/12"
+      "detail": "uma rodada por hora com as estratégias M1 e C1 (nenhuma aprovada para dinheiro real; o treino testa o sistema). Termina em 29/12 às 07:00, com 14 dias completos"
     },
     {
       "title": "Relatório final do treino",
       "detail": "o comando já está pronto (ci paper relatorio); no fim dos 14 dias ele mostra o que o robô fez, as falhas e se a Fase 4 pode ser fechada"
-    },
-    {
-      "title": "Teste de religar o PC",
-      "detail": "desligar e ligar o PC de propósito uma vez para provar que o treino volta sozinho e continua a contagem"
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-15",
+      "title": "Robô voltou sozinho depois de um desligamento",
+      "detail": "o PC desligou de repente (provável queda de luz) e, ao religar, o robô refez as contas e seguiu sem perder nada; valeu como o teste de religar"
+    },
     {
       "date": "2026-12-15",
       "title": "Relatório do treino pronto",
@@ -101,11 +102,6 @@
       "date": "2026-12-15",
       "title": "Resumo diário do treino no Telegram",
       "detail": "todo dia às 21h05 (Brasília): dias contados, rodadas ok, patrimônio e posições das estratégias e nível do botão de emergência"
-    },
-    {
-      "date": "2026-12-15",
-      "title": "Robô de treino ligado no seu PC",
-      "detail": "primeiras rodadas ok; volta sozinho pelo Docker quando o PC religa e você entra na sua conta"
     }
   ]
 }
