@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]
 INFO = (ROOT / "tests/fixtures/binance_api/exchange_info_btc_pepe.json").read_bytes()
 NOW = datetime(2026, 12, 15, 12, 0, tzinfo=UTC)
 MS = int(NOW.timestamp() * 1000)
+FAKE = BinanceTestnetCredentials("key-12345678", "s")  # fake test value, not a secret
 
 
 class FakeTestnet:
@@ -75,9 +76,7 @@ def demo(
 ) -> tuple[TestnetDemo, KillSwitch]:
     clock = SimulatedClock(NOW)
     http = httpx.Client(transport=httpx.MockTransport(fake))
-    client = BinanceTestnetClient(
-        BinanceTestnetCredentials("key-12345678", "s"), clock, client=http
-    )
+    client = BinanceTestnetClient(FAKE, clock, client=http)
     market = BinanceMarketClient(client=http, base_url="https://testnet.binance.vision")
     switch = KillSwitch(tmp_path / "state", clock)
     engine = RiskEngine(
@@ -135,8 +134,8 @@ def test_cli_stops_when_database_is_down(tmp_path: Path, monkeypatch: pytest.Mon
     from crypto_intel.interfaces import cli  # noqa: PLC0415
 
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("BINANCE_TESTNET_API_KEY", "key-12345678")
-    monkeypatch.setenv("BINANCE_TESTNET_API_SECRET", "s")
+    monkeypatch.setenv("BINANCE_TESTNET_API_KEY", FAKE.api_key)
+    monkeypatch.setenv("BINANCE_TESTNET_API_SECRET", FAKE.secret)
     monkeypatch.setenv("POSTGRES_USER", "nobody")
     monkeypatch.setenv("POSTGRES_DB", "nothing")
     monkeypatch.setenv("POSTGRES_HOST", "127.0.0.1")
