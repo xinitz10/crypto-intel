@@ -3051,6 +3051,34 @@ def testnet_check() -> None:
     typer.echo("Saque: o robô não tem nenhuma função de saque, e a testnet não permite saques.")
 
 
+@testnet_app.command("relogio")
+def testnet_clock() -> None:
+    """Compara o relógio do PC com o da Binance (só mostra; não aciona nada)."""
+    try:
+        credentials = load_credentials()
+    except BinanceTestnetNotConfiguredError as exc:
+        typer.echo(f"Chave da testnet não configurada ({exc}).")
+        raise typer.Exit(code=1) from exc
+    clock = SystemClock()
+    try:
+        exchange = BinanceTestnetClient(credentials, clock).server_time()
+    except (httpx.HTTPStatusError, httpx.TransportError) as exc:
+        typer.echo(f"Não consegui ler o relógio da testnet: {exc}")
+        raise typer.Exit(code=1) from exc
+    drift_ms = abs((clock.now() - exchange).total_seconds()) * 1000
+    limit = load_config(DEFAULT_CONFIG).kill_switch_automatico.relogio_desvio_maximo_ms
+    typer.echo(f"Diferença entre o relógio do PC e o da Binance: {pt(drift_ms, 0)} ms")
+    typer.echo(f"Limite do botão de emergência automático: {pt(limit, 0)} ms")
+    if drift_ms <= limit:
+        typer.echo("Resultado: ok, o relógio está certo.")
+    else:
+        typer.echo(
+            "Resultado: FORA do limite. Com o robô ligado, isto bloquearia ordens novas."
+            " Acerte o relógio do Windows (Configurações > Hora e idioma > Sincronizar agora)."
+        )
+        raise typer.Exit(code=2)
+
+
 def _telegram_bot() -> TelegramBot:
     try:
         return telegram.bot_from_env()

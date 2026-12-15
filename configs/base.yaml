@@ -33,6 +33,15 @@ risco:
   estrategia_pausa_horas: 24
   depeg_maximo_stablecoin: 0.02                 # USDT longe de 1 dólar em mais de 2% -> sem risco novo
 
+# F4.02b: gatilhos automáticos do botão de emergência (SPEC §11). Só param o robô:
+# nível 1 (bloquear ordens novas) ou 2 (cancelar abertas, na divergência da conferência).
+# Nenhum gatilho automático zera posições; a volta ao normal é sempre manual.
+kill_switch_automatico:
+  dados_atraso_maximo_segundos: 180   # dado mais velho que 3 min -> bloquear ordens novas
+  exchange_erros_seguidos: 5          # 5 erros seguidos da Binance -> bloquear ordens novas
+  relogio_desvio_maximo_ms: 1000      # relógio do PC 1 s longe do da Binance -> bloquear
+  slippage_maximo: 0.01               # execução 1% pior que o preço da decisão -> bloquear
+
 mercado:
   exchanges_para_operar: [binance]
   instrumentos: [spot]

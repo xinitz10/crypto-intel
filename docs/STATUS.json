@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-15",
-  "headline": "A Fase 0 foi fechada e o treino vai rodar no seu PC, sem custo. Agora nada depende de você: sigo preparando o robô de treino na conta de teste.",
+  "headline": "O botão de emergência agora também dispara sozinho quando algo dá errado. Nada depende de você agora: sigo preparando o robô de treino na conta de teste.",
   "current": 4,
   "phases": [
     {
@@ -69,19 +69,24 @@
   "waiting": [],
   "next": [
     {
-      "title": "Gatilhos automáticos do botão de emergência",
-      "detail": "parar sozinho se os dados atrasarem, a Binance der erros seguidos ou o relógio desacertar"
-    },
-    {
       "title": "Registro de ordens salvo no banco de dados",
       "detail": "se o robô cair no meio de uma ordem, volta sem repetir a ordem"
     },
     {
       "title": "Robô de treino ligado na conta de teste",
       "detail": "a estratégia aprovada manda sinais e o robô opera sozinho com dinheiro de mentira, todo dia"
+    },
+    {
+      "title": "Robô voltar sozinho depois de religar o PC",
+      "detail": "retoma do ponto salvo e confere tudo com a conta de teste antes de continuar"
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-15",
+      "title": "Botão de emergência automático",
+      "detail": "para sozinho se os dados atrasarem, a Binance falhar 5 vezes seguidas, o relógio do PC errar, uma ordem sair muito pior que o planejado ou a conferência não bater; avisa no Telegram"
+    },
     {
       "date": "2026-12-15",
       "title": "Decidido onde o treino roda",
@@ -101,11 +106,6 @@
       "date": "2026-12-15",
       "title": "Dados gravados compactados",
       "detail": "de 1,8 GB para 186 MB (87% menos), sem perder nada"
-    },
-    {
-      "date": "2026-12-15",
-      "title": "Alertas no Telegram funcionando",
-      "detail": "o robô mandou a primeira mensagem de teste para o seu celular"
     }
   ]
 }
