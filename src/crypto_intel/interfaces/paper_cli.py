@@ -36,6 +36,7 @@ from crypto_intel.interfaces.paper import (
     load_session,
     session_dir,
     start_session,
+    stress_lines,
 )
 from crypto_intel.risk.auto_kill import AutoKillMonitor
 from crypto_intel.risk.drift import DriftBands, Pauses, save_bands
@@ -206,6 +207,8 @@ def paper_status() -> None:
             typer.echo(f"    PAUSADA pelo monitor de desvio: {'; '.join(s['paused'])}")
     for p in st.get("problems", []):
         typer.echo(f"  PROBLEMA: {p}")
+    for line in stress_lines(st):
+        typer.echo(line)
 
 
 @paper_app.command("resumo")

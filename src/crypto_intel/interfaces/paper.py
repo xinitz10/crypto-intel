@@ -20,8 +20,10 @@ Each tick:
 6. drift monitor (F4.10): a strategy far outside the bands of its own backtest is
    paused from that moment (opens nothing new); the pause is kept as a time interval, so
    the next replays see it at the same instant and stay deterministic;
-7. on the first round of each new day (UTC, 21h in Brasília) send the daily summary;
-8. append one line to ``history.jsonl`` (the final report of the 14 days reads it).
+7. stress test (F4.09): what the whole paper portfolio would lose, right now, in each
+   SPEC section 11 scenario (BTC -30%, altcoins -50%, all -30%, USDT depeg...);
+8. on the first round of each new day (UTC, 21h in Brasília) send the daily summary;
+9. append one line to ``history.jsonl`` (the final report of the 14 days reads it).
 
 Fills are simulated (SimBroker: next candle's open, half the spread, slippage, taker fee).
 Nothing is sent to any exchange here.
@@ -37,6 +39,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
+
+import polars as pl
 
 from crypto_intel.backtest.strategy_runner import Replay, StrategyResult, run_strategy
 from crypto_intel.core.clock import Clock, ensure_utc
@@ -68,6 +72,7 @@ from crypto_intel.risk.drift import (
 )
 from crypto_intel.risk.engine import RiskLimits
 from crypto_intel.risk.kill_switch import KillLevel, KillSwitch, level_timeline
+from crypto_intel.risk.stress import StressResult, stress_portfolio, worst
 from crypto_intel.strategies.base import Strategy
 
 EXCHANGE = "BINANCE"
@@ -111,6 +116,7 @@ class StrategyStatus:
     fills: int
     last_bar: datetime | None
     paused: list[str] = field(default_factory=list[str])  # reasons, empty = not paused
+    balances: dict[str, Decimal] = field(default_factory=dict[str, Decimal])  # ledger, nonzero
 
 
 @dataclass
@@ -122,6 +128,8 @@ class TickReport:
     data_errors: list[str] = field(default_factory=list[str])
     divergences: list[str] = field(default_factory=list[str])
     new_pauses: list[str] = field(default_factory=list[str])
+    stress: list[StressResult] = field(default_factory=list[StressResult])
+    stress_error: str | None = None
     kill_level: int = 0
 
     @property
@@ -209,6 +217,7 @@ class PaperRobot:
             report.statuses.append(self._status(strat, result, pauses.reasons(strat.key)))
         if report.divergences:
             self.monitor.check_reconciliation(report.divergences)
+        self._stress(report)
         report.kill_level = int(self.switch.level)
         self._save_book(oms)
         status = self._write_status(session, report)
@@ -255,6 +264,25 @@ class PaperRobot:
                 trig = self.monitor.check_data(f"{inst} {strat.interval.value}", expected_close)
                 if trig is not None:
                     report.data_errors.append(trig.reason)
+
+    def _stress(self, report: TickReport) -> None:
+        """Stress test of all strategies together, with the newest close of each coin."""
+        quote = "USDT"
+        cash = sum((s.balances.get(quote, Decimal(0)) for s in report.statuses), Decimal(0))
+        holdings: dict[str, Decimal] = {}
+        for s in report.statuses:
+            for asset, qty in s.balances.items():
+                if asset != quote:
+                    holdings[asset] = holdings.get(asset, Decimal(0)) + qty
+        prices: dict[str, Decimal] = {}
+        for asset in holdings:
+            price = latest_close(self.root, instrument_id(EXCHANGE, f"{asset}{quote}"), report.at)
+            if price is not None:
+                prices[asset] = price
+        try:
+            report.stress = stress_portfolio(cash, holdings, prices)
+        except ValueError as exc:  # a coin without price: say so, never guess
+            report.stress_error = str(exc)
 
     def _check_drift(
         self,
@@ -440,6 +468,7 @@ class PaperRobot:
             fills=len(result.fills),
             last_bar=last.time if last else None,
             paused=paused,
+            balances={a: q for a, q in result.ledger.balances.items() if q},
         )
 
     # -- persistence -----------------------------------------------------------------
@@ -508,6 +537,17 @@ class PaperRobot:
                 for s in report.statuses
             ],
             "problems": report.data_errors + report.divergences,
+            "stress": [
+                {
+                    "key": r.key,
+                    "label": r.label,
+                    "loss": str(r.loss),
+                    "share": str(r.share),
+                    "market": r.market,
+                }
+                for r in report.stress
+            ],
+            "stress_error": report.stress_error,
         }
         self._save_status(status)
         return status
@@ -522,6 +562,7 @@ class PaperRobot:
             "data_errors": report.data_errors,
             "divergences": report.divergences,
             "new_pauses": report.new_pauses,
+            "stress_worst": _worst_line(report.stress),
             "equity": {s.key: str(s.equity) for s in report.statuses},
             "trades": {s.key: s.trades for s in report.statuses},
         }
@@ -566,6 +607,48 @@ class PaperRobot:
             self.notify("\n".join(lines))
         except Exception:  # a failed message never stops the robot
             return
+
+
+def latest_close(root: Path, instrument: str, now: datetime) -> Decimal | None:
+    """Close of the newest candle of ``instrument`` closed by ``now`` (1h, 4h or 1d)."""
+    found: list[tuple[datetime, float]] = []
+    for interval in (BarInterval.H1, BarInterval.H4, BarInterval.D1):
+        bars = load_bars(instrument, interval, root)
+        if bars.height:
+            bars = bars.filter(pl.col("open_time") + interval.duration <= now)
+        if bars.height:
+            row = bars.sort("open_time").tail(1).row(0, named=True)
+            found.append((row["open_time"] + interval.duration, float(row["close"])))
+    return Decimal(str(max(found)[1])) if found else None
+
+
+def _worst_line(results: list[StressResult]) -> dict[str, str] | None:
+    w = worst(results)
+    return {"key": w.key, "loss": str(w.loss), "share": str(w.share)} if w else None
+
+
+def stress_lines(status: dict[str, Any]) -> list[str]:
+    """Plain pt-BR lines of the stress test kept in ``status.json`` (summary and status)."""
+    if status.get("stress_error"):
+        return [f"⚠️ Teste de estresse não calculado: {status['stress_error']}"]
+    rows: list[dict[str, Any]] = status.get("stress", [])
+    if not rows:
+        return []
+    market = [r for r in rows if r.get("market", True)]
+    lines = ["Teste de estresse (quanto o treino perderia se acontecesse agora):"]
+    for r in market:
+        loss, share = Decimal(r["loss"]), Decimal(r["share"]) * 100
+        lines.append(f"  • {r['label']}: -{loss:.2f} USDT ({share:.1f}%)")
+    for r in rows:
+        if not r.get("market", True):
+            lines.append(f"  • {r['label']}")
+    if market:
+        w = max(market, key=lambda r: Decimal(r["loss"]))
+        lines.append(
+            f"  Pior caso: {w['label']}, -{Decimal(w['loss']):.2f} USDT"
+            f" ({Decimal(w['share']) * 100:.1f}%)"
+        )
+    return lines
 
 
 def owner_prefix(strat: PaperStrategy) -> str:
@@ -661,6 +744,7 @@ def daily_summary(
             f"Critério: {days} de {TRAINING_DAYS} dias contados; falhas graves desde o início:"
             f" {serious}; 14 dias completos em {end.astimezone(BRT):%d/%m %H:%M}"
         )
+    lines.extend(stress_lines(status))
     level = int(status.get("kill_level", 0))
     lines.append(
         "Botão de emergência: normal (nível 0)"

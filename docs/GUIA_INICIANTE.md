@@ -318,6 +318,7 @@ uv run ci paper resumo --enviar   # manda agora para o Telegram o resumo diário
 uv run ci paper relatorio   # relatório do treino inteiro: dias, falhas, paradas e resultado de cada estratégia
 uv run ci fiscal pessoal --mes 2026-12 --valor 1234,56   # anota as SUAS vendas do mês (o robô não vê a sua conta)
 uv run ci fiscal vendas     # vendas do mês (robô + suas) contra o teto de R$ 35 mil; só avisa, nunca bloqueia
+| F4.09b Monitor de vendas do mês em BRL | ✅ (2026-12-15) | `risk/monthly_sales.py` + `ci fiscal vendas/pessoal`: soma as vendas do mês no calendário de Brasília (robô em dinheiro real, convertido pela cotação USDT/BRL da hora, mais as vendas pessoais anotadas pelo Fellipe) e compara com o teto de R$ 35 mil; avisos em 70% e 90%, uma vez por mês cada (registro em `data/fiscal/sales_alerts.json`), com `--avisar` no Telegram; **nunca bloqueia** (DECISIONS_LOG #3/#15, contagem conservadora: troca por USDT conta como venda). Sem cotação, falha fechado (não chuta). O robô ainda não tem modo real, então conta R$ 0; `--treino` mostra as vendas do treino em reais, sem contar para o imposto |
 uv run ci paper faixas      # calcula as faixas do monitor de desvio (pausa a estratégia que foge do backtest)
 uv run ci paper retomar t1  # tira a pausa do monitor de desvio de uma estratégia
 uv run ci testnet relogio   # confere se o relógio do PC está certo
@@ -341,6 +342,7 @@ Antes do `setup`, mande um "oi" para o seu bot no Telegram: é assim que o robô
 | Backtest | Simular uma estratégia no passado, com custos, para ver como teria se saído. |
 | Paper trading | Operar com dados reais, mas dinheiro de mentira. |
 | Drawdown | Quanto o patrimônio caiu desde o maior valor já atingido. |
+| Teste de estresse | Conta de "e se": quanto a carteira perderia agora num dia muito ruim (ex.: BTC caindo 30%). Não é previsão. |
 | Monitor de desvio | Vigia se a estratégia se comporta muito diferente do que o backtest mostrou (queda, perdas seguidas, número de operações). Se sim, pausa ela: nada novo é aberto até você liberar. |
 | Candle (barra) | Resumo do preço num intervalo: abertura, máxima, mínima, fechamento e volume. Um candle de 1h resume uma hora. |
 | Checksum | "Impressão digital" de um arquivo. Se um byte mudar, ela muda; serve para garantir que o download veio inteiro e correto. |

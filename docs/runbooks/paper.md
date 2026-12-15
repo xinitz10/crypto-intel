@@ -67,6 +67,20 @@ O monitor compara cada estratégia com o que o **backtest** dela (a simulação 
 - A pausa **não é falha grave** e não atrapalha a contagem dos 14 dias. O recálculo de hora em hora enxerga a pausa no mesmo instante, então religar o PC não muda nada.
 - **Voltar**: só manual, com `uv run ci paper retomar <estratégia>`. Depois disso o monitor mede de novo a partir do momento da volta. As pausas ficam guardadas em `data/paper/paused.json` (nada é apagado).
 
+### Teste de estresse (F4.09)
+A cada rodada o robô junta as três estratégias (o dinheiro em USDT e as moedas que elas têm) e calcula quanto o treino perderia **se acontecesse agora**, com o último preço de cada moeda:
+
+| Cenário | Como é calculado |
+|---|---|
+| BTC cai 30% em 24 horas | 30% do valor em BTC |
+| Outras moedas (fora o BTC) caem 50% | 50% do valor em ETH e nas demais |
+| Tudo cai 30% junto (correlações indo a 1: todas as moedas se movendo igual) | 30% de todas as moedas |
+| USDT perde 10% do valor (depeg: a moeda estável deixa de valer 1 dólar) | 10% do dinheiro em USDT; as moedas cotadas em USDT mantêm o valor em dólar |
+| Corretora congelada | não é perda de preço: mostra que tudo fica preso na Binance |
+| Funding extremo (taxa dos contratos futuros) | não se aplica: o projeto só compra e vende à vista (spot) |
+
+O resultado aparece no resumo diário (com o **pior caso**), em `ci paper status` e em `status.json`. São contas de "e se", não previsões. Se faltar o preço de alguma moeda, o robô não chuta: avisa "Teste de estresse não calculado".
+
 ### Resumo diário no Telegram
 Todo dia, na primeira rodada depois da meia-noite em UTC (21h05 em Brasília), o robô manda um resumo: dias contados (N de 14), rodadas do dia que fechou (quantas ok e quantas com problema; cada rodada entra em um resumo só), patrimônio e posições de cada estratégia, nível do botão de emergência e problemas da última rodada. Vai um resumo por dia, mesmo que o robô reinicie. O primeiro dia do treino só marca o início, então o primeiro resumo chega no dia seguinte. Se o Telegram falhar, o robô segue e tenta de novo na rodada seguinte. Com o PC desligado às 21h, o resumo chega na primeira rodada quando ele voltar.
 
