@@ -159,6 +159,11 @@ class BinanceTestnetClient:
         )
         return body
 
+    def open_orders(self, symbol: str) -> list[dict[str, Any]]:
+        """GET /api/v3/openOrders for one symbol (weight 6): orders still open."""
+        body: list[dict[str, Any]] = self._signed_get("/api/v3/openOrders", {"symbol": symbol})
+        return body
+
     def server_time(self) -> datetime:
         """GET /api/v3/time (weight 1, public): the exchange clock, to check our own clock."""
         response = self._client.get(f"{self._base_url}/api/v3/time")

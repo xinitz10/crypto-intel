@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-15",
-  "headline": "O robô agora grava cada ordem no banco de dados antes de enviar e, se o PC desligar no meio, confere tudo com a conta de teste ao voltar, sem repetir ordem. Nada depende de você agora.",
+  "headline": "O robô agora confere as ordens e os saldos com a Binance de teste antes de operar e para sozinho se algo não bater. Nada depende de você agora.",
   "current": 4,
   "phases": [
     {
@@ -69,19 +69,24 @@
   "waiting": [],
   "next": [
     {
-      "title": "Conferência periódica com a conta de teste",
-      "detail": "de tempos em tempos o robô compara saldos e ordens com a Binance de teste e para se algo não bater"
-    },
-    {
       "title": "Robô de treino ligado na conta de teste",
       "detail": "a estratégia aprovada manda sinais e o robô opera sozinho com dinheiro de mentira, todo dia"
     },
     {
       "title": "Robô voltar sozinho depois de religar o PC",
       "detail": "retoma do ponto salvo e confere tudo com a conta de teste antes de continuar"
+    },
+    {
+      "title": "Relatório do treino",
+      "detail": "resumo diário no Telegram com ordens, resultado e se algo parou o robô"
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-15",
+      "title": "Conferência com a Binance de teste",
+      "detail": "antes de operar, o robô compara as ordens abertas e os saldos com a corretora; se não bater, aciona o botão de emergência"
+    },
     {
       "date": "2026-12-15",
       "title": "Ordens gravadas no banco de dados",
@@ -101,11 +106,6 @@
       "date": "2026-12-15",
       "title": "Regras de imposto validadas com o contador",
       "detail": "Binance Brasil no regime nacional, isenção de R$ 35 mil por mês; o robô conta as trocas por USDT como venda, por segurança"
-    },
-    {
-      "date": "2026-12-15",
-      "title": "Primeiras ordens na conta de teste da Binance",
-      "detail": "uma compra e uma venda de 20 dólares de teste em BTC, aprovadas pelo controle de risco e registradas; nenhum dinheiro real"
     }
   ]
 }

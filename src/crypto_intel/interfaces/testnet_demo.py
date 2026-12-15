@@ -30,10 +30,15 @@ from crypto_intel.core.events import (
 )
 from crypto_intel.core.symbol_rules import SymbolRules, floor_to_step, parse_exchange_info
 from crypto_intel.data.connectors.binance_market import BinanceMarketClient
-from crypto_intel.execution.adapters.binance_broker import BinanceTestnetBroker, symbol_of
+from crypto_intel.execution.adapters.binance_broker import (
+    BinanceTestnetBroker,
+    exchange_snapshot,
+    symbol_of,
+)
 from crypto_intel.execution.adapters.binance_testnet import BinanceTestnetClient
 from crypto_intel.execution.oms import ManagedOrder, OrderManager, make_client_order_id
 from crypto_intel.execution.order_journal import OrderJournal
+from crypto_intel.execution.reconciler import reconcile
 from crypto_intel.execution.recovery import recover_open_orders
 from crypto_intel.risk.auto_kill import AutoKillMonitor
 from crypto_intel.risk.engine import RiskEngine, RiskState, StrategyRiskState
@@ -194,13 +199,19 @@ class TestnetDemo:
                 rec.divergences
             )
             return self.report.add("Ordens pendentes conferidas", False, "; ".join(rec.divergences))
+        diffs = reconcile(self.oms, {}, exchange_snapshot(self.client, [INSTRUMENT]))
+        if diffs:
+            AutoKillMonitor(self.switch, AutoKillConfig(), self.clock).check_reconciliation(diffs)
+            return self.report.add("Conferência com a corretora", False, "; ".join(diffs))
         detail = (
             f"{rec.checked} pendente(s): {len(rec.updated)} atualizada(s),"
             f" {len(rec.not_sent)} não chegou(aram) à corretora"
             if rec.checked
             else "nenhuma ordem pendente"
         )
-        return self.report.add("Ordens pendentes conferidas", True, detail)
+        return self.report.add(
+            "Ordens pendentes conferidas", True, detail + "; conferência com a corretora ok"
+        )
 
     def run(self, notional: Decimal, stop_fraction: Decimal = DEFAULT_STOP) -> DemoReport:
         r = self.report
