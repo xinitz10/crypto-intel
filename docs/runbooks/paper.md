@@ -14,8 +14,34 @@ Por que não usamos a testnet nas ordens? Os preços da testnet não acompanham 
 |---|---|---|---|
 | M1 (seguir tendência) | 1 dia | BTC e ETH | 4.000 USDT |
 | C1 (rompimento de volatilidade) | 4 horas | BTC e ETH | 4.000 USDT |
+| T1 (exercitador do sistema) | 1 hora | BTC e ETH | 2.000 USDT |
 
-As duas não passaram na validação estatística (Fase 2). O treino serve para provar que o **sistema** roda 2 semanas sem falha grave, e não para aprovar as estratégias.
+M1 e C1 não passaram na validação estatística (Fase 2). O treino serve para provar que o **sistema** roda 2 semanas sem falha grave, e não para aprovar as estratégias.
+
+**T1 não é uma estratégia de investimento.** Ela entrou em 15/12, a pedido do Fellipe, para o sistema ser testado com mais frequência: M1 e C1 operam pouco, e o caminho das ordens (tamanho, risco, ordem, execução, registro e conferência) poderia passar duas semanas sem uso. T1 compra quando o fechamento de 1 hora fica acima da média das últimas 12 horas e vende quando fica abaixo (ou no stop de 2 ATR, a variação média recente), com o mesmo risco de 0,25% por operação. Opera várias vezes por semana. Nunca foi validada e só roda com dinheiro de mentira; sai do treino depois que o sistema estiver provado. Ordens de estratégias diferentes são separadas pelo nome da estratégia no código da ordem, então duas estratégias no mesmo bolso (sleeve) não se confundem.
+
+## Regras do treino (o que é testado e como saber se deu certo)
+
+**Premissas**
+- Dinheiro de mentira: 4.000 USDT para M1 (tendência, velas de 1 dia), 4.000 USDT para C1 (rompimento, velas de 4 horas) e 2.000 USDT para T1 (exercitador, velas de 1 hora), só em BTC e ETH.
+- Preços reais da Binance; compra e venda simuladas: preço de abertura da vela seguinte, mais metade do spread (diferença entre o preço de compra e o de venda), escorregão no preço e taxa da Binance.
+- O treino testa o **sistema**, não as estratégias. M1 e C1 não passaram na validação com preços antigos (Fase 2); lucro ou prejuízo aqui não aprova nem reprova nada.
+
+**O que é medido**
+1. Continuidade: uma rodada por hora, sem buracos longos (o relatório lista paradas de mais de 75 min).
+2. Integridade: as ordens e execuções registradas batem, uma a uma, com o recálculo. Diferença = **falha grave**.
+3. Dados: velas no prazo e falhas da Binance contadas.
+4. Segurança: o botão de emergência sobe quando deve (dados atrasados, erros seguidos, falha grave) e não sem motivo.
+5. Recuperação: volta sozinho depois de desligar (testado de verdade em 15/12, queda de luz).
+6. Avisos: o resumo chega no Telegram todo dia às 21h05.
+
+**Critério**
+- **Aprovado:** 14 dias contados, 14 dias completos desde o início e zero falhas graves.
+- **Reprovado:** qualquer falha grave. A causa é corrigida e a contagem volta ao dia 1.
+- **Sinais de alerta:** ⚠️ no resumo diário, botão de emergência acima do nível 0, "Falhas graves" acima de 0 no relatório.
+- O resumo diário traz a linha "Critério: N de 14 dias contados; falhas graves desde o início: N; 14 dias completos em ...".
+
+**Frequência:** M1 e C1 só operam quando aparece um sinal e podem passar dias paradas. Por isso existe T1, que opera várias vezes por semana e mantém o caminho das ordens e a conferência de hora em hora sempre em uso. O relatório final mostra quantas ordens e execuções simuladas houve.
 
 ## Comandos (no Ubuntu, dentro da pasta do projeto)
 ```bash

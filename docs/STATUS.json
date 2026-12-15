@@ -70,7 +70,7 @@
   "next": [
     {
       "title": "Acompanhar os 14 dias do treino",
-      "detail": "uma rodada por hora com as estratégias M1 e C1 (nenhuma aprovada para dinheiro real; o treino testa o sistema). Termina em 29/12 às 07:00, com 14 dias completos"
+      "detail": "uma rodada por hora com M1 e C1 (nenhuma aprovada para dinheiro real) e T1, um exercitador que opera várias vezes por semana para testar as ordens. Aprovado com 14 dias completos (29/12 07:00) e nenhuma falha grave"
     },
     {
       "title": "Relatório final do treino",
@@ -78,6 +78,11 @@
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-15",
+      "title": "Regras do treino claras e teste mais frequente",
+      "detail": "o que é medido e o critério de aprovado ficaram escritos e aparecem no resumo diário; entrou T1, um exercitador que opera várias vezes por semana com dinheiro de mentira"
+    },
     {
       "date": "2026-12-15",
       "title": "Robô voltou sozinho depois de um desligamento",
@@ -97,11 +102,6 @@
       "date": "2026-12-15",
       "title": "Conferência de hora em hora no treino",
       "detail": "a cada rodada o robô confere se as compras, vendas e posições registradas batem com o recálculo; se não bater, para sozinho (botão de emergência)"
-    },
-    {
-      "date": "2026-12-15",
-      "title": "Resumo diário do treino no Telegram",
-      "detail": "todo dia às 21h05 (Brasília): dias contados, rodadas ok, patrimônio e posições das estratégias e nível do botão de emergência"
     }
   ]
 }

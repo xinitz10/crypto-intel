@@ -33,6 +33,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from crypto_intel.backtest.strategy_runner import Replay, StrategyResult, run_strategy
 from crypto_intel.core.clock import Clock, ensure_utc
@@ -46,7 +47,12 @@ from crypto_intel.data.ingest.binance_vision import load_bars
 from crypto_intel.data.ingest.live import repair_gaps
 from crypto_intel.data.sources import HistoricalBarSource
 from crypto_intel.data.storage import atomic_write
-from crypto_intel.execution.oms import ManagedOrder, OrderManager, OrderStateError
+from crypto_intel.execution.oms import (
+    ManagedOrder,
+    OrderManager,
+    OrderStateError,
+    make_client_order_id,
+)
 from crypto_intel.execution.order_journal import OrderJournal
 from crypto_intel.portfolio.sizing import SizingConfig
 from crypto_intel.risk.auto_kill import AutoKillMonitor
@@ -62,6 +68,7 @@ HISTORY_FILE = "history.jsonl"  # one line per round, only grows (final report)
 WARMUP_FACTOR = 2  # replay twice the strategy's warm-up before the start
 DATA_GRACE = timedelta(minutes=10)  # a candle may arrive this late after closing
 TRAINING_DAYS = 14  # DECISIONS_LOG #18
+BRT = ZoneInfo("America/Sao_Paulo")
 ROUNDS_KEPT = 7  # days of round counters kept in status.json
 
 Notifier = Callable[[str], None]
@@ -181,7 +188,7 @@ class PaperRobot:
                 report.data_errors.append(f"{strat.key}: {exc}")
                 continue
             report.statuses.append(self._status(strat, result))
-            self._sync(oms, result, report)
+            self._sync(oms, result, report, owner_prefix(strat))
         if report.divergences:
             self.monitor.check_reconciliation(report.divergences)
         report.kill_level = int(self.switch.level)
@@ -259,12 +266,13 @@ class PaperRobot:
             replay=Replay(trade_from=session.start, kill_level_at=timeline),
         )
 
-    def _sync(self, oms: OrderManager, result: StrategyResult, report: TickReport) -> None:
+    def _sync(
+        self, oms: OrderManager, result: StrategyResult, report: TickReport, prefix: str
+    ) -> None:
         """Make the journal match the replay; anything that does not fit is a divergence."""
         replayed = {i.client_order_id for i in result.intents}
-        sleeve = result.ledger.sleeve
-        for coid, order in oms.orders.items():
-            if order.intent.sleeve is sleeve and coid not in replayed:
+        for coid in oms.orders:
+            if coid.startswith(prefix) and coid not in replayed:
                 report.divergences.append(f"{coid}: registrada antes, não aparece mais")
         fills_by_order: dict[str, list[Fill]] = {}
         for f in result.fills:
@@ -290,7 +298,7 @@ class PaperRobot:
             if applied:
                 report.new_fills += applied
                 self._record(order, "simulada: executada")
-        report.divergences.extend(check_fills(oms, result))
+        report.divergences.extend(check_fills(oms, result, prefix))
 
     def _apply(self, oms: OrderManager, order: ManagedOrder, fills: list[Fill]) -> list[Fill]:
         """Apply the fills not counted yet; returns them."""
@@ -384,6 +392,8 @@ class PaperRobot:
             "kill_level": report.kill_level,
             "days_running": sorted(days),
             "rounds": rounds,
+            # divergences ever seen (the serious failure of DECISIONS_LOG #17)
+            "serious_failures": int(previous.get("serious_failures", 0)) + len(report.divergences),
             # the first round ever only marks the day; summaries start on the next day
             "last_summary": previous.get("last_summary", today),
             "strategies": [
@@ -446,7 +456,15 @@ class PaperRobot:
             return
 
 
-def check_fills(oms: OrderManager, result: StrategyResult) -> list[str]:
+def owner_prefix(strat: PaperStrategy) -> str:
+    """Start of the client order ids of one strategy (``{sleeve}-{strategy}-``): two
+    strategies may share a sleeve, so orders are told apart by strategy, not sleeve."""
+    made = strat.make()
+    coid = make_client_order_id(made.sleeve, made.strategy_id, "owner")
+    return coid.rsplit("-", 1)[0] + "-"
+
+
+def check_fills(oms: OrderManager, result: StrategyResult, prefix: str) -> list[str]:
     """Hourly check: the order journal must hold exactly the replay's fills and position.
 
     Per order, the executions recorded (ids and quantity) must be the replay's. Per pair,
@@ -454,13 +472,12 @@ def check_fills(oms: OrderManager, result: StrategyResult) -> list[str]:
     replay's ledger holds. Anything else is a divergence (emergency button, level 2).
     """
     diffs: list[str] = []
-    sleeve = result.ledger.sleeve
     by_order: dict[str, list[Fill]] = {}
     for f in result.fills:
         by_order.setdefault(f.client_order_id, []).append(f)
     net: dict[str, Decimal] = {}
     for coid, order in sorted(oms.orders.items()):
-        if order.intent.sleeve is not sleeve:
+        if not coid.startswith(prefix):
             continue
         fills = by_order.get(coid, [])
         ids = {f.trade_id for f in fills}
@@ -522,6 +539,13 @@ def daily_summary(
         lines.append(
             f"• {s['key']}: {equity:.2f} USDT ({change:+.2f}%), posições: {pos},"
             f" operações fechadas: {s['trades']}"
+        )
+    serious = int(status.get("serious_failures", 0))
+    if "start" in status:
+        end = datetime.fromisoformat(str(status["start"])) + timedelta(days=TRAINING_DAYS)
+        lines.append(
+            f"Critério: {days} de {TRAINING_DAYS} dias contados; falhas graves desde o início:"
+            f" {serious}; 14 dias completos em {end.astimezone(BRT):%d/%m %H:%M}"
         )
     level = int(status.get("kill_level", 0))
     lines.append(
