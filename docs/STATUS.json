@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-15",
-  "headline": "O robô de treino está pronto: opera de hora em hora com dinheiro de mentira e preços reais, e volta sozinho quando o PC religa. Falta você autorizar ligar o treino de 2 semanas.",
+  "headline": "O robô de treino está ligado no seu PC desde 15/12, 07:06 (dinheiro de mentira, preços reais). Faltam 13 dos 14 dias sem falha grave para fechar a Fase 4.",
   "current": 4,
   "phases": [
     {
@@ -66,18 +66,11 @@
       "note": "antes do dinheiro real: chave só para negociar, com saque desligado (a Binance Brasil não tem subconta)"
     }
   ],
-  "waiting": [
-    {
-      "id": "F4.11",
-      "title": "Autorizar ligar o robô de treino por 2 semanas no seu PC",
-      "why": "o sistema precisa rodar 14 dias sem falha grave para fechar a Fase 4; usa as estratégias M1 e C1 com dinheiro de mentira, sem aprová-las para dinheiro real",
-      "blocks": "Fase 4"
-    }
-  ],
+  "waiting": [],
   "next": [
     {
-      "title": "Ligar o treino e acompanhar os 14 dias",
-      "detail": "roda as estratégias M1 e C1 com dinheiro de mentira, uma rodada por hora. Nenhuma das duas foi aprovada para dinheiro real: o treino testa o sistema, não as estratégias"
+      "title": "Acompanhar os 14 dias do treino",
+      "detail": "uma rodada por hora com as estratégias M1 e C1 (nenhuma aprovada para dinheiro real; o treino testa o sistema). Dia 1 de 14 em 15/12"
     },
     {
       "title": "Relatório do treino",
@@ -89,6 +82,11 @@
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-15",
+      "title": "Robô de treino ligado no seu PC",
+      "detail": "primeiras rodadas ok; volta sozinho pelo Docker quando o PC religa e você entra na sua conta"
+    },
     {
       "date": "2026-12-15",
       "title": "Robô de treino pronto",
@@ -108,11 +106,6 @@
       "date": "2026-12-15",
       "title": "Botão de emergência automático",
       "detail": "para sozinho se os dados atrasarem, a Binance falhar 5 vezes seguidas, o relógio do PC errar, uma ordem sair muito pior que o planejado ou a conferência não bater; avisa no Telegram"
-    },
-    {
-      "date": "2026-12-15",
-      "title": "Decidido onde o treino roda",
-      "detail": "as 2 primeiras semanas no seu PC, sem custo; servidor alugado (VPS) só antes do dinheiro real, perguntando de novo. Se o PC desligar e o robô voltar certo, a contagem continua"
     }
   ]
 }
