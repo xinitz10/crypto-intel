@@ -22,10 +22,10 @@
 | F0.20 DATA_SOURCES.md | ✅ v1 | Binance, DefiLlama, Coin Metrics, CoinGecko, Alternative.me e Deribit verificados; FRED, mempool.space e Stooq a confirmar antes da Fase 5 |
 | F0.21 COMPLIANCE.md | ⚠ v0 | pontos em aberto para validar com contador |
 | F0.22 taxas e filtros oficiais Binance | ✅ | taxas da página oficial em `configs/fees/binance.yaml`; filtros por símbolo passam a ser lidos de `exchangeInfo` na F1.05 |
-| F0.23 moeda de caixa + isolamento do capital | ⚠ parcial | caixa em USDT decidido; subconta pendente |
+| F0.23 moeda de caixa + isolamento do capital | ⚠ parcial | caixa em USDT decidido. A Binance Brasil não oferece subconta; combinado com o Fellipe (2026-12-15) mover o isolamento para o portão da Fase 8: antes de dinheiro real, chave só para negociar, com saque desligado |
 
 ## Próximos passos
-1. Fase 0 continua **aberta** por decisão do Fellipe (painel, 2026-12-08): só fecha quando F0.21 (validar COMPLIANCE com contador) e F0.23 (criar a subconta) estiverem concluídas. A Fase 1 segue normalmente em paralelo.
+1. Fase 0 continua **aberta** por decisão do Fellipe (painel, 2026-12-08): só fecha quando F0.21 (validar COMPLIANCE com contador) e F0.23 (criar a subconta) estiverem concluídas. Em 2026-12-15 o F0.23 foi para o portão da Fase 8 (a Binance Brasil não tem subconta), combinado com o Fellipe. A Fase 1 segue normalmente em paralelo.
 
 ## Fase 1 — Dados de mercado — concluída (2026-12-08)
 
@@ -263,17 +263,18 @@ Itens adiados de fases anteriores; nenhum é exigido para pesquisar, mas todos a
 | Item | Situação | O que falta |
 |---|---|---|
 | F0.21 COMPLIANCE validado com contador | ⏳ | conversa do Fellipe com o contador |
-| F0.23 subconta Binance para isolar o capital | ⏳ | Fellipe criar a subconta |
+| F0.23 subconta Binance para isolar o capital | ➡ Fase 8 | não bloqueia o paper/testnet; vai para o portão da Fase 8 (chave só para negociar, sem saque) |
 | F1.09 conector CCXT | ✅ redefinido (2026-12-10) | dados de mercado ficam nos clientes próprios; CCXT entra na Fase 4 junto com o `Broker` da testnet (ADR-0005, revisão do portão) |
 | F1.12 gravação contínua 72 h | ✅ (2026-12-14) | 2ª rodada no PC do Fellipe, de 11/12 21:17 a 14/12 21:16 UTC, sem reinício (Windows Update pausado). `ci live status --desde 2026-12-11T21:17`: livro de ofertas 56.043 de 56.147 (99,8%), preço de marcação 99,8%, contratos em aberto 10.344 de 10.368 (99,8%), compras x vendas e contas compradas x vendidas 100% (264 períodos completados por `ci live backfill`); **aprovado** (tolerância 1%). Velas de 1m: 56.147 de 56.147, nenhuma faltando, apesar de 28 quedas do WebSocket (reparo pela API). Faltaram 8 minutos de livro e de preço de marcação, porque ciclos passaram de 1 minuto; agora o resumo conta esses minutos pulados. 1ª rodada (10–11/12) parou em 33 h porque o Windows Update reiniciou o PC. Pendente: PEPE aparece sem futuro (na Binance o contrato chama 1000PEPEUSDT), a mapear |
 | F1.13 rotinas automáticas com `job_runs` no Postgres | ✅ (2026-12-09) | `data/job_runs.py`: cada execução do relatório (agendada ou manual) grava início, fim, ok/falhou e o motivo na tabela `job_runs`; falha vira log de erro (alerta; Telegram na Fase 4). Banco desligado não impede o relatório, só avisa. `ci jobs` lista as últimas. Testes com Postgres de verdade, também no CI do GitHub. Serviço fixo no Docker continua para a Fase 4 |
 | F1.14 espaço em disco real vs. previsto | ✅ (2026-12-09) | tabela em `docs/DATA_SOURCES.md` §4: 737 MB hoje; bytes por linha batem com a previsão, mas os brutos dobram o total. Em 2026-12-10 o Ubuntu foi para o D: (26 GB livres): cabe a gravação de 72 h e o 1m em massa. O Docker (Postgres) continua no C:, com 3,2 GB livres; recomendado mover a imagem do Docker para o D: |
 | F4.12 VPS para paper 24/7 **[$]** | ⏳ | só com aprovação de custo do Fellipe |
+| Alertas no Telegram (F4.08) | ✅ (2026-12-15) | `interfaces/telegram.py`: `ci telegram setup` acha o chat e acrescenta `TELEGRAM_CHAT_ID` ao `.env`; `ci telegram test` mandou a 1ª mensagem ao Fellipe no PC. Token só no `.env`, nunca em tela, log ou erro. `send_alert` fica pronto para o kill switch e o motor de risco |
 | Chave da testnet spot (para F4.06) | ✅ (2026-12-14) | chave HMAC criada pelo Fellipe, no `.env` do PC (`BINANCE_TESTNET_API_KEY`/`_SECRET`). `ci testnet check` no PC: conexão ok, conta SPOT, pode negociar, 10.000 USDT de teste. O cliente só aceita `testnet.binance.vision`; nenhuma função de saque no projeto. O `BinanceBroker` (ordens na testnet) vem depois do kill switch |
 | Validação estatística da C1 (e da L2 v2) | ✅ C1 / ⏳ L2 v2 | C1 rodada com dados reais (2026-12-09): Deflated Sharpe 34,5%, PBO 88%, **não passa** nos critérios de abandono; fica fora do paper na versão 1. L2 v2 ainda não existe |
 | Reavaliar ADR-0002 (engine própria vs. NautilusTrader) | ✅ (2026-12-10) | mantida a engine própria; Nautilus 2.0 ainda em RC; próxima revisão após 4 semanas de paper, com o desvio entre execução simulada e paper (ADR-0002 §9.5) |
 
-Situação em 2026-12-14: F1.12 concluído (gravação de 72 h aprovada) e chave da testnet funcionando. Os itens que faltam dependem do Fellipe: F0.21 (contador), F0.23 (subconta) e F4.12 (custo da VPS).
+Situação em 2026-12-14: F1.12 concluído (gravação de 72 h aprovada) e chave da testnet funcionando. Os itens que faltam dependem do Fellipe: F0.21 (contador) e F4.12 (custo da VPS). F0.23 (isolar o capital) foi para o portão da Fase 8.
 
 
 

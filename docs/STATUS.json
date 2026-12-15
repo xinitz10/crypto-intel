@@ -1,8 +1,8 @@
 {
   "version": 1,
   "title": "Robô de trading",
-  "updated": "2026-12-14",
-  "headline": "O controle de risco completo e o botão de emergência estão prontos e passaram no ensaio (10 de 10); a gravação de 3 dias foi aprovada e a conta de teste da Binance já funciona. Para o treino faltam o contador, a subconta e o custo do servidor.",
+  "updated": "2026-12-15",
+  "headline": "O controle de risco completo e o botão de emergência estão prontos e passaram no ensaio (10 de 10); a gravação de 3 dias foi aprovada e a conta de teste da Binance e os alertas no Telegram já funcionam. Para o treino faltam o contador e o custo do servidor.",
   "current": 4,
   "phases": [
     {
@@ -10,7 +10,7 @@
       "name": "Fundação",
       "plain": "a base do projeto: organização, testes automáticos e regras",
       "state": "open",
-      "note": "pronta, mas 2 itens seus seguram o fechamento"
+      "note": "pronta; falta só a conversa com o contador"
     },
     {
       "n": 1,
@@ -62,7 +62,8 @@
       "n": 8,
       "name": "Dinheiro real",
       "plain": "segurança reforçada e piloto com 5 a 10% do capital, com sua aprovação",
-      "state": "todo"
+      "state": "todo",
+      "note": "antes do dinheiro real: chave só para negociar, com saque desligado (a Binance Brasil não tem subconta)"
     }
   ],
   "waiting": [
@@ -73,23 +74,10 @@
       "blocks": "Fase 0 e Fase 4"
     },
     {
-      "id": "F0.23",
-      "title": "Criar a subconta na Binance",
-      "why": "separar o dinheiro do robô das suas posições pessoais",
-      "blocks": "Fase 0 e Fase 4"
-    },
-    {
       "id": "F4.12",
       "title": "Aprovar o custo de um servidor alugado (VPS)",
       "why": "para o treino rodar dia e noite sem depender do seu PC",
       "blocks": "Fase 4"
-    },
-    {
-      "id": "F4.08",
-      "title": "Criar o bot do Telegram",
-      "why": "para o robô mandar alertas no seu celular",
-      "blocks": "Fase 4",
-      "soon": true
     }
   ],
   "next": [
@@ -102,10 +90,6 @@
       "detail": "se o robô cair no meio de uma ordem, volta sem repetir a ordem"
     },
     {
-      "title": "Alertas no Telegram",
-      "detail": "o robô avisa no seu celular quando algo acontece"
-    },
-    {
       "title": "Guardar menos espaço com os dados brutos",
       "detail": "compactar os arquivos da gravação antes de deixá-la ligada sem parar"
     },
@@ -115,6 +99,11 @@
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-15",
+      "title": "Alertas no Telegram funcionando",
+      "detail": "o robô mandou a primeira mensagem de teste para o seu celular"
+    },
     {
       "date": "2026-12-13",
       "title": "Botão de emergência (kill switch)",
@@ -134,11 +123,6 @@
       "date": "2026-12-14",
       "title": "Gravação de 72 horas aprovada",
       "detail": "livro de ofertas e futuros a cada minuto por 3 dias: 99,8% a 100% completos; velas de 1 minuto 100%"
-    },
-    {
-      "date": "2026-12-11",
-      "title": "Gravação interrompida pelo Windows Update",
-      "detail": "33 de 72 horas gravadas; dados completos entre 99,3% e 100%, dentro da tolerância de 1%"
     }
   ]
 }

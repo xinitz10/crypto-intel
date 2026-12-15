@@ -297,6 +297,17 @@ uv run ci backtest costs
 ```
 Mostra as taxas em uso, um exemplo de custo/risco e compara o custo estimado com o custo real de comprar nos livros de ofertas guardados pelo `ci universe check`. O relatório completo vai para `data/reports/costs/`.
 
+### Alertas no Telegram e conta de teste da Binance
+
+O arquivo `.env` (na pasta do projeto, dentro do Ubuntu: `\\wsl.localhost\Ubuntu\home\Fellipe_LS\crypto-intel`) guarda as senhas do robô. Ele nunca vai para o GitHub. Para editar, abra com o Bloco de Notas e **só acrescente** linhas no final.
+
+```bash
+uv run ci testnet check     # confere a chave da testnet (Binance de mentira) e mostra o saldo de teste
+uv run ci telegram setup    # descobre o seu chat com o bot e guarda TELEGRAM_CHAT_ID no .env
+uv run ci telegram test     # manda uma mensagem de teste para o seu Telegram
+```
+Antes do `setup`, mande um "oi" para o seu bot no Telegram: é assim que o robô descobre para quem escrever. O token do bot é uma senha; nunca é mostrado na tela.
+
 ## Parte 3 — Glossário rápido
 
 | Termo | Explicação curta |
