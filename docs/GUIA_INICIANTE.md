@@ -316,6 +316,8 @@ uv run ci testnet conferir  # compara as ordens do robô com as da Binance de te
 uv run ci paper status      # robô de treino: dias rodando, patrimônio, posições (docs/runbooks/paper.md)
 uv run ci paper resumo --enviar   # manda agora para o Telegram o resumo diário do treino (chega sozinho às 21h05)
 uv run ci paper relatorio   # relatório do treino inteiro: dias, falhas, paradas e resultado de cada estratégia
+uv run ci fiscal pessoal --mes 2026-12 --valor 1234,56   # anota as SUAS vendas do mês (o robô não vê a sua conta)
+uv run ci fiscal vendas     # vendas do mês (robô + suas) contra o teto de R$ 35 mil; só avisa, nunca bloqueia
 uv run ci testnet relogio   # confere se o relógio do PC está certo
 ```
 A `ordem-teste` passa pelo mesmo caminho que o robô vai usar: botão de emergência, controle de risco, registro das ordens (`data/testnet/orders.json`) e a corretora. Se o botão de emergência estiver acionado, a compra é vetada, e esse é o comportamento certo.
