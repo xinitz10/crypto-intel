@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, localcontext
 
 import pytest
 from hypothesis import given, settings
@@ -176,7 +176,19 @@ trade_st = st.tuples(
 def test_value_is_conserved(
     trades: list[tuple[OrderSide, int, Decimal, str]], btc_now: Decimal, bnb_now: Decimal
 ) -> None:
-    """Whatever the trades: equity - deposits == realized + unrealized, to the last digit."""
+    """Whatever the trades: equity - deposits == realized + unrealized, to the last digit.
+
+    Random sequences can compound the balance to ~10^16 USDT, where the default 28 digits
+    of ``Decimal`` round the two sides differently; 60 digits keep the check exact.
+    """
+    with localcontext() as ctx:
+        ctx.prec = 60
+        _check_conservation(trades, btc_now, bnb_now)
+
+
+def _check_conservation(
+    trades: list[tuple[OrderSide, int, Decimal, str]], btc_now: Decimal, bnb_now: Decimal
+) -> None:
     ledger = funded("10000")
     ledger.deposit(T, "BNB", D("5"), price=D("500"))
     bnb_price = D("500")

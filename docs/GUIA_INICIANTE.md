@@ -318,6 +318,8 @@ uv run ci paper resumo --enviar   # manda agora para o Telegram o resumo diário
 uv run ci paper relatorio   # relatório do treino inteiro: dias, falhas, paradas e resultado de cada estratégia
 uv run ci fiscal pessoal --mes 2026-12 --valor 1234,56   # anota as SUAS vendas do mês (o robô não vê a sua conta)
 uv run ci fiscal vendas     # vendas do mês (robô + suas) contra o teto de R$ 35 mil; só avisa, nunca bloqueia
+uv run ci paper faixas      # calcula as faixas do monitor de desvio (pausa a estratégia que foge do backtest)
+uv run ci paper retomar t1  # tira a pausa do monitor de desvio de uma estratégia
 uv run ci testnet relogio   # confere se o relógio do PC está certo
 ```
 A `ordem-teste` passa pelo mesmo caminho que o robô vai usar: botão de emergência, controle de risco, registro das ordens (`data/testnet/orders.json`) e a corretora. Se o botão de emergência estiver acionado, a compra é vetada, e esse é o comportamento certo.
@@ -339,6 +341,7 @@ Antes do `setup`, mande um "oi" para o seu bot no Telegram: é assim que o robô
 | Backtest | Simular uma estratégia no passado, com custos, para ver como teria se saído. |
 | Paper trading | Operar com dados reais, mas dinheiro de mentira. |
 | Drawdown | Quanto o patrimônio caiu desde o maior valor já atingido. |
+| Monitor de desvio | Vigia se a estratégia se comporta muito diferente do que o backtest mostrou (queda, perdas seguidas, número de operações). Se sim, pausa ela: nada novo é aberto até você liberar. |
 | Candle (barra) | Resumo do preço num intervalo: abertura, máxima, mínima, fechamento e volume. Um candle de 1h resume uma hora. |
 | Checksum | "Impressão digital" de um arquivo. Se um byte mudar, ela muda; serve para garantir que o download veio inteiro e correto. |
 | Lacuna (gap) | Período em que falta candle, por exemplo quando a exchange parou. |

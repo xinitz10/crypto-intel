@@ -26,6 +26,8 @@ from crypto_intel.execution.order_journal import PostgresOrderJournal
 from crypto_intel.interfaces import telegram
 from crypto_intel.interfaces.kill_cli import state_dir
 from crypto_intel.interfaces.paper import (
+    BANDS_FILE,
+    PAUSES_FILE,
     STATUS_FILE,
     PaperRobot,
     PaperStrategy,
@@ -36,6 +38,7 @@ from crypto_intel.interfaces.paper import (
     start_session,
 )
 from crypto_intel.risk.auto_kill import AutoKillMonitor
+from crypto_intel.risk.drift import DriftBands, Pauses, save_bands
 from crypto_intel.risk.kill_switch import KillSwitch
 from crypto_intel.strategies.medium.m1_trend import M1Params, M1Trend
 from crypto_intel.strategies.short.c1_breakout import C1Breakout, C1Params
@@ -199,6 +202,8 @@ def paper_status() -> None:
             f"  {s['key']}: patrimônio {Decimal(s['equity']):.2f} USDT"
             f" (começou com {s['capital']}), posições: {pos}, operações fechadas: {s['trades']}"
         )
+        if s.get("paused"):
+            typer.echo(f"    PAUSADA pelo monitor de desvio: {'; '.join(s['paused'])}")
     for p in st.get("problems", []):
         typer.echo(f"  PROBLEMA: {p}")
 
@@ -244,3 +249,51 @@ def paper_report(
         path = session_dir(data_dir()) / "relatorio.md"
         path.write_text(text + "\n", encoding="utf-8")
         typer.echo(f"\nRelatório gravado em {path}")
+
+
+@paper_app.command("faixas")
+def paper_bands(
+    baixar: bool = typer.Option(True, "--baixar/--sem-baixar", help="Baixa as velas que faltam."),
+) -> None:
+    """Calcula as faixas do monitor de desvio (backtest do ano antes do início do treino)."""
+    session = load_session(data_dir())
+    if session is None:
+        typer.echo("Treino não iniciado. Rode: uv run ci paper iniciar")
+        raise typer.Exit(code=1)
+    robot = build_robot(download=False)
+    bands: dict[str, DriftBands] = {}
+    for strat in robot.strategies:
+        if baixar:
+            for err in robot.fetch_history(strat, session):
+                typer.echo(f"  {strat.key}: falha ao baixar {err}")
+        got = robot.history_bands(strat, session)
+        if isinstance(got, str):
+            typer.echo(f"{strat.key}: sem faixas ({got}); o monitor não vigia esta estratégia.")
+            continue
+        bands[strat.key] = got
+        typer.echo(
+            f"{strat.key}: queda máxima {got.max_drawdown * 100:.1f}%, perdas seguidas"
+            f" {got.max_losing_streak}, operações por dia {got.max_trades_per_day:.1f}"
+        )
+    if not bands:
+        typer.echo("Nenhuma faixa calculada: nada gravado.")
+        raise typer.Exit(code=1)
+    path = session_dir(data_dir()) / BANDS_FILE
+    save_bands(path, bands)
+    typer.echo(f"Faixas gravadas em {path}. Valem a partir da próxima rodada.")
+
+
+@paper_app.command("retomar")
+def paper_resume(
+    estrategia: str = typer.Argument(..., help="Nome da estratégia pausada (ex.: t1)."),
+) -> None:
+    """Tira a pausa do monitor de desvio. O monitor volta a medir a partir de agora."""
+    keys = [s.key for s in PAPER_STRATEGIES]
+    if estrategia not in keys:
+        typer.echo(f"Estratégia desconhecida: {estrategia}. Opções: {', '.join(keys)}")
+        raise typer.Exit(code=1)
+    pauses = Pauses(session_dir(data_dir()) / PAUSES_FILE)
+    if not pauses.resume(estrategia, SystemClock().now()):
+        typer.echo(f"{estrategia} não está pausada: nada a fazer.")
+        return
+    typer.echo(f"{estrategia} retomada: volta a abrir operações a partir da próxima rodada.")

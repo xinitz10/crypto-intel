@@ -17,8 +17,11 @@ Each tick:
    identical; anything else is a divergence (the reconciliation trigger, level 2);
 5. record the new orders and fills (journal + file), tell Telegram about new fills, and
    write ``status.json`` (equity, positions, days running, rounds per day);
-6. on the first round of each new day (UTC, 21h in Brasília) send the daily summary;
-7. append one line to ``history.jsonl`` (the final report of the 14 days reads it).
+6. drift monitor (F4.10): a strategy far outside the bands of its own backtest is
+   paused from that moment (opens nothing new); the pause is kept as a time interval, so
+   the next replays see it at the same instant and stay deterministic;
+7. on the first round of each new day (UTC, 21h in Brasília) send the daily summary;
+8. append one line to ``history.jsonl`` (the final report of the 14 days reads it).
 
 Fills are simulated (SimBroker: next candle's open, half the spread, slippage, taker fee).
 Nothing is sent to any exchange here.
@@ -56,8 +59,15 @@ from crypto_intel.execution.oms import (
 from crypto_intel.execution.order_journal import OrderJournal
 from crypto_intel.portfolio.sizing import SizingConfig
 from crypto_intel.risk.auto_kill import AutoKillMonitor
+from crypto_intel.risk.drift import (
+    MIN_BACKTEST_TRADES,
+    DriftBands,
+    Pauses,
+    drift_reasons,
+    load_bands,
+)
 from crypto_intel.risk.engine import RiskLimits
-from crypto_intel.risk.kill_switch import KillSwitch, level_timeline
+from crypto_intel.risk.kill_switch import KillLevel, KillSwitch, level_timeline
 from crypto_intel.strategies.base import Strategy
 
 EXCHANGE = "BINANCE"
@@ -65,6 +75,9 @@ SESSION_FILE = "session.json"
 STATUS_FILE = "status.json"
 ORDERS_FILE = "orders.json"
 HISTORY_FILE = "history.jsonl"  # one line per round, only grows (final report)
+BANDS_FILE = "bands.json"  # drift bands per strategy (ci paper faixas)
+PAUSES_FILE = "paused.json"  # drift pauses per strategy (only grows; resume sets an end)
+BAND_LOOKBACK = timedelta(days=365)  # backtest window for the bands, before the start
 WARMUP_FACTOR = 2  # replay twice the strategy's warm-up before the start
 DATA_GRACE = timedelta(minutes=10)  # a candle may arrive this late after closing
 TRAINING_DAYS = 14  # DECISIONS_LOG #18
@@ -97,6 +110,7 @@ class StrategyStatus:
     trades: int
     fills: int
     last_bar: datetime | None
+    paused: list[str] = field(default_factory=list[str])  # reasons, empty = not paused
 
 
 @dataclass
@@ -107,6 +121,7 @@ class TickReport:
     new_orders: int = 0
     data_errors: list[str] = field(default_factory=list[str])
     divergences: list[str] = field(default_factory=list[str])
+    new_pauses: list[str] = field(default_factory=list[str])
     kill_level: int = 0
 
     @property
@@ -181,14 +196,17 @@ class PaperRobot:
         self._check_freshness(report)
         oms = self._load_book()
         timeline = level_timeline(self.switch.history())
+        bands = load_bands(session_dir(self.root) / BANDS_FILE)
+        pauses = Pauses(session_dir(self.root) / PAUSES_FILE)
         for strat in self.strategies:
             try:
-                result = self._replay(strat, session, now, timeline)
+                result = self._replay(strat, session, now, pauses.timeline(strat.key, timeline))
             except Exception as exc:
                 report.data_errors.append(f"{strat.key}: {exc}")
                 continue
-            report.statuses.append(self._status(strat, result))
             self._sync(oms, result, report, owner_prefix(strat))
+            self._check_drift(strat, result, session, now, bands.get(strat.key), pauses, report)
+            report.statuses.append(self._status(strat, result, pauses.reasons(strat.key)))
         if report.divergences:
             self.monitor.check_reconciliation(report.divergences)
         report.kill_level = int(self.switch.level)
@@ -238,12 +256,89 @@ class PaperRobot:
                 if trig is not None:
                     report.data_errors.append(trig.reason)
 
+    def _check_drift(
+        self,
+        strat: PaperStrategy,
+        result: StrategyResult,
+        session: Session,
+        now: datetime,
+        bands: DriftBands | None,
+        pauses: Pauses,
+        report: TickReport,
+    ) -> None:
+        """Pause the strategy from ``now`` on if it left its bands (since start or resume)."""
+        if bands is None or pauses.is_paused(strat.key):
+            return
+        resumed = pauses.last_end(strat.key)
+        since = max(session.start, resumed) if resumed is not None else session.start
+        equity = [p.equity for p in result.curve if p.time >= since]
+        pnls = [t.pnl for t in result.trades if t.entry_time >= since]
+        days = (now - since).total_seconds() / 86400
+        reasons = drift_reasons(bands, equity, pnls, days)
+        if reasons and pauses.pause(strat.key, now, reasons):
+            report.new_pauses.append(f"{strat.key}: " + "; ".join(reasons))
+
+    def history_bands(self, strat: PaperStrategy, session: Session) -> DriftBands | str:
+        """Bands from a backtest of the year before the start (F4.10), or why there are none.
+
+        Same chain as the paper replay, on local candles only (``ci paper faixas`` fetches
+        the missing ones first); nothing after the start is used.
+        """
+        begin = session.start - BAND_LOOKBACK
+        warm = strat.interval.duration * (strat.warmup_bars * WARMUP_FACTOR)
+        source = HistoricalBarSource(
+            strat.instruments, strat.interval, begin - warm, session.start, self.root
+        )
+        risk = Decimal(str(self.project.capital.risco_maximo_por_trade))
+        result = run_strategy(
+            strat.make(),
+            source=source,
+            rules=self.rules,
+            costs=self.costs,
+            sizing=SizingConfig.from_project(self.project, risk_per_trade=risk),
+            limits=RiskLimits.from_project(self.project, max_trade_risk=risk),
+            capital=strat.capital,
+            replay=Replay(trade_from=begin),
+        )
+        curve = [p for p in result.curve if p.time >= begin]
+        if not curve:
+            return "sem velas guardadas no ano antes do início"
+        days = (curve[-1].time - curve[0].time).total_seconds() / 86400
+        if days < BAND_LOOKBACK.days * 0.9:
+            return f"só {days:.0f} dias de velas no ano antes do início (precisa de 329)"
+        pnls = [t.pnl for t in result.trades if t.entry_time >= begin]
+        if len(pnls) < MIN_BACKTEST_TRADES:
+            return (
+                f"só {len(pnls)} operações no backtest de um ano (precisa de"
+                f" {MIN_BACKTEST_TRADES}): pouco para tirar faixas"
+            )
+        return DriftBands.from_backtest([p.equity for p in curve], pnls, days)
+
+    def fetch_history(self, strat: PaperStrategy, session: Session) -> list[str]:
+        """Download the candles the band backtest needs (public API). Returns failures."""
+        warm = strat.interval.duration * (strat.warmup_bars * WARMUP_FACTOR)
+        lookback = self.clock.now() - (session.start - BAND_LOOKBACK - warm)
+        errors: list[str] = []
+        for symbol in strat.symbols:
+            try:
+                repair_gaps(
+                    self.market,
+                    self.clock,
+                    symbol,
+                    interval=strat.interval,
+                    lookback=lookback,
+                    root=self.root,
+                )
+            except Exception as exc:
+                errors.append(f"{symbol} {strat.interval.value}: {type(exc).__name__}")
+        return errors
+
     def _replay(
         self,
         strat: PaperStrategy,
         session: Session,
         now: datetime,
-        timeline: Callable[[datetime], Any],
+        timeline: Callable[[datetime], KillLevel],
     ) -> StrategyResult:
         warm = strat.interval.duration * (strat.warmup_bars * WARMUP_FACTOR)
         # only candles that have closed: open_time < start of the candle in progress
@@ -327,7 +422,9 @@ class PaperRobot:
             filled_qty=order.filled_qty,
         )
 
-    def _status(self, strat: PaperStrategy, result: StrategyResult) -> StrategyStatus:
+    def _status(
+        self, strat: PaperStrategy, result: StrategyResult, paused: list[str]
+    ) -> StrategyStatus:
         positions: dict[str, Decimal] = {}
         for inst in strat.instruments:
             qty = result.ledger.balance(result.ledger.base_asset(inst))
@@ -342,6 +439,7 @@ class PaperRobot:
             trades=len(result.trades),
             fills=len(result.fills),
             last_bar=last.time if last else None,
+            paused=paused,
         )
 
     # -- persistence -----------------------------------------------------------------
@@ -405,6 +503,7 @@ class PaperRobot:
                     "trades": s.trades,
                     "fills": s.fills,
                     "last_bar": s.last_bar.isoformat() if s.last_bar else None,
+                    "paused": s.paused,
                 }
                 for s in report.statuses
             ],
@@ -422,6 +521,7 @@ class PaperRobot:
             "new_fills": len(report.new_fills),
             "data_errors": report.data_errors,
             "divergences": report.divergences,
+            "new_pauses": report.new_pauses,
             "equity": {s.key: str(s.equity) for s in report.statuses},
             "trades": {s.key: s.trades for s in report.statuses},
         }
@@ -444,7 +544,19 @@ class PaperRobot:
         self._save_status(status)
 
     def _tell(self, report: TickReport) -> None:
-        if self.notify is None or not report.new_fills:
+        if self.notify is None:
+            return
+        for pause in report.new_pauses:
+            key, why = pause.split(": ", 1)
+            try:
+                self.notify(
+                    f"⏸️ Treino: estratégia {key} pausada pelo monitor de desvio ({why})."
+                    " Ela não abre nada novo; o que já tem continua sendo cuidado."
+                    f" Para voltar: uv run ci paper retomar {key}"
+                )
+            except Exception:  # a failed message never stops the robot
+                break
+        if not report.new_fills:
             return
         lines = ["🤖 Treino (dinheiro de mentira): novas operações simuladas"]
         for f in report.new_fills:
@@ -540,6 +652,8 @@ def daily_summary(
             f"• {s['key']}: {equity:.2f} USDT ({change:+.2f}%), posições: {pos},"
             f" operações fechadas: {s['trades']}"
         )
+        if s.get("paused"):
+            lines.append(f"  ⏸️ pausada pelo monitor de desvio: {'; '.join(s['paused'])}")
     serious = int(status.get("serious_failures", 0))
     if "start" in status:
         end = datetime.fromisoformat(str(status["start"])) + timedelta(days=TRAINING_DAYS)
