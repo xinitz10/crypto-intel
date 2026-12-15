@@ -6,6 +6,7 @@ import json
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 from typer.testing import CliRunner
@@ -17,11 +18,12 @@ from crypto_intel.core.events import BarInterval, OrderStatus
 from crypto_intel.data.connectors.binance_market import BinanceMarketClient
 from crypto_intel.data.ingest.binance_market import latest_symbol_rules
 from crypto_intel.execution.oms import OrderManager
-from crypto_intel.interfaces import cli
+from crypto_intel.interfaces import cli, telegram
 from crypto_intel.interfaces.paper import (
     STATUS_FILE,
     PaperRobot,
     PaperStrategy,
+    daily_summary,
     load_session,
     session_dir,
     start_session,
@@ -246,3 +248,76 @@ def test_session_dates_are_utc(tmp_path: Path) -> None:
         tmp_path, SimulatedClock(datetime.fromisoformat("2026-12-15T12:34:56+00:00"))
     )
     assert session.start.isoformat() == "2026-12-15T12:00:00+00:00"
+
+
+def test_daily_summary_once_per_day(robot: Robot) -> None:
+    robot.at(0).tick()
+    assert not [n for n in robot.notes if "resumo" in n]  # the first day only starts
+    robot.at(0.5).tick()  # same day: still nothing
+    assert not [n for n in robot.notes if "resumo" in n]
+    robot.at(1).tick()  # first round of a new day: one summary
+    robot.at(1.2).tick()
+    summaries = [n for n in robot.notes if "resumo do dia" in n]
+    assert len(summaries) == 1
+    text = summaries[0]
+    assert "2 de 14" in text and "m1:" in text and "nível 0" in text
+    assert "3 (3 ok, 0 com problema)" in text  # rounds of day 0 and day 1 so far
+    robot.restart()  # a restart never repeats the summary of the same day
+    robot.robot.notify = robot.notes.append
+    robot.robot.tick()
+    assert len([n for n in robot.notes if "resumo do dia" in n]) == 1
+
+
+def test_failed_summary_is_retried_next_round(robot: Robot) -> None:
+    robot.at(0).tick()
+
+    def broken(_: str) -> None:
+        raise ConnectionError("sem internet")
+
+    robot.robot.notify = broken
+    assert robot.at(1).tick().ok
+    robot.robot.notify = robot.notes.append
+    robot.at(1.1).tick()
+    assert len([n for n in robot.notes if "resumo do dia" in n]) == 1
+
+
+def test_summary_text_shows_problems_and_emergency_level() -> None:
+    status: dict[str, Any] = {
+        "days_running": [],
+        "kill_level": 2,
+        "rounds": {"2026-12-14": {"ok": 5, "problems": 0}, "2026-12-15": {"ok": 3, "problems": 2}},
+        "strategies": [
+            {"key": "c1", "equity": "3960", "capital": "4000", "positions": {}, "trades": 1}
+        ],
+        "problems": ["BINANCE:BTCUSDT 4h: vela atrasada"],
+    }
+    text = daily_summary(status, since="2026-12-15")
+    assert "0 de 14" in text and "5 (3 ok, 2 com problema)" in text
+    assert "c1: 3960.00 USDT (-1.00%), posições: nenhuma" in text
+    assert "nível 2" in text and "vela atrasada" in text
+
+
+def test_cli_summary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(ROOT)
+    monkeypatch.setenv("CI_DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    run = CliRunner()
+    none = run.invoke(cli.app, ["paper", "resumo"])
+    assert none.exit_code == 1 and "Ainda não há rodadas" in none.output
+    session_dir(tmp_path).mkdir(parents=True)
+    status = {"days_running": ["2026-12-15"], "strategies": [], "problems": []}
+    (session_dir(tmp_path) / STATUS_FILE).write_text(json.dumps(status))
+    shown = run.invoke(cli.app, ["paper", "resumo"])
+    assert shown.exit_code == 0 and "1 de 14" in shown.output
+    sent: list[str] = []
+    monkeypatch.setattr(telegram, "send_alert", sent.append)
+    ok = run.invoke(cli.app, ["paper", "resumo", "--enviar"])
+    assert ok.exit_code == 0 and "enviado" in ok.output and "1 de 14" in sent[0]
+
+    def unconfigured(_: str) -> None:
+        raise telegram.TelegramNotConfiguredError("faltando")
+
+    monkeypatch.setattr(telegram, "send_alert", unconfigured)
+    bad = run.invoke(cli.app, ["paper", "resumo", "--enviar"])
+    assert bad.exit_code == 1 and "não configurado" in bad.output
