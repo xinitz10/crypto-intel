@@ -22,7 +22,11 @@ As duas não passaram na validação estatística (Fase 2). O treino serve para 
 uv run ci paper iniciar     # uma vez só: marca o início (os 14 dias contam a partir daqui)
 uv run ci paper rodada      # uma rodada agora, para conferir
 uv run ci paper status      # como está: dias rodando, patrimônio, posições, problemas
+uv run ci paper resumo      # o resumo do dia (o mesmo do Telegram); --enviar manda agora
 ```
+
+### Resumo diário no Telegram
+Todo dia, na primeira rodada depois da meia-noite em UTC (21h05 em Brasília), o robô manda um resumo: dias contados (N de 14), rodadas desde o último resumo (quantas ok e quantas com problema), patrimônio e posições de cada estratégia, nível do botão de emergência e problemas da última rodada. Vai um resumo por dia, mesmo que o robô reinicie. O primeiro dia do treino só marca o início, então o primeiro resumo chega no dia seguinte. Se o Telegram falhar, o robô segue e tenta de novo na rodada seguinte. Com o PC desligado às 21h, o resumo chega na primeira rodada quando ele voltar.
 
 ### Deixar rodando sozinho (volta quando o PC religa)
 Com o Docker Desktop aberto:

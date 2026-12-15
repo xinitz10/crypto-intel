@@ -30,6 +30,7 @@ from crypto_intel.interfaces.paper import (
     PaperRobot,
     PaperStrategy,
     TickReport,
+    daily_summary,
     load_session,
     session_dir,
     start_session,
@@ -195,3 +196,26 @@ def paper_status() -> None:
         )
     for p in st.get("problems", []):
         typer.echo(f"  PROBLEMA: {p}")
+
+
+@paper_app.command("resumo")
+def paper_summary(
+    enviar: bool = typer.Option(False, "--enviar", help="Também manda para o Telegram."),
+) -> None:
+    """Mostra o resumo do treino (o mesmo que chega no Telegram todo dia às 21h)."""
+    path = session_dir(data_dir()) / STATUS_FILE
+    if not path.is_file():
+        typer.echo("Ainda não há rodadas. Rode: uv run ci paper rodar")
+        raise typer.Exit(code=1)
+    text = daily_summary(json.loads(path.read_text(encoding="utf-8")))
+    typer.echo(text)
+    if enviar:
+        try:
+            telegram.send_alert(text)
+        except telegram.TelegramNotConfiguredError:
+            typer.echo("Telegram não configurado no .env: nada enviado.")
+            raise typer.Exit(code=1) from None
+        except telegram.TelegramError as exc:
+            typer.echo(f"Telegram recusou a mensagem ({type(exc).__name__}).")
+            raise typer.Exit(code=1) from exc
+        typer.echo("Resumo enviado ao Telegram.")

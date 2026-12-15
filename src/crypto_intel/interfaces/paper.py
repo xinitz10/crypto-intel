@@ -16,7 +16,8 @@ Each tick:
 4. compare the replay with the order journal: an order recorded earlier must come out
    identical; anything else is a divergence (the reconciliation trigger, level 2);
 5. record the new orders and fills (journal + file), tell Telegram about new fills, and
-   write ``status.json`` (equity, positions, days running).
+   write ``status.json`` (equity, positions, days running, rounds per day);
+6. on the first round of each new day (UTC, 21h in Brasília) send the daily summary.
 
 Fills are simulated (SimBroker: next candle's open, half the spread, slippage, taker fee).
 Nothing is sent to any exchange here.
@@ -58,6 +59,8 @@ STATUS_FILE = "status.json"
 ORDERS_FILE = "orders.json"
 WARMUP_FACTOR = 2  # replay twice the strategy's warm-up before the start
 DATA_GRACE = timedelta(minutes=10)  # a candle may arrive this late after closing
+TRAINING_DAYS = 14  # DECISIONS_LOG #18
+ROUNDS_KEPT = 7  # days of round counters kept in status.json
 
 Notifier = Callable[[str], None]
 
@@ -181,8 +184,9 @@ class PaperRobot:
             self.monitor.check_reconciliation(report.divergences)
         report.kill_level = int(self.switch.level)
         self._save_book(oms)
-        self._write_status(session, report)
+        status = self._write_status(session, report)
         self._tell(report)
+        self._daily(status)
         return report
 
     # -- steps -----------------------------------------------------------------------
@@ -346,20 +350,38 @@ class PaperRobot:
         if self.journal is not None:
             self.journal.record(order, self.clock.now(), event)
 
-    def _write_status(self, session: Session, report: TickReport) -> None:
-        path = session_dir(self.root) / STATUS_FILE
+    def _status_path(self) -> Path:
+        return session_dir(self.root) / STATUS_FILE
+
+    def _save_status(self, status: dict[str, Any]) -> None:
+        atomic_write(
+            self._status_path(),
+            lambda p: p.write_text(json.dumps(status, ensure_ascii=False, indent=1), "utf-8"),
+        )
+
+    def _write_status(self, session: Session, report: TickReport) -> dict[str, Any]:
+        path = self._status_path()
         previous: dict[str, Any] = {}
         if path.is_file():
             previous = json.loads(path.read_text(encoding="utf-8"))
+        today = report.at.date().isoformat()
         days = set(previous.get("days_running", []))
         if report.ok:
-            days.add(report.at.date().isoformat())
-        status = {
+            days.add(today)
+        rounds: dict[str, dict[str, int]] = dict(previous.get("rounds", {}))
+        count = dict(rounds.get(today, {"ok": 0, "problems": 0}))
+        count["ok" if report.ok else "problems"] += 1
+        rounds[today] = count
+        rounds = {d: rounds[d] for d in sorted(rounds)[-ROUNDS_KEPT:]}
+        status: dict[str, Any] = {
             "updated": report.at.isoformat(),
             "start": session.start.isoformat(),
             "ok": report.ok,
             "kill_level": report.kill_level,
             "days_running": sorted(days),
+            "rounds": rounds,
+            # the first round ever only marks the day; summaries start on the next day
+            "last_summary": previous.get("last_summary", today),
             "strategies": [
                 {
                     "key": s.key,
@@ -374,10 +396,21 @@ class PaperRobot:
             ],
             "problems": report.data_errors + report.divergences,
         }
-        atomic_write(
-            path,
-            lambda p: p.write_text(json.dumps(status, ensure_ascii=False, indent=1), "utf-8"),
-        )
+        self._save_status(status)
+        return status
+
+    def _daily(self, status: dict[str, Any]) -> None:
+        """Send the daily summary on the first round of a new (UTC) day, once."""
+        today = datetime.fromisoformat(status["updated"]).date().isoformat()
+        if self.notify is None or status["last_summary"] >= today:
+            return
+        text = daily_summary(status, since=status["last_summary"])
+        try:
+            self.notify(text)
+        except Exception:  # a failed message never stops the robot; try next round
+            return
+        status["last_summary"] = today
+        self._save_status(status)
 
     def _tell(self, report: TickReport) -> None:
         if self.notify is None or not report.new_fills:
@@ -397,3 +430,39 @@ def _floor(t: datetime, interval: BarInterval) -> datetime:
     step = int(interval.duration.total_seconds())
     epoch = int(t.timestamp())
     return datetime.fromtimestamp(epoch - epoch % step, tz=t.tzinfo)
+
+
+def daily_summary(status: dict[str, Any], since: str | None = None) -> str:
+    """Plain-language summary of the training, from ``status.json`` (sent to Telegram)."""
+    days = len(status.get("days_running", []))
+    lines = [
+        "📊 Treino (dinheiro de mentira): resumo do dia",
+        f"Dias com o robô rodando sem problema: {days} de {TRAINING_DAYS}",
+    ]
+    rounds: dict[str, dict[str, int]] = status.get("rounds", {})
+    counted = [c for d, c in rounds.items() if since is None or d >= since]
+    ok = sum(c.get("ok", 0) for c in counted)
+    bad = sum(c.get("problems", 0) for c in counted)
+    if counted:
+        lines.append(f"Rodadas desde o último resumo: {ok + bad} ({ok} ok, {bad} com problema)")
+    for s in status.get("strategies", []):
+        equity, capital = Decimal(s["equity"]), Decimal(s["capital"])
+        change = (equity / capital - 1) * 100 if capital else Decimal(0)
+        pos = ", ".join(f"{k.split(':')[-1]} {v}" for k, v in s["positions"].items()) or "nenhuma"
+        lines.append(
+            f"• {s['key']}: {equity:.2f} USDT ({change:+.2f}%), posições: {pos},"
+            f" operações fechadas: {s['trades']}"
+        )
+    level = int(status.get("kill_level", 0))
+    lines.append(
+        "Botão de emergência: normal (nível 0)"
+        if level == 0
+        else f"⚠️ Botão de emergência no nível {level}: nada de risco novo"
+    )
+    problems: list[str] = status.get("problems", [])
+    lines.append(
+        "Última rodada: sem problemas"
+        if not problems
+        else "⚠️ Problemas na última rodada: " + "; ".join(problems[:3])
+    )
+    return "\n".join(lines)

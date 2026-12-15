@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-15",
-  "headline": "O robô de treino está ligado no seu PC desde 15/12, 07:06 (dinheiro de mentira, preços reais). Faltam 13 dos 14 dias sem falha grave para fechar a Fase 4.",
+  "headline": "O robô de treino está ligado no seu PC desde 15/12, 07:06 (dinheiro de mentira, preços reais), e agora manda um resumo no seu Telegram todo dia às 21h05. Faltam 13 dos 14 dias sem falha grave para fechar a Fase 4.",
   "current": 4,
   "phases": [
     {
@@ -73,15 +73,24 @@
       "detail": "uma rodada por hora com as estratégias M1 e C1 (nenhuma aprovada para dinheiro real; o treino testa o sistema). Dia 1 de 14 em 15/12"
     },
     {
-      "title": "Relatório do treino",
-      "detail": "resumo diário no Telegram com ordens, resultado e se algo parou o robô"
+      "title": "Conferência periódica dentro do robô",
+      "detail": "comparar de hora em hora o que o robô acha que tem com o que foi registrado, e parar se não bater"
     },
     {
       "title": "Ajustar o PEPE no mercado futuro",
       "detail": "na Binance o contrato chama 1000PEPEUSDT; falta ligar os dois nomes"
+    },
+    {
+      "title": "Teste de religar o PC",
+      "detail": "desligar e ligar o PC de propósito uma vez para provar que o treino volta sozinho e continua a contagem"
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-15",
+      "title": "Resumo diário do treino no Telegram",
+      "detail": "todo dia às 21h05 (Brasília): dias contados, rodadas ok, patrimônio e posições das estratégias e nível do botão de emergência"
+    },
     {
       "date": "2026-12-15",
       "title": "Robô de treino ligado no seu PC",
@@ -101,11 +110,6 @@
       "date": "2026-12-15",
       "title": "Ordens gravadas no banco de dados",
       "detail": "cada ordem é salva antes de sair; ao religar, o robô confere as pendentes com a Binance de teste e nunca repete uma ordem"
-    },
-    {
-      "date": "2026-12-15",
-      "title": "Botão de emergência automático",
-      "detail": "para sozinho se os dados atrasarem, a Binance falhar 5 vezes seguidas, o relógio do PC errar, uma ordem sair muito pior que o planejado ou a conferência não bater; avisa no Telegram"
     }
   ]
 }
