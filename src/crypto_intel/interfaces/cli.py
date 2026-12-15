@@ -116,6 +116,7 @@ from crypto_intel.data.job_runs import (
     run_recorded,
 )
 from crypto_intel.data.quality_report import build_quality_report
+from crypto_intel.data.raw_archive import pack_closed_days
 from crypto_intel.data.sources import HistoricalBarSource, MissingDataError
 from crypto_intel.data.storage import atomic_write, data_dir
 from crypto_intel.data.universe import (
@@ -687,6 +688,25 @@ def live_snapshots(
         )
     for error in stats.errors[:5]:
         typer.echo(f"  - {error}")
+
+
+@live_app.command("compact")
+def live_compact() -> None:
+    """Compacta os arquivos brutos da gravação (um .tar.gz por dia já encerrado)."""
+    today = SystemClock().now().date()
+    packed = pack_closed_days(data_dir(), today)
+    if not packed:
+        typer.echo("Nada para compactar (só dias já encerrados, em UTC, são compactados).")
+        return
+    before = sum(p.bytes_before for p in packed)
+    after = sum(p.bytes_after for p in packed)
+    files = sum(p.files for p in packed)
+    typer.echo(f"Pastas de dia compactadas: {len(packed)}  arquivos: {pt(files, 0)}")
+    typer.echo(
+        f"Espaço: {pt(before / 1e6, 1)} MB -> {pt(after / 1e6, 1)} MB"
+        f" (economia de {pt((1 - after / before) * 100 if before else 0, 0)}%)"
+    )
+    typer.echo("Cada arquivo foi conferido byte a byte antes de apagar o original solto.")
 
 
 LIVE_NAMES = {

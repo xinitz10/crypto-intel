@@ -105,5 +105,5 @@ Conclusões:
 
 - Os dados de mercado e a gravação contínua ficam no D:. Os 26 GB livres cabem com folga a gravação de 72 h e as velas de 1m de 15 ativos por 5 anos (≈ 3,6 GB).
 - O Postgres cresce pouco (só registros de operação). Desde 10/12 o Docker fica no D:, e o C: só guarda o Windows.
-- Atenção ao D:: com 20 GB livres e ≈ 13 GB/mês de brutos numa gravação contínua, ele enche em cerca de 6 semanas. Resolver antes do paper 24 h (compactar ou descartar brutos antigos, ou VPS).
+- Atenção ao D:: com 20 GB livres e ≈ 13 GB/mês de brutos numa gravação contínua, ele enche em cerca de 6 semanas. Resolver antes do paper 24 h (compactar ou descartar brutos antigos, ou VPS). Desde 2026-12-15 existe `ci live compact`: junta cada dia encerrado de `raw/binance_api/live` e `raw/binance_ws` num `.tar.gz`, confere byte a byte e só então apaga os arquivos soltos.
 
