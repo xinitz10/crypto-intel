@@ -1,4 +1,4 @@
-"""Automatic kill-switch triggers (F4.02b, SPEC §11).
+"""Automatic kill-switch triggers (F4.03, SPEC §11).
 
 The robot reports what it sees; this monitor decides whether to pull the emergency stop:
 

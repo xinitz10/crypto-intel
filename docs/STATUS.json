@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-15",
-  "headline": "O botão de emergência agora também dispara sozinho quando algo dá errado. Nada depende de você agora: sigo preparando o robô de treino na conta de teste.",
+  "headline": "O robô agora grava cada ordem no banco de dados antes de enviar e, se o PC desligar no meio, confere tudo com a conta de teste ao voltar, sem repetir ordem. Nada depende de você agora.",
   "current": 4,
   "phases": [
     {
@@ -69,8 +69,8 @@
   "waiting": [],
   "next": [
     {
-      "title": "Registro de ordens salvo no banco de dados",
-      "detail": "se o robô cair no meio de uma ordem, volta sem repetir a ordem"
+      "title": "Conferência periódica com a conta de teste",
+      "detail": "de tempos em tempos o robô compara saldos e ordens com a Binance de teste e para se algo não bater"
     },
     {
       "title": "Robô de treino ligado na conta de teste",
@@ -82,6 +82,11 @@
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-15",
+      "title": "Ordens gravadas no banco de dados",
+      "detail": "cada ordem é salva antes de sair; ao religar, o robô confere as pendentes com a Binance de teste e nunca repete uma ordem"
+    },
     {
       "date": "2026-12-15",
       "title": "Botão de emergência automático",
@@ -101,11 +106,6 @@
       "date": "2026-12-15",
       "title": "Primeiras ordens na conta de teste da Binance",
       "detail": "uma compra e uma venda de 20 dólares de teste em BTC, aprovadas pelo controle de risco e registradas; nenhum dinheiro real"
-    },
-    {
-      "date": "2026-12-15",
-      "title": "Dados gravados compactados",
-      "detail": "de 1,8 GB para 186 MB (87% menos), sem perder nada"
     }
   ]
 }

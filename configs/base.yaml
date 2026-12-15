@@ -33,7 +33,7 @@ risco:
   estrategia_pausa_horas: 24
   depeg_maximo_stablecoin: 0.02                 # USDT longe de 1 dólar em mais de 2% -> sem risco novo
 
-# F4.02b: gatilhos automáticos do botão de emergência (SPEC §11). Só param o robô:
+# F4.03: gatilhos automáticos do botão de emergência (SPEC §11). Só param o robô:
 # nível 1 (bloquear ordens novas) ou 2 (cancelar abertas, na divergência da conferência).
 # Nenhum gatilho automático zera posições; a volta ao normal é sempre manual.
 kill_switch_automatico:

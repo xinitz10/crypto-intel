@@ -14,7 +14,8 @@ Rules:
 * an impossible transition (e.g. FILLED -> ACCEPTED) raises: something is wrong
   with the broker or our state, and the engine must stop trading (fail closed);
 * fills are counted once per trade id and can never exceed the order quantity;
-* the whole book of orders can be saved and loaded (JSON) to survive a restart.
+* the whole book of orders can be saved and loaded (JSON file, or the Postgres journal in
+  ``execution/order_journal.py``) to survive a restart.
 
 The id uses only letters, digits and ``-`` and at most 32 characters: a conservative
 subset. Binance's exact rule for ``newClientOrderId`` is not stated on the order
@@ -85,6 +86,30 @@ class ManagedOrder:
     def is_open(self) -> bool:
         return not self.status.is_final
 
+    def to_record(self) -> dict[str, Any]:
+        """Plain JSON-safe dict (Decimals as strings): the file and the database use it."""
+        return {
+            "intent": self.intent.model_dump(mode="json"),
+            "status": self.status.value,
+            "filled_qty": str(self.filled_qty),
+            "filled_notional": str(self.filled_notional),
+            "reported_qty": str(self.reported_qty),
+            "trade_ids": sorted(self.trade_ids),
+            "history": self.history,
+        }
+
+    @classmethod
+    def from_record(cls, r: dict[str, Any]) -> ManagedOrder:
+        return cls(
+            OrderIntent.model_validate(r["intent"]),
+            OrderStatus(r["status"]),
+            Decimal(r["filled_qty"]),
+            Decimal(r["filled_notional"]),
+            Decimal(r["reported_qty"]),
+            set(r["trade_ids"]),
+            list(r["history"]),
+        )
+
 
 class OrderManager:
     def __init__(self) -> None:
@@ -145,33 +170,18 @@ class OrderManager:
     # -- persistence -----------------------------------------------------------------
 
     def to_json(self) -> str:
-        records: list[dict[str, Any]] = [
-            {
-                "intent": o.intent.model_dump(mode="json"),
-                "status": o.status.value,
-                "filled_qty": str(o.filled_qty),
-                "filled_notional": str(o.filled_notional),
-                "reported_qty": str(o.reported_qty),
-                "trade_ids": sorted(o.trade_ids),
-                "history": o.history,
-            }
-            for o in self.orders.values()
-        ]
+        records = [o.to_record() for o in self.orders.values()]
         return json.dumps(records, ensure_ascii=False, indent=1)
 
     @classmethod
     def from_json(cls, text: str) -> OrderManager:
+        return cls.from_records(json.loads(text))
+
+    @classmethod
+    def from_records(cls, records: list[dict[str, Any]]) -> OrderManager:
         manager = cls()
-        for r in json.loads(text):
-            order = ManagedOrder(
-                OrderIntent.model_validate(r["intent"]),
-                OrderStatus(r["status"]),
-                Decimal(r["filled_qty"]),
-                Decimal(r["filled_notional"]),
-                Decimal(r["reported_qty"]),
-                set(r["trade_ids"]),
-                list(r["history"]),
-            )
+        for r in records:
+            order = ManagedOrder.from_record(r)
             manager.orders[order.intent.client_order_id] = order
         return manager
 

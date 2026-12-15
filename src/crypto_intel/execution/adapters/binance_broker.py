@@ -124,6 +124,23 @@ class BinanceTestnetBroker:
         intent = self._intents[client_order_id]
         return self._query(intent)
 
+    def adopt(self, intent: OrderIntent, accepted: bool) -> None:
+        """After a restart: learn an order from the journal so it can be looked up.
+        ``accepted`` says the journal already has it as ACCEPTED or later."""
+        self._intents[intent.client_order_id] = intent
+        if accepted:
+            self._accepted.add(intent.client_order_id)
+
+    def lookup(self, client_order_id: str) -> list[Event] | None:
+        """The order as the exchange sees it now, or ``None`` if the exchange does not
+        have it (it never arrived). Other errors are raised."""
+        try:
+            return self._query(self._intents[client_order_id])
+        except BinanceApiError as exc:
+            if exc.code == ORDER_NOT_FOUND:
+                return None
+            raise
+
     # -- helpers -------------------------------------------------------------------------
 
     def _reconcile(self, intent: OrderIntent, cause: Exception) -> list[Event]:

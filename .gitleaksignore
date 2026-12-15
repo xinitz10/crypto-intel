@@ -1,0 +1,4 @@
+# Falsos positivos conferidos (gitleaks). Formato: commit:arquivo:regra:linha.
+# 2026-12-15: chave FALSA de teste ("key-12345678") num teste da testnet; trocada
+# por uma constante no commit seguinte. Não é segredo.
+2b0c984e1df6cac6c82ec554fe12f9153d6e4576:tests/integration/test_testnet_demo.py:generic-api-key:138
