@@ -73,11 +73,24 @@
       "detail": "uma rodada por hora com M1 e C1 (nenhuma aprovada para dinheiro real) e T1, um exercitador que opera várias vezes por semana para testar as ordens. Aprovado com 14 dias completos (29/12 07:00) e nenhuma falha grave"
     },
     {
+      "title": "Teste de estresse diário",
+      "detail": "todo dia o robô calcula quanto a carteira perderia em cenários ruins (ex.: queda de 30% em um dia) e mostra no resumo"
+    },
+    {
+      "title": "Roteiro para o dinheiro real",
+      "detail": "lista do que precisa estar pronto antes de usar dinheiro de verdade e como montar o servidor, só em documento, sem gastar nada"
+    },
+    {
       "title": "Relatório final do treino",
       "detail": "o comando já está pronto (ci paper relatorio); no fim dos 14 dias ele mostra o que o robô fez, as falhas e se a Fase 4 pode ser fechada"
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-15",
+      "title": "Monitor de desvio",
+      "detail": "se uma estratégia se comportar muito diferente do que a simulação com preços antigos (backtest) mostrou, como cair demais ou perder muitas vezes seguidas, o robô pausa ela e avisa no Telegram; só volta quando você liberar"
+    },
     {
       "date": "2026-12-15",
       "title": "Regras do treino claras e teste mais frequente",
@@ -97,11 +110,6 @@
       "date": "2026-12-15",
       "title": "PEPE ligado ao contrato futuro",
       "detail": "no mercado futuro (contratos que acompanham o preço da moeda) o PEPE se chama 1000PEPEUSDT, um pacote de 1.000 PEPE; agora o gravador de dados acha esse contrato sozinho"
-    },
-    {
-      "date": "2026-12-15",
-      "title": "Conferência de hora em hora no treino",
-      "detail": "a cada rodada o robô confere se as compras, vendas e posições registradas batem com o recálculo; se não bater, para sozinho (botão de emergência)"
     }
   ]
 }

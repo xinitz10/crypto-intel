@@ -50,7 +50,22 @@ uv run ci paper rodada      # uma rodada agora, para conferir
 uv run ci paper status      # como está: dias rodando, patrimônio, posições, problemas
 uv run ci paper resumo      # o resumo do dia (o mesmo do Telegram); --enviar manda agora
 uv run ci paper relatorio   # relatório do treino inteiro; --salvar grava em data/paper/relatorio.md
+uv run ci paper faixas      # calcula as faixas do monitor de desvio (uma vez; baixa velas antigas)
+uv run ci paper retomar t1  # tira a pausa do monitor de desvio de uma estratégia
 ```
+
+### Monitor de desvio (F4.10)
+O monitor compara cada estratégia com o que o **backtest** dela (a simulação com preços antigos) mostrou no ano antes do início do treino. Se ela se comportar muito diferente, é sinal de defeito (dado ruim, erro no código) ou de que o mercado mudou, e ela é **pausada**.
+
+- **Faixas** (calculadas por `ci paper faixas` e gravadas em `data/paper/bands.json`):
+  1. **Queda máxima**: a maior queda do patrimônio no backtest, com 50% de folga. Ex.: queda de 8% no backtest vira limite de 12%.
+  2. **Perdas seguidas**: o maior número de operações perdedoras em sequência no backtest, com 50% de folga (arredondado para cima).
+  3. **Operações por dia**: mais de 3 vezes o ritmo do backtest (no mínimo 1 por dia) indica que a estratégia está disparando demais. Só é julgado depois de 2 dias, porque um dia agitado sozinho não diz nada.
+- A folga existe porque 2 semanas são uma amostra pequena: o objetivo é pegar o que é muito fora do normal, não qualquer dia ruim.
+- Sem um ano de velas antes do início ou com menos de 5 operações nesse ano, a estratégia fica **sem faixas** e o monitor não a vigia (o comando diz isso na tela). M1 opera pouco e pode cair nesse caso.
+- **Pausa**: a partir daquele momento a estratégia não abre nada novo; o que ela já tem continua sendo cuidado e pode ser vendido (stop, sinal de saída). O Telegram avisa com o motivo, e o resumo diário e `ci paper status` mostram "pausada pelo monitor de desvio".
+- A pausa **não é falha grave** e não atrapalha a contagem dos 14 dias. O recálculo de hora em hora enxerga a pausa no mesmo instante, então religar o PC não muda nada.
+- **Voltar**: só manual, com `uv run ci paper retomar <estratégia>`. Depois disso o monitor mede de novo a partir do momento da volta. As pausas ficam guardadas em `data/paper/paused.json` (nada é apagado).
 
 ### Resumo diário no Telegram
 Todo dia, na primeira rodada depois da meia-noite em UTC (21h05 em Brasília), o robô manda um resumo: dias contados (N de 14), rodadas do dia que fechou (quantas ok e quantas com problema; cada rodada entra em um resumo só), patrimônio e posições de cada estratégia, nível do botão de emergência e problemas da última rodada. Vai um resumo por dia, mesmo que o robô reinicie. O primeiro dia do treino só marca o início, então o primeiro resumo chega no dia seguinte. Se o Telegram falhar, o robô segue e tenta de novo na rodada seguinte. Com o PC desligado às 21h, o resumo chega na primeira rodada quando ele voltar.
