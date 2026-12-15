@@ -93,6 +93,10 @@
       "detail": "se uma estratégia se comportar muito diferente do que a simulação com preços antigos (backtest) mostrou, como cair demais ou perder muitas vezes seguidas, o robô pausa ela e avisa no Telegram; só volta quando você liberar"
     },
     {
+      "title": "Aviso do teto de R$ 35 mil em vendas",
+      "detail": "o sistema soma as vendas do mês (robô + as suas, que você anota) e avisa no Telegram em 70% e 90% do teto da isenção; nunca bloqueia"
+    },
+    {
       "date": "2026-12-15",
       "title": "Regras do treino claras e teste mais frequente",
       "detail": "o que é medido e o critério de aprovado ficaram escritos e aparecem no resumo diário; entrou T1, um exercitador que opera várias vezes por semana com dinheiro de mentira"
@@ -101,11 +105,6 @@
       "date": "2026-12-15",
       "title": "Robô voltou sozinho depois de um desligamento",
       "detail": "o PC desligou de repente (provável queda de luz) e, ao religar, o robô refez as contas e seguiu sem perder nada; valeu como o teste de religar"
-    },
-    {
-      "date": "2026-12-15",
-      "title": "Relatório do treino pronto",
-      "detail": "o robô guarda um histórico de cada rodada e um comando monta o relatório: dias contados, falhas, horas parado e resultado de cada estratégia"
     }
   ]
 }

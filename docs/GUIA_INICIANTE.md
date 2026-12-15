@@ -316,6 +316,9 @@ uv run ci testnet conferir  # compara as ordens do robô com as da Binance de te
 uv run ci paper status      # robô de treino: dias rodando, patrimônio, posições (docs/runbooks/paper.md)
 uv run ci paper resumo --enviar   # manda agora para o Telegram o resumo diário do treino (chega sozinho às 21h05)
 uv run ci paper relatorio   # relatório do treino inteiro: dias, falhas, paradas e resultado de cada estratégia
+uv run ci fiscal pessoal --mes 2026-12 --valor 1234,56   # anota as SUAS vendas do mês (o robô não vê a sua conta)
+uv run ci fiscal vendas     # vendas do mês (robô + suas) contra o teto de R$ 35 mil; só avisa, nunca bloqueia
+| F4.09b Monitor de vendas do mês em BRL | ✅ (2026-12-15) | `risk/monthly_sales.py` + `ci fiscal vendas/pessoal`: soma as vendas do mês no calendário de Brasília (robô em dinheiro real, convertido pela cotação USDT/BRL da hora, mais as vendas pessoais anotadas pelo Fellipe) e compara com o teto de R$ 35 mil; avisos em 70% e 90%, uma vez por mês cada (registro em `data/fiscal/sales_alerts.json`), com `--avisar` no Telegram; **nunca bloqueia** (DECISIONS_LOG #3/#15, contagem conservadora: troca por USDT conta como venda). Sem cotação, falha fechado (não chuta). O robô ainda não tem modo real, então conta R$ 0; `--treino` mostra as vendas do treino em reais, sem contar para o imposto |
 uv run ci paper faixas      # calcula as faixas do monitor de desvio (pausa a estratégia que foge do backtest)
 uv run ci paper retomar t1  # tira a pausa do monitor de desvio de uma estratégia
 uv run ci testnet relogio   # confere se o relógio do PC está certo
