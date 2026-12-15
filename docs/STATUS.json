@@ -2,15 +2,15 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-15",
-  "headline": "O controle de risco completo e o botão de emergência estão prontos e passaram no ensaio (10 de 10); a gravação de 3 dias foi aprovada e a conta de teste da Binance e os alertas no Telegram já funcionam. Para o treino faltam o contador e o custo do servidor.",
+  "headline": "A Fase 0 foi fechada: o contador validou as regras de imposto. O robô já fez as primeiras ordens na conta de teste. Para o treino rodar dia e noite, falta só decidir o custo do servidor.",
   "current": 4,
   "phases": [
     {
       "n": 0,
       "name": "Fundação",
       "plain": "a base do projeto: organização, testes automáticos e regras",
-      "state": "open",
-      "note": "pronta; falta só a conversa com o contador"
+      "state": "done",
+      "note": "concluída em 15/12 (contador ok)"
     },
     {
       "n": 1,
@@ -68,12 +68,6 @@
   ],
   "waiting": [
     {
-      "id": "F0.21",
-      "title": "Conversar com o contador",
-      "why": "validar as regras de imposto escritas em docs/COMPLIANCE.md",
-      "blocks": "Fase 0 e Fase 4"
-    },
-    {
       "id": "F4.12",
       "title": "Aprovar o custo de um servidor alugado (VPS)",
       "why": "para o treino rodar dia e noite sem depender do seu PC",
@@ -97,6 +91,11 @@
   "recent": [
     {
       "date": "2026-12-15",
+      "title": "Regras de imposto validadas com o contador",
+      "detail": "Binance Brasil no regime nacional, isenção de R$ 35 mil por mês; o robô conta as trocas por USDT como venda, por segurança"
+    },
+    {
+      "date": "2026-12-15",
       "title": "Primeiras ordens na conta de teste da Binance",
       "detail": "uma compra e uma venda de 20 dólares de teste em BTC, aprovadas pelo controle de risco e registradas; nenhum dinheiro real"
     },
@@ -114,11 +113,6 @@
       "date": "2026-12-13",
       "title": "Botão de emergência (kill switch)",
       "detail": "3 níveis (bloquear, cancelar, zerar o curto prazo), salvo no disco, volta ao normal só com reset manual; ensaio aprovado em 10 de 10 passos"
-    },
-    {
-      "date": "2026-12-13",
-      "title": "Controle de risco completo",
-      "detail": "limites por ordem, por operação, por estratégia, no total e contra problemas da Binance ou do USDT; limites aprovados por você em 14/12"
     }
   ]
 }

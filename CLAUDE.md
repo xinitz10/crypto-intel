@@ -51,6 +51,8 @@ docker compose up -d postgres
 - Perfil de programação alterado para iniciante (2026-12-08).
 - Máximo de 20% de uma subcarteira em qualquer ativo (2026-12-08, DECISIONS_LOG #13).
 - Limites novos do motor de risco (seção `risco:` do base.yaml): aprovados em 2026-12-14 (DECISIONS_LOG #14).
+- F0.21 fechado com o contador (2026-12-15, DECISIONS_LOG #15): Binance Brasil no regime nacional (isenção R$ 35 mil/mês); o teto soma robô + pessoal; trocas por USDT contam como venda (conservador).
+- Isolar o capital (F0.23) vai para o portão da Fase 8: Binance Brasil não tem subconta; antes do real, chave só para negociar e sem saque (DECISIONS_LOG #16). Fase 0 fechada.
 - Fellipe autorizou construir sem pedir permissão a cada passo (2026-12-13); continuam valendo as perguntas obrigatórias acima (dinheiro, limites de risco, real).
 
 ## Status

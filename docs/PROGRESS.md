@@ -20,12 +20,12 @@
 | F0.18 Docker Compose (Postgres) | ✅ | Postgres `healthy` no WSL2 do Fellipe (2026-12-08); `make check` 19 passed no PC dele |
 | F0.19 CLAUDE.md + PROGRESS.md | ✅ | este arquivo |
 | F0.20 DATA_SOURCES.md | ✅ v1 | Binance, DefiLlama, Coin Metrics, CoinGecko, Alternative.me e Deribit verificados; FRED, mempool.space e Stooq a confirmar antes da Fase 5 |
-| F0.21 COMPLIANCE.md | ⚠ v0 | pontos em aberto para validar com contador |
+| F0.21 COMPLIANCE.md | ✅ v1 (2026-12-15) | validado com contador (DECISIONS_LOG #15); contagem conservadora das trocas por USDT |
 | F0.22 taxas e filtros oficiais Binance | ✅ | taxas da página oficial em `configs/fees/binance.yaml`; filtros por símbolo passam a ser lidos de `exchangeInfo` na F1.05 |
 | F0.23 moeda de caixa + isolamento do capital | ⚠ parcial | caixa em USDT decidido. A Binance Brasil não oferece subconta; combinado com o Fellipe (2026-12-15) mover o isolamento para o portão da Fase 8: antes de dinheiro real, chave só para negociar, com saque desligado |
 
 ## Próximos passos
-1. Fase 0 continua **aberta** por decisão do Fellipe (painel, 2026-12-08): só fecha quando F0.21 (validar COMPLIANCE com contador) e F0.23 (criar a subconta) estiverem concluídas. Em 2026-12-15 o F0.23 foi para o portão da Fase 8 (a Binance Brasil não tem subconta), combinado com o Fellipe. A Fase 1 segue normalmente em paralelo.
+1. **Fase 0 fechada em 2026-12-15** (F0.21 validado com contador; F0.23 no portão da Fase 8). Histórico: a Fase 0 ficou aberta por decisão do Fellipe (painel, 2026-12-08): só fecha quando F0.21 (validar COMPLIANCE com contador) e F0.23 (criar a subconta) estiverem concluídas. Em 2026-12-15 o F0.23 foi para o portão da Fase 8 (a Binance Brasil não tem subconta), combinado com o Fellipe. A Fase 1 segue normalmente em paralelo.
 
 ## Fase 1 — Dados de mercado — concluída (2026-12-08)
 
@@ -262,7 +262,7 @@ Itens adiados de fases anteriores; nenhum é exigido para pesquisar, mas todos a
 
 | Item | Situação | O que falta |
 |---|---|---|
-| F0.21 COMPLIANCE validado com contador | ⏳ | conversa do Fellipe com o contador |
+| F0.21 COMPLIANCE validado com contador | ✅ (2026-12-15) | `docs/COMPLIANCE.md` v1, DECISIONS_LOG #15 |
 | F0.23 subconta Binance para isolar o capital | ➡ Fase 8 | não bloqueia o paper/testnet; vai para o portão da Fase 8 (chave só para negociar, sem saque) |
 | F1.09 conector CCXT | ✅ redefinido (2026-12-10) | dados de mercado ficam nos clientes próprios; CCXT entra na Fase 4 junto com o `Broker` da testnet (ADR-0005, revisão do portão) |
 | F1.12 gravação contínua 72 h | ✅ (2026-12-14) | 2ª rodada no PC do Fellipe, de 11/12 21:17 a 14/12 21:16 UTC, sem reinício (Windows Update pausado). `ci live status --desde 2026-12-11T21:17`: livro de ofertas 56.043 de 56.147 (99,8%), preço de marcação 99,8%, contratos em aberto 10.344 de 10.368 (99,8%), compras x vendas e contas compradas x vendidas 100% (264 períodos completados por `ci live backfill`); **aprovado** (tolerância 1%). Velas de 1m: 56.147 de 56.147, nenhuma faltando, apesar de 28 quedas do WebSocket (reparo pela API). Faltaram 8 minutos de livro e de preço de marcação, porque ciclos passaram de 1 minuto; agora o resumo conta esses minutos pulados. 1ª rodada (10–11/12) parou em 33 h porque o Windows Update reiniciou o PC. Pendente: PEPE aparece sem futuro (na Binance o contrato chama 1000PEPEUSDT), a mapear |
@@ -289,3 +289,5 @@ Situação em 2026-12-14: F1.12 concluído (gravação de 72 h aprovada) e chave
 | F4.02 Kill switch em níveis | ✅ (Telegram atrás de interface até F4.08) | `risk/kill_switch.py` (níveis bloquear/cancelar/zerar, salvo no disco, reset só manual, falha fechada), `execution/kill_executor.py` (cancela ordens e pede para zerar o curto prazo pelo caminho normal), `interfaces/telegram_commands.py` (comandos com PIN em hash scrypt, bloqueio após 3 erros), `ci kill status/acionar/reset/pin/drill`. **Drill** documentado com logs em `docs/runbooks/kill_switch.md`: 10 de 10 passos OK |
 
 Limitações conhecidas: os gatilhos automáticos (dado atrasado, erros repetidos, divergência, slippage, relógio) são a F4.03; o bot de verdade do Telegram é a F4.08 (falta o token); o motor completo ainda não está ligado ao backtest com todos os dados (o backtest continua no modo simples, que pula as checagens sem dado); limite de capital por exchange e saque periódico de lucros ficam para o monitor de contraparte (F5.04).
+
+Situação em 2026-12-15: Fase 0 fechada (contador ok; isolamento do capital no portão da Fase 8). O único item do portão da Fase 4 que depende do Fellipe é o F4.12 (custo da VPS).
