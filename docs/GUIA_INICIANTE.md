@@ -162,6 +162,11 @@ O gravador salva no disco a cada 15 minutos, então o `status` só confere até 
 ```bash
 uv run ci live backfill --horas 72
 ```
+Os arquivos brutos da gravação ocupam bastante espaço (cerca de 1,3 GB a cada 3 dias). Para compactar os dias que já terminaram, num arquivo `.tar.gz` por dia (como um .zip), use:
+```bash
+uv run ci live compact
+```
+Antes de apagar cada arquivo solto, o comando confere que a cópia compactada está idêntica. Nada se perde: o dia inteiro volta com `tar -xzf`.
 
 O `bars` baixa candles de 1h de todas as moedas que já fizeram parte do universo (cerca de 190 MB, de 5 a 15 minutos na primeira vez).
 O `check` consulta a Binance **ao vivo** (só dados públicos, sem chave e sem ordens): lê as regras de cada par e o livro de ofertas das moedas do universo, e mostra quais passam nos filtros de spread e profundidade.
