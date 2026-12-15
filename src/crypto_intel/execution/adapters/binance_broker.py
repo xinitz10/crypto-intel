@@ -23,6 +23,7 @@ Failure policy (fail closed):
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -40,6 +41,7 @@ from crypto_intel.core.events import (
     OrderUpdate,
 )
 from crypto_intel.execution.adapters.binance_testnet import BinanceApiError, BinanceTestnetClient
+from crypto_intel.execution.reconciler import ExchangeOrder, ExchangeSnapshot
 
 ORDER_NOT_FOUND = -2013  # "Order does not exist."
 SERVER_ERROR = 500
@@ -244,3 +246,24 @@ class BinanceTestnetBroker:
             )
         events.append(self._update(coid, status, executed, event_time=at))
         return events
+
+
+def exchange_snapshot(client: BinanceTestnetClient, instruments: Iterable[str]) -> ExchangeSnapshot:
+    """Balances (free + locked) and the open orders of ``instruments``, for reconcile."""
+    wanted = frozenset(instruments)
+    account = client.account()
+    balances: dict[str, Decimal] = {}
+    for b in account.get("balances", []):
+        total = Decimal(str(b.get("free", "0"))) + Decimal(str(b.get("locked", "0")))
+        balances[str(b["asset"])] = total
+    orders: list[ExchangeOrder] = []
+    for instrument in sorted(wanted):
+        for o in client.open_orders(symbol_of(instrument)):
+            orders.append(
+                ExchangeOrder(
+                    client_order_id=str(o["clientOrderId"]),
+                    instrument=instrument,
+                    executed_qty=Decimal(str(o.get("executedQty", "0"))),
+                )
+            )
+    return ExchangeSnapshot(balances, tuple(orders), wanted)

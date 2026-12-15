@@ -32,6 +32,7 @@ MS = int(NOW.timestamp() * 1000)
 class FakeTestnet:
     def __init__(self) -> None:
         self.orders: list[dict[str, str]] = []
+        self.open_orders: list[dict[str, str]] = []  # what GET /api/v3/openOrders answers
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         assert request.url.host == "testnet.binance.vision"
@@ -45,6 +46,8 @@ class FakeTestnet:
         if path == "/api/v3/account":
             balances = [{"asset": "USDT", "free": "10000.00", "locked": "0"}]
             return httpx.Response(200, json={"canTrade": True, "balances": balances})
+        if path == "/api/v3/openOrders":
+            return httpx.Response(200, json=self.open_orders)
         assert path == "/api/v3/order" and request.method == "POST"
         p = {k: v[0] for k, v in parse_qs(request.url.query.decode()).items()}
         self.orders.append(p)

@@ -3175,6 +3175,45 @@ def testnet_orders(
         typer.echo(f"  {at:%d/%m %H:%M:%S} UTC  {coid}  {event}  {status}  executado {filled}")
 
 
+@testnet_app.command("conferir")
+def testnet_reconcile() -> None:
+    """Compara as ordens do robô com as da Binance de teste (só mostra; não aciona nada)."""
+    from crypto_intel.execution.adapters.binance_broker import (  # noqa: PLC0415
+        exchange_snapshot,
+    )
+    from crypto_intel.execution.oms import OrderManager  # noqa: PLC0415
+    from crypto_intel.execution.reconciler import is_robot_order, reconcile  # noqa: PLC0415
+
+    try:
+        credentials = load_credentials()
+    except BinanceTestnetNotConfiguredError as exc:
+        typer.echo(f"Chave da testnet não configurada ({exc}).")
+        raise typer.Exit(code=1) from exc
+    journal = _order_journal()
+    path = data_dir() / "testnet" / "orders.json"
+    if journal is not None:
+        oms = journal.load()
+    else:
+        oms = OrderManager.load(path) if path.is_file() else OrderManager()
+    instruments = {o.intent.instrument for o in oms.orders.values()} | {"BINANCE:BTCUSDT"}
+    try:
+        snapshot = exchange_snapshot(BinanceTestnetClient(credentials, SystemClock()), instruments)
+    except (httpx.HTTPStatusError, httpx.TransportError) as exc:
+        typer.echo(f"Não consegui consultar a testnet: {exc}")
+        raise typer.Exit(code=1) from exc
+    mine = [o for o in snapshot.open_orders if is_robot_order(o.client_order_id)]
+    typer.echo(f"Ordens no registro do robô: {len(oms.orders)} ({len(oms.open_orders())} abertas)")
+    typer.echo(f"Ordens abertas na corretora: {len(snapshot.open_orders)} ({len(mine)} do robô)")
+    diffs = reconcile(oms, {}, snapshot)
+    if not diffs:
+        typer.echo("Resultado: tudo bate.")
+        return
+    typer.echo("Resultado: NÃO bate. Com o robô ligado, isto acionaria o botão de emergência:")
+    for d in diffs:
+        typer.echo(f"  - {d}")
+    raise typer.Exit(code=2)
+
+
 @testnet_app.command("ordem-teste")
 def testnet_order_test(
     valor: float = typer.Option(
