@@ -339,6 +339,7 @@ Antes do `setup`, mande um "oi" para o seu bot no Telegram: é assim que o robô
 | Backtest | Simular uma estratégia no passado, com custos, para ver como teria se saído. |
 | Paper trading | Operar com dados reais, mas dinheiro de mentira. |
 | Drawdown | Quanto o patrimônio caiu desde o maior valor já atingido. |
+| Teste de estresse | Conta de "e se": quanto a carteira perderia agora num dia muito ruim (ex.: BTC caindo 30%). Não é previsão. |
 | Monitor de desvio | Vigia se a estratégia se comporta muito diferente do que o backtest mostrou (queda, perdas seguidas, número de operações). Se sim, pausa ela: nada novo é aberto até você liberar. |
 | Candle (barra) | Resumo do preço num intervalo: abertura, máxima, mínima, fechamento e volume. Um candle de 1h resume uma hora. |
 | Checksum | "Impressão digital" de um arquivo. Se um byte mudar, ela muda; serve para garantir que o download veio inteiro e correto. |
