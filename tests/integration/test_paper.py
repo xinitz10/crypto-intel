@@ -261,6 +261,7 @@ def test_daily_summary_once_per_day(robot: Robot) -> None:
     assert len(summaries) == 1
     text = summaries[0]
     assert "2 de 14" in text and "m1:" in text and "nível 0" in text
+    assert "Critério: 2 de 14 dias contados; falhas graves desde o início: 0;" in text
     assert "Rodadas no dia: 2 (2 ok, 0 com problema)" in text  # the 2 rounds of day 0
     robot.restart()  # a restart never repeats the summary of the same day
     robot.robot.notify = robot.notes.append
@@ -341,6 +342,8 @@ def test_phantom_execution_in_the_journal_is_a_divergence(robot: Robot) -> None:
     row["trade_ids"] = [*row["trade_ids"], "sim-fantasma"]
     report = robot.at(41).tick()
     assert not report.ok and any(coid in d and "recálculo" in d for d in report.divergences)
+    status = json.loads((session_dir(robot.root) / STATUS_FILE).read_text())
+    assert status["serious_failures"] >= 1
     assert robot.robot.switch.level is KillLevel.CANCEL_OPEN
 
 
@@ -431,3 +434,82 @@ def test_cli_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     out = run.invoke(cli.app, ["paper", "relatorio", "--salvar"])
     assert out.exit_code == 0 and "Ainda não há rodadas" in out.output
     assert (session_dir(tmp_path) / "relatorio.md").is_file()
+
+
+def test_two_strategies_on_the_same_sleeve_do_not_collide(robot: Robot) -> None:
+    from dataclasses import replace  # noqa: PLC0415
+
+    twin = replace(M1, key="m1b", make=lambda: M1Trend(strategy_id="twin-trend"))
+    robot.robot.strategies = (M1, twin)  # both MEDIUM sleeve, same coins
+    first = robot.at(40).tick()
+    assert first.ok, first.divergences
+    again = robot.at(41).tick()
+    assert again.ok and again.divergences == []
+    oms = robot.journal.load() if robot.journal else OrderManager()
+    owners = {coid.split("-")[1] for coid in oms.orders}
+    assert owners == {"m1trend", "twintren"}
+
+
+def write_hourly(root: Path, symbol: str, base: float, hours: int) -> None:
+    from crypto_intel.data.ingest.live import merge_bars  # noqa: PLC0415
+    from crypto_intel.data.normalize.klines import (  # noqa: PLC0415
+        normalize_klines,
+        raw_klines_frame,
+    )
+
+    def ms(t: datetime) -> int:
+        return int(t.timestamp() * 1000)
+
+    prices = [base * (1 + 0.02 * ((i % 30) / 15 - 1) ** 2) for i in range(hours + 1)]
+    rows: list[list[object]] = []
+    for i in range(hours):
+        t = START + timedelta(hours=i)
+        p, nxt = prices[i], prices[i + 1]
+        rows.append(
+            [
+                ms(t),
+                f"{p:.2f}",
+                f"{max(p, nxt) * 1.002:.2f}",
+                f"{min(p, nxt) * 0.998:.2f}",
+                f"{nxt:.2f}",
+                "100",
+                ms(t + timedelta(hours=1)) - 1,
+                "9000000",
+                9,
+                "1",
+                "1",
+                "0",
+            ]
+        )
+    bars = normalize_klines(
+        raw_klines_frame(rows),
+        source="test",
+        instrument_id=f"BINANCE:{symbol}",
+        interval=BarInterval.H1,
+        ingest_time=START,
+    )
+    merge_bars(root, f"BINANCE:{symbol}", BarInterval.H1, bars)
+
+
+def test_t1_exercises_orders_and_the_hourly_check(tmp_path: Path) -> None:
+    from crypto_intel.interfaces.paper_cli import PAPER_STRATEGIES  # noqa: PLC0415
+
+    t1 = next(s for s in PAPER_STRATEGIES if s.key == "t1")
+    setup_data(tmp_path)  # symbol rules (and daily bars, unused here)
+    for symbol, base in (("BTCUSDT", 40_000.0), ("ETHUSDT", 2_000.0)):
+        write_hourly(tmp_path, symbol, base, 24 * 10)
+    start = START + timedelta(days=4)
+    start_session(tmp_path, SimulatedClock(start))
+    r = Robot(tmp_path, MemoryJournal(), [])
+    r.clock = SimulatedClock(start + timedelta(days=5, minutes=5))
+    r.restart()
+    r.robot.strategies = (t1,)
+    report = r.robot.tick()
+    assert report.ok, report.data_errors + report.divergences
+    assert len(report.new_fills) >= 10  # many simulated trades in 5 days
+    r.clock.advance_to(start + timedelta(days=5, hours=1, minutes=5))
+    again = r.robot.tick()
+    assert again.ok and again.divergences == []
+    status = json.loads((session_dir(tmp_path) / STATUS_FILE).read_text())
+    t1_status = status["strategies"][0]
+    assert t1_status["key"] == "t1" and t1_status["trades"] >= 3

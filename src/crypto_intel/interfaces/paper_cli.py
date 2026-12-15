@@ -39,6 +39,7 @@ from crypto_intel.risk.auto_kill import AutoKillMonitor
 from crypto_intel.risk.kill_switch import KillSwitch
 from crypto_intel.strategies.medium.m1_trend import M1Params, M1Trend
 from crypto_intel.strategies.short.c1_breakout import C1Breakout, C1Params
+from crypto_intel.strategies.short.t1_exercise import T1Exercise, T1Params
 
 BRT = ZoneInfo("America/Sao_Paulo")
 DEFAULT_CONFIG = Path("configs/base.yaml")
@@ -48,9 +49,13 @@ TICK_MINUTE = 5  # 5 minutes after each hour: the 1h/4h/1d candles have closed
 SLEEVE_CAPITAL = Decimal(4000)
 PAIRS = ("BTCUSDT", "ETHUSDT")
 
+# T1 only exercises the system (it trades often); paper money only, remove when proven.
+EXERCISE_CAPITAL = Decimal(2000)
+
 PAPER_STRATEGIES = (
     PaperStrategy("m1", M1Trend, BarInterval.D1, PAIRS, SLEEVE_CAPITAL, M1Params().warmup),
     PaperStrategy("c1", C1Breakout, BarInterval.H4, PAIRS, SLEEVE_CAPITAL, C1Params().warmup),
+    PaperStrategy("t1", T1Exercise, BarInterval.H1, PAIRS, EXERCISE_CAPITAL, T1Params().warmup),
 )
 
 paper_app = typer.Typer(help="Robô de treino: opera com dinheiro de mentira e dados reais.")
