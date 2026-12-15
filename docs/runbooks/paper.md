@@ -43,4 +43,4 @@ O serviço `paper` está com `restart: unless-stopped`. Quando o PC religa e o D
 ## Quando algo dá errado
 - **"dados atrasados"**: a vela não chegou até 10 minutos depois de fechar. Confira a internet. O botão sobe para o nível 1 e, depois de conferir, você volta com `uv run ci kill reset`.
 - **"erros seguidos da exchange"**: 5 tentativas seguidas de baixar velas falharam. É a mesma coisa: internet ou Binance fora do ar.
-- **divergência**: não resete sozinho. Me mande a saída de `uv run ci paper status`.
+- **divergência**: a cada rodada o robô confere se as ordens e execuções registradas (no banco e no arquivo) são exatamente as do recálculo, ordem por ordem, e se a posição em cada moeda bate (compras menos vendas, menos as taxas pagas na própria moeda). Qualquer diferença é divergência e leva o botão ao nível 2. Não resete sozinho. Me mande a saída de `uv run ci paper status`.

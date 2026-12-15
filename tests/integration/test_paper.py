@@ -321,3 +321,35 @@ def test_cli_summary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(telegram, "send_alert", unconfigured)
     bad = run.invoke(cli.app, ["paper", "resumo", "--enviar"])
     assert bad.exit_code == 1 and "não configurado" in bad.output
+
+
+def _filled_row(robot: Robot) -> tuple[str, dict[str, Any]]:
+    assert robot.journal is not None
+    for coid, row in robot.journal.rows.items():
+        if row["trade_ids"]:
+            return coid, row  # type: ignore[return-value]
+    raise AssertionError("no filled order")
+
+
+def test_phantom_execution_in_the_journal_is_a_divergence(robot: Robot) -> None:
+    robot.at(40).tick()
+    coid, row = _filled_row(robot)
+    row["trade_ids"] = [*row["trade_ids"], "sim-fantasma"]
+    report = robot.at(41).tick()
+    assert not report.ok and any(coid in d and "recálculo" in d for d in report.divergences)
+    assert robot.robot.switch.level is KillLevel.CANCEL_OPEN
+
+
+def test_wrong_quantity_in_the_journal_is_a_divergence(robot: Robot) -> None:
+    robot.at(40).tick()
+    coid, row = _filled_row(robot)
+    row["filled_qty"] = str(D(row["filled_qty"]) / 2)
+    report = robot.at(41).tick()
+    assert any(coid in d for d in report.divergences)
+    assert any(d.startswith("posição em") for d in report.divergences)
+
+
+def test_clean_journal_passes_the_hourly_check(robot: Robot) -> None:
+    for day in (40, 41, 42):
+        report = robot.at(day).tick()
+        assert report.ok, report.divergences

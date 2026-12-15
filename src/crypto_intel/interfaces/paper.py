@@ -287,6 +287,7 @@ class PaperRobot:
             if applied:
                 report.new_fills += applied
                 self._record(order, "simulada: executada")
+        report.divergences.extend(check_fills(oms, result))
 
     def _apply(self, oms: OrderManager, order: ManagedOrder, fills: list[Fill]) -> list[Fill]:
         """Apply the fills not counted yet; returns them."""
@@ -423,6 +424,43 @@ class PaperRobot:
             self.notify("\n".join(lines))
         except Exception:  # a failed message never stops the robot
             return
+
+
+def check_fills(oms: OrderManager, result: StrategyResult) -> list[str]:
+    """Hourly check: the order journal must hold exactly the replay's fills and position.
+
+    Per order, the executions recorded (ids and quantity) must be the replay's. Per pair,
+    the journal's buys minus sells, minus fees paid in the coin itself, must equal what the
+    replay's ledger holds. Anything else is a divergence (emergency button, level 2).
+    """
+    diffs: list[str] = []
+    sleeve = result.ledger.sleeve
+    by_order: dict[str, list[Fill]] = {}
+    for f in result.fills:
+        by_order.setdefault(f.client_order_id, []).append(f)
+    net: dict[str, Decimal] = {}
+    for coid, order in sorted(oms.orders.items()):
+        if order.intent.sleeve is not sleeve:
+            continue
+        fills = by_order.get(coid, [])
+        ids = {f.trade_id for f in fills}
+        qty = sum((f.quantity for f in fills), Decimal(0))
+        if order.trade_ids != ids or order.filled_qty != qty:
+            diffs.append(
+                f"{coid}: registro com {order.filled_qty} executado"
+                f" ({len(order.trade_ids)} execuções), recálculo com {qty} ({len(ids)})"
+            )
+        inst = order.intent.instrument
+        sign = 1 if order.intent.side.value == "BUY" else -1
+        net[inst] = net.get(inst, Decimal(0)) + sign * order.filled_qty
+    for f in result.fills:
+        if f.fee_asset == result.ledger.base_asset(f.instrument):
+            net[f.instrument] = net.get(f.instrument, Decimal(0)) - f.fee
+    for inst, qty in sorted(net.items()):
+        held = result.ledger.balance(result.ledger.base_asset(inst))
+        if qty != held:
+            diffs.append(f"posição em {inst.split(':')[-1]}: registro {qty}, recálculo {held}")
+    return diffs
 
 
 def _floor(t: datetime, interval: BarInterval) -> datetime:

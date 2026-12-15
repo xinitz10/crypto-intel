@@ -73,8 +73,8 @@
       "detail": "uma rodada por hora com as estratégias M1 e C1 (nenhuma aprovada para dinheiro real; o treino testa o sistema). Dia 1 de 14 em 15/12"
     },
     {
-      "title": "Conferência periódica dentro do robô",
-      "detail": "comparar de hora em hora o que o robô acha que tem com o que foi registrado, e parar se não bater"
+      "title": "Relatório final do treino",
+      "detail": "no fim dos 14 dias, um relatório com o que o robô fez, as falhas e se a Fase 4 pode ser fechada"
     },
     {
       "title": "Ajustar o PEPE no mercado futuro",
@@ -86,6 +86,11 @@
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-15",
+      "title": "Conferência de hora em hora no treino",
+      "detail": "a cada rodada o robô confere se as compras, vendas e posições registradas batem com o recálculo; se não bater, para sozinho (botão de emergência)"
+    },
     {
       "date": "2026-12-15",
       "title": "Resumo diário do treino no Telegram",
@@ -105,11 +110,6 @@
       "date": "2026-12-15",
       "title": "Conferência com a Binance de teste",
       "detail": "antes de operar, o robô compara as ordens abertas e os saldos com a corretora; se não bater, aciona o botão de emergência"
-    },
-    {
-      "date": "2026-12-15",
-      "title": "Ordens gravadas no banco de dados",
-      "detail": "cada ordem é salva antes de sair; ao religar, o robô confere as pendentes com a Binance de teste e nunca repete uma ordem"
     }
   ]
 }
