@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-15",
-  "headline": "A Fase 0 foi fechada: o contador validou as regras de imposto. O robô já fez as primeiras ordens na conta de teste. Para o treino rodar dia e noite, falta só decidir o custo do servidor.",
+  "headline": "A Fase 0 foi fechada e o treino vai rodar no seu PC, sem custo. Agora nada depende de você: sigo preparando o robô de treino na conta de teste.",
   "current": 4,
   "phases": [
     {
@@ -66,14 +66,7 @@
       "note": "antes do dinheiro real: chave só para negociar, com saque desligado (a Binance Brasil não tem subconta)"
     }
   ],
-  "waiting": [
-    {
-      "id": "F4.12",
-      "title": "Aprovar o custo de um servidor alugado (VPS)",
-      "why": "para o treino rodar dia e noite sem depender do seu PC",
-      "blocks": "Fase 4"
-    }
-  ],
+  "waiting": [],
   "next": [
     {
       "title": "Gatilhos automáticos do botão de emergência",
@@ -89,6 +82,11 @@
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-15",
+      "title": "Decidido onde o treino roda",
+      "detail": "as 2 primeiras semanas no seu PC, sem custo; servidor alugado (VPS) só antes do dinheiro real, perguntando de novo. Se o PC desligar e o robô voltar certo, a contagem continua"
+    },
     {
       "date": "2026-12-15",
       "title": "Regras de imposto validadas com o contador",
@@ -108,11 +106,6 @@
       "date": "2026-12-15",
       "title": "Alertas no Telegram funcionando",
       "detail": "o robô mandou a primeira mensagem de teste para o seu celular"
-    },
-    {
-      "date": "2026-12-13",
-      "title": "Botão de emergência (kill switch)",
-      "detail": "3 níveis (bloquear, cancelar, zerar o curto prazo), salvo no disco, volta ao normal só com reset manual; ensaio aprovado em 10 de 10 passos"
     }
   ]
 }
