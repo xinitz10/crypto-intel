@@ -80,6 +80,11 @@
   "recent": [
     {
       "date": "2026-12-15",
+      "title": "Aviso do teto de R$ 35 mil em vendas",
+      "detail": "o sistema soma as vendas do mês (robô + as suas, que você anota) e avisa no Telegram em 70% e 90% do teto da isenção; nunca bloqueia"
+    },
+    {
+      "date": "2026-12-15",
       "title": "Regras do treino claras e teste mais frequente",
       "detail": "o que é medido e o critério de aprovado ficaram escritos e aparecem no resumo diário; entrou T1, um exercitador que opera várias vezes por semana com dinheiro de mentira"
     },
@@ -97,11 +102,6 @@
       "date": "2026-12-15",
       "title": "PEPE ligado ao contrato futuro",
       "detail": "no mercado futuro (contratos que acompanham o preço da moeda) o PEPE se chama 1000PEPEUSDT, um pacote de 1.000 PEPE; agora o gravador de dados acha esse contrato sozinho"
-    },
-    {
-      "date": "2026-12-15",
-      "title": "Conferência de hora em hora no treino",
-      "detail": "a cada rodada o robô confere se as compras, vendas e posições registradas batem com o recálculo; se não bater, para sozinho (botão de emergência)"
     }
   ]
 }
