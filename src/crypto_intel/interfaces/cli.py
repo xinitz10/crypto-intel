@@ -145,6 +145,7 @@ from crypto_intel.intelligence.snapshot import (
 )
 from crypto_intel.interfaces import telegram
 from crypto_intel.interfaces.kill_cli import kill_app
+from crypto_intel.interfaces.paper_cli import paper_app
 from crypto_intel.interfaces.telegram import TelegramBot
 from crypto_intel.portfolio.sizing import SizingConfig, SizingError, size_signal
 from crypto_intel.reporting.daily import DISPLAY_TZ
@@ -195,6 +196,7 @@ app.add_typer(report_app, name="report")
 live_app = typer.Typer(help="Preços ao vivo (WebSocket público da Binance).")
 app.add_typer(live_app, name="live")
 app.add_typer(kill_app, name="kill")
+app.add_typer(paper_app, name="paper")
 testnet_app = typer.Typer(help="Conta de teste da Binance (testnet): dinheiro de mentira.")
 app.add_typer(testnet_app, name="testnet")
 telegram_app = typer.Typer(help="Alertas no Telegram (bot próprio).")

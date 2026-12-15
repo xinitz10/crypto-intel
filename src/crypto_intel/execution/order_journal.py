@@ -18,16 +18,18 @@ the password is never logged.
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime
 from typing import Any, Protocol, cast
 
 import psycopg
+from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from crypto_intel.execution.oms import ManagedOrder, OrderManager
 
-DDL = """
-CREATE TABLE IF NOT EXISTS orders (
+DDL = sql.SQL("""
+CREATE TABLE IF NOT EXISTS {orders} (
     client_order_id TEXT PRIMARY KEY,
     sleeve TEXT NOT NULL,
     instrument TEXT NOT NULL,
@@ -37,16 +39,17 @@ CREATE TABLE IF NOT EXISTS orders (
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL
 );
-CREATE TABLE IF NOT EXISTS order_events (
+CREATE TABLE IF NOT EXISTS {events} (
     id BIGSERIAL PRIMARY KEY,
-    client_order_id TEXT NOT NULL REFERENCES orders (client_order_id),
+    client_order_id TEXT NOT NULL REFERENCES {orders} (client_order_id),
     at TIMESTAMPTZ NOT NULL,
     event TEXT NOT NULL,
     status TEXT NOT NULL,
     filled_qty NUMERIC NOT NULL
 );
-CREATE INDEX IF NOT EXISTS order_events_order ON order_events (client_order_id, id);
-"""
+CREATE INDEX IF NOT EXISTS {index} ON {events} (client_order_id, id);
+""")
+_PREFIX = re.compile(r"^[a-z_]{0,16}$")
 
 
 class OrderJournal(Protocol):
@@ -60,15 +63,25 @@ class OrderJournal(Protocol):
 
 
 class PostgresOrderJournal:
-    def __init__(self, info: str) -> None:
+    """``prefix`` separates books: ``""`` for the testnet orders, ``"paper_"`` for the
+    simulated orders of the paper robot, so one never reconciles the other."""
+
+    def __init__(self, info: str, prefix: str = "") -> None:
+        if not _PREFIX.match(prefix):
+            raise ValueError(f"prefixo inválido: {prefix!r}")
         self._info = info
+        self._orders = sql.Identifier(f"{prefix}orders")
+        self._events = sql.Identifier(f"{prefix}order_events")
+        self._index = sql.Identifier(f"{prefix}order_events_order")
         self._ready = False
 
     def _connect(self) -> psycopg.Connection[tuple[object, ...]]:
         conn = psycopg.connect(self._info)
         if not self._ready:
             with conn.transaction():
-                conn.execute(DDL)
+                conn.execute(
+                    DDL.format(orders=self._orders, events=self._events, index=self._index)
+                )
             self._ready = True
         return conn
 
@@ -81,10 +94,12 @@ class PostgresOrderJournal:
         record = order.to_record()
         with self._connect() as conn, conn.transaction():
             conn.execute(
-                "INSERT INTO orders (client_order_id, sleeve, instrument, side, status, record,"
-                " created_at, updated_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)"
-                " ON CONFLICT (client_order_id) DO UPDATE SET status = EXCLUDED.status,"
-                " record = EXCLUDED.record, updated_at = EXCLUDED.updated_at",
+                sql.SQL(
+                    "INSERT INTO {} (client_order_id, sleeve, instrument, side, status, record,"
+                    " created_at, updated_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)"
+                    " ON CONFLICT (client_order_id) DO UPDATE SET status = EXCLUDED.status,"
+                    " record = EXCLUDED.record, updated_at = EXCLUDED.updated_at"
+                ).format(self._orders),
                 (
                     intent.client_order_id,
                     intent.sleeve.value,
@@ -97,22 +112,28 @@ class PostgresOrderJournal:
                 ),
             )
             conn.execute(
-                "INSERT INTO order_events (client_order_id, at, event, status, filled_qty)"
-                " VALUES (%s, %s, %s, %s, %s)",
+                sql.SQL(
+                    "INSERT INTO {} (client_order_id, at, event, status, filled_qty)"
+                    " VALUES (%s, %s, %s, %s, %s)"
+                ).format(self._events),
                 (intent.client_order_id, at, event, order.status.value, order.filled_qty),
             )
 
     def load(self) -> OrderManager:
         with self._connect() as conn:
-            rows = conn.execute("SELECT record FROM orders ORDER BY created_at").fetchall()
+            rows = conn.execute(
+                sql.SQL("SELECT record FROM {} ORDER BY created_at").format(self._orders)
+            ).fetchall()
         return OrderManager.from_records([_as_record(r[0]) for r in rows])
 
     def events(self, limit: int = 20) -> list[tuple[datetime, str, str, str, str]]:
         """Latest events, newest first: (at, client_order_id, event, status, filled_qty)."""
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT at, client_order_id, event, status, filled_qty FROM order_events"
-                " ORDER BY id DESC LIMIT %s",
+                sql.SQL(
+                    "SELECT at, client_order_id, event, status, filled_qty FROM {}"
+                    " ORDER BY id DESC LIMIT %s"
+                ).format(self._events),
                 (limit,),
             ).fetchall()
         return [(cast(datetime, r[0]), str(r[1]), str(r[2]), str(r[3]), str(r[4])) for r in rows]
