@@ -141,7 +141,9 @@ from crypto_intel.intelligence.snapshot import (
     snapshot_path,
     with_chain,
 )
+from crypto_intel.interfaces import telegram
 from crypto_intel.interfaces.kill_cli import kill_app
+from crypto_intel.interfaces.telegram import TelegramBot
 from crypto_intel.portfolio.sizing import SizingConfig, SizingError, size_signal
 from crypto_intel.reporting.daily import DISPLAY_TZ
 from crypto_intel.reporting.html_report import (
@@ -193,6 +195,8 @@ app.add_typer(live_app, name="live")
 app.add_typer(kill_app, name="kill")
 testnet_app = typer.Typer(help="Conta de teste da Binance (testnet): dinheiro de mentira.")
 app.add_typer(testnet_app, name="testnet")
+telegram_app = typer.Typer(help="Alertas no Telegram (bot próprio).")
+app.add_typer(telegram_app, name="telegram")
 
 DEFAULT_CONFIG = Path("configs/base.yaml")
 DEFAULT_UNIVERSE_CONFIG = Path("configs/universe.yaml")
@@ -3025,3 +3029,56 @@ def testnet_check() -> None:
         free = float(Decimal(b.get("free", "0")))
         typer.echo(f"  {b['asset']}: {pt(free, 8 if b['asset'] != 'USDT' else 2)} livre")
     typer.echo("Saque: o robô não tem nenhuma função de saque, e a testnet não permite saques.")
+
+
+def _telegram_bot() -> TelegramBot:
+    try:
+        return telegram.bot_from_env()
+    except telegram.TelegramNotConfiguredError as exc:
+        typer.echo(f"Bot do Telegram não configurado ({exc}).")
+        raise typer.Exit(code=1) from exc
+
+
+@telegram_app.command("setup")
+def telegram_setup(
+    chat_id: int = typer.Option(0, "--chat-id", help="Use este chat (quando houver mais de um)"),
+) -> None:
+    """Descobre o seu chat com o bot e guarda TELEGRAM_CHAT_ID no .env."""
+    bot = _telegram_bot()
+    if not chat_id:
+        try:
+            chats = [c for c in bot.recent_chats() if c.kind == "private"]
+        except telegram.TelegramError as exc:
+            typer.echo(str(exc))
+            raise typer.Exit(code=1) from exc
+        if not chats:
+            typer.echo(
+                "Nenhuma mensagem recente para o bot. Abra o seu bot no Telegram,"
+                ' mande um "oi" e rode este comando de novo.'
+            )
+            raise typer.Exit(code=1)
+        if len(chats) > 1:
+            typer.echo("Mais de uma pessoa escreveu para o bot. Escolha com --chat-id:")
+            for c in chats:
+                typer.echo(f"  {c.chat_id}  {c.name}")
+            raise typer.Exit(code=1)
+        chat_id = chats[0].chat_id
+        typer.echo(f"Chat encontrado: {chats[0].name} ({chat_id})")
+    if telegram.save_chat_id(chat_id):
+        typer.echo(f"TELEGRAM_CHAT_ID={chat_id} guardado no .env")
+    else:
+        typer.echo("O .env já tem TELEGRAM_CHAT_ID; não mudei nada.")
+
+
+@telegram_app.command("test")
+def telegram_test() -> None:
+    """Manda uma mensagem de teste para o seu Telegram."""
+    try:
+        telegram.send_alert(
+            "✅ Teste do robô crypto-intel: os alertas do Telegram estão funcionando."
+            " Nenhuma ordem foi enviada."
+        )
+    except (telegram.TelegramNotConfiguredError, telegram.TelegramError) as exc:
+        typer.echo(f"Não consegui mandar: {exc}")
+        raise typer.Exit(code=1) from exc
+    typer.echo("Mensagem de teste enviada. Confira no seu Telegram.")
