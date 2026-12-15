@@ -274,3 +274,15 @@ Itens adiados de fases anteriores; nenhum é exigido para pesquisar, mas todos a
 | Reavaliar ADR-0002 (engine própria vs. NautilusTrader) | ✅ (2026-12-10) | mantida a engine própria; Nautilus 2.0 ainda em RC; próxima revisão após 4 semanas de paper, com o desvio entre execução simulada e paper (ADR-0002 §9.5) |
 
 Situação em 2026-12-14: F1.12 concluído (gravação de 72 h aprovada) e chave da testnet funcionando. Os itens que faltam dependem do Fellipe: F0.21 (contador), F0.23 (subconta) e F4.12 (custo da VPS).
+
+
+
+## Fase 4 — Risco, portfólio e paper (em andamento)
+
+### Entrega 1 — motor de risco completo e botão de emergência (2026-12-13)
+| ID | Status | Evidência |
+|---|---|---|
+| F4.01 Motor de risco completo | ✅ (limites novos aprovados em 2026-12-14, DECISIONS_LOG #14) | `risk/engine.py`: checagens por ordem (dedo gordo, preço longe do livro, saldo, ordens por minuto, ordem repetida, mínimo/máximo da exchange), por operação (stop, risco máximo por operação, custo/risco, preço médio contra a posição), por estratégia (pausa manual, queda máxima, perdas seguidas com pausa), por subcarteira/portfólio (teto por ativo, exposição total sem alavancagem, perda do dia, queda total) e contraparte (saúde da exchange, depeg do USDT). Modo `strict` para paper/live: dado de risco faltando = veto. Reduzir posição é sempre aprovado. Cobertura de `risk/`: 99–100%. Hypothesis: nenhum aumento aprovado quebra um limite; reduções sempre aprovadas; nível do botão = máximo desde o último reset |
+| F4.02 Kill switch em níveis | ✅ (Telegram atrás de interface até F4.08) | `risk/kill_switch.py` (níveis bloquear/cancelar/zerar, salvo no disco, reset só manual, falha fechada), `execution/kill_executor.py` (cancela ordens e pede para zerar o curto prazo pelo caminho normal), `interfaces/telegram_commands.py` (comandos com PIN em hash scrypt, bloqueio após 3 erros), `ci kill status/acionar/reset/pin/drill`. **Drill** documentado com logs em `docs/runbooks/kill_switch.md`: 10 de 10 passos OK |
+
+Limitações conhecidas: os gatilhos automáticos (dado atrasado, erros repetidos, divergência, slippage, relógio) são a F4.03; o bot de verdade do Telegram é a F4.08 (falta o token); o motor completo ainda não está ligado ao backtest com todos os dados (o backtest continua no modo simples, que pula as checagens sem dado); limite de capital por exchange e saque periódico de lucros ficam para o monitor de contraparte (F5.04).

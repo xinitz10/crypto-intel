@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-14",
-  "headline": "A gravação de 3 dias foi aprovada e a chave da conta de teste da Binance (testnet) já funciona. Agora começa o botão de emergência; para o treino sem dinheiro de verdade faltam o contador, a subconta e o custo do servidor.",
+  "headline": "O controle de risco completo e o botão de emergência estão prontos e passaram no ensaio (10 de 10); a gravação de 3 dias foi aprovada e a conta de teste da Binance já funciona. Para o treino faltam o contador, a subconta e o custo do servidor.",
   "current": 4,
   "phases": [
     {
@@ -38,7 +38,7 @@
       "name": "Treino sem dinheiro",
       "plain": "controle de risco e o robô operando com dinheiro de mentira (paper), 24 horas por dia",
       "state": "current",
-      "note": "esperando o portão de entrada"
+      "note": "controle de risco e botão de emergência prontos; faltam itens seus para o treino"
     },
     {
       "n": 5,
@@ -94,12 +94,12 @@
   ],
   "next": [
     {
-      "title": "Botão de emergência (kill switch)",
-      "detail": "para tudo na hora, pelo computador ou pelo Telegram"
+      "title": "Gatilhos automáticos do botão de emergência",
+      "detail": "parar sozinho se os dados atrasarem, a Binance der erros seguidos ou o relógio desacertar"
     },
     {
-      "title": "Motor de risco completo",
-      "detail": "limites por ordem, por estratégia e no total, com poder de veto"
+      "title": "Registro de ordens salvo no banco de dados",
+      "detail": "se o robô cair no meio de uma ordem, volta sem repetir a ordem"
     },
     {
       "title": "Alertas no Telegram",
@@ -116,6 +116,16 @@
   ],
   "recent": [
     {
+      "date": "2026-12-13",
+      "title": "Botão de emergência (kill switch)",
+      "detail": "3 níveis (bloquear, cancelar, zerar o curto prazo), salvo no disco, volta ao normal só com reset manual; ensaio aprovado em 10 de 10 passos"
+    },
+    {
+      "date": "2026-12-13",
+      "title": "Controle de risco completo",
+      "detail": "limites por ordem, por operação, por estratégia, no total e contra problemas da Binance ou do USDT; limites aprovados por você em 14/12"
+    },
+    {
       "date": "2026-12-14",
       "title": "Chave da conta de teste da Binance funcionando",
       "detail": "o robô conectou na testnet (Binance de mentira) e leu o saldo de teste: 10.000 USDT; nenhuma ordem enviada"
@@ -129,16 +139,6 @@
       "date": "2026-12-11",
       "title": "Gravação interrompida pelo Windows Update",
       "detail": "33 de 72 horas gravadas; dados completos entre 99,3% e 100%, dentro da tolerância de 1%"
-    },
-    {
-      "date": "2026-12-10",
-      "title": "Gravação de 72 horas ligada",
-      "detail": "livro de ofertas e dados de futuros a cada minuto, mais velas de 1 minuto; termina em 12/12 às 23:29"
-    },
-    {
-      "date": "2026-12-10",
-      "title": "Gravador do livro de ofertas e dos futuros",
-      "detail": "teste de 10 minutos no seu PC: 100% sem falhas"
     }
   ]
 }

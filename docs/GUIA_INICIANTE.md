@@ -318,6 +318,13 @@ Mostra as taxas em uso, um exemplo de custo/risco e compara o custo estimado com
 | Lacuna (gap) | Período em que falta candle, por exemplo quando a exchange parou. |
 | Funding | Taxa paga periodicamente (a cada 8h no BTC) entre quem está comprado e quem está vendido nos contratos perpétuos. Funding alto e positivo indica muita gente apostando na alta com alavancagem. |
 | Open interest (OI) | Total de contratos futuros em aberto. OI subindo rápido indica mais alavancagem no mercado. |
+| Kill switch (botão de emergência) | Comando que para o robô na hora, em níveis: bloquear ordens novas, cancelar as abertas, vender o curto prazo. Só volta ao normal com reset manual. Ver `docs/runbooks/kill_switch.md`. |
+| Drill | Ensaio com situação inventada para provar que um mecanismo de emergência funciona, como um simulado de incêndio. |
+| Veto | Quando o controle de risco recusa uma ordem. Ele sempre diz o motivo. |
+| Dedo gordo (fat-finger) | Ordem grande demais por erro (de digitação ou de programa). O controle de risco recusa em vez de diminuir, porque é sinal de defeito. |
+| Depeg | Quando uma stablecoin (como o USDT) deixa de valer 1 dólar. |
+| Preço médio contra a posição | Comprar mais de um ativo que está caindo para "baixar o preço médio". Proibido, exceto no DCA de longo prazo, que é feito para isso. |
+| PIN | Senha só de números. O robô guarda só um código derivado dele (hash), nunca o PIN em si. |
 | Universo | A lista de ativos que o sistema pode negociar num certo mês (até 15). É refeita todo dia 1º, usando só dados que já existiam naquele momento. |
 | Volume diário mediano (ADV) | Quanto dinheiro (em USDT) o ativo negocia num dia típico. Usamos a mediana dos últimos 30 dias, que ignora dias de pico isolados. Ativo com pouco volume custa mais caro para comprar e vender. |
 | Troca de nome (migração) | Quando um token vira outro, como MATIC→POL. O sistema junta o histórico dos dois para a "idade" do ativo não recomeçar do zero. Cada troca é conferida com os preços: o novo abre exatamente onde o antigo fechou. |

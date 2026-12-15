@@ -20,6 +20,19 @@ capital:
   custo_maximo_por_trade_em_R: 0.20
   maximo_por_ativo_na_subcarteira: 0.20   # DECISIONS_LOG #13: 20% em qualquer ativo
 
+# F4.01: limites do motor de risco completo (SPEC §11). Aprovados pelo Fellipe em
+# 2026-12-14 (DECISIONS_LOG #14). Mudanças exigem nova aprovação registrada.
+risco:
+  ordem_valor_maximo_fracao_subcarteira: 0.25   # "dedo gordo": ordem acima de 25% da subcarteira -> rejeita
+  ordem_desvio_maximo_preco: 0.02               # preço a mais de 2% do meio do livro -> rejeita
+  ordens_maximas_por_minuto: 10
+  estrategias_com_preco_medio: [L2]             # só o DCA de longo prazo pode comprar abaixo da entrada
+  estrategia_alocacao_maxima: 1.0               # fração da subcarteira (hoje 1 estratégia por subcarteira)
+  estrategia_drawdown_maximo: 0.10              # estratégia caiu 10% desde o pico -> pausa até revisão
+  estrategia_perdas_consecutivas: 5             # 5 perdas seguidas -> pausa temporária
+  estrategia_pausa_horas: 24
+  depeg_maximo_stablecoin: 0.02                 # USDT longe de 1 dólar em mais de 2% -> sem risco novo
+
 mercado:
   exchanges_para_operar: [binance]
   instrumentos: [spot]
