@@ -3082,3 +3082,60 @@ def telegram_test() -> None:
         typer.echo(f"Não consegui mandar: {exc}")
         raise typer.Exit(code=1) from exc
     typer.echo("Mensagem de teste enviada. Confira no seu Telegram.")
+
+
+@testnet_app.command("ordem-teste")
+def testnet_order_test(
+    valor: float = typer.Option(
+        20, "--valor", min=5, max=100, help="Valor da compra em USDT de teste"
+    ),
+) -> None:
+    """Compra e vende um pouco de BTC na testnet, passando pelo risco e pelo botão de emergência."""
+    from crypto_intel.interfaces.kill_cli import state_dir  # noqa: PLC0415
+    from crypto_intel.interfaces.testnet_demo import TestnetDemo  # noqa: PLC0415
+    from crypto_intel.risk.engine import RiskEngine, RiskLimits  # noqa: PLC0415
+    from crypto_intel.risk.kill_switch import KillSwitch  # noqa: PLC0415
+
+    _setup("testnet_order_test", "BTCUSDT")
+    try:
+        credentials = load_credentials()
+    except BinanceTestnetNotConfiguredError as exc:
+        typer.echo(f"Chave da testnet não configurada ({exc}). Rode antes: ci testnet check")
+        raise typer.Exit(code=1) from exc
+    clock = SystemClock()
+    engine = RiskEngine(
+        RiskLimits.from_project(load_config(DEFAULT_CONFIG)),
+        CostModel(load_fee_schedule(DEFAULT_FEES)),
+        strict=True,
+    )
+    demo = TestnetDemo(
+        BinanceTestnetClient(credentials, clock),
+        BinanceMarketClient(base_url="https://testnet.binance.vision"),
+        KillSwitch(state_dir(), clock),
+        engine,
+        clock,
+        data_dir() / "testnet" / "orders.json",
+    )
+    typer.echo("Testnet: dinheiro de mentira. Nenhuma ordem vai para a Binance de verdade.")
+    try:
+        report = demo.run(Decimal(str(valor)))
+    except Exception as exc:
+        typer.echo(f"PARADO: {exc}")
+        raise typer.Exit(code=1) from exc
+    for i, step in enumerate(report.steps, 1):
+        typer.echo(f"{i}. {'ok ' if step.ok else 'NÃO'} {step.title}: {step.detail}")
+    if report.fees:
+        fees = ", ".join(f"{v} {k}" for k, v in report.fees.items())
+        typer.echo(f"Taxas pagas (de mentira): {fees}")
+    typer.echo(f"Registro das ordens: {data_dir() / 'testnet' / 'orders.json'}")
+    summary = "concluído" if report.ok else "parou antes do fim"
+    typer.echo(f"Resultado: {summary}.")
+    try:
+        telegram.send_alert(
+            f"Testnet (dinheiro de mentira): teste de ordens {summary}."
+            f" Comprado {report.bought} BTC, vendido {report.sold} BTC."
+        )
+    except (telegram.TelegramNotConfiguredError, telegram.TelegramError) as exc:
+        typer.echo(f"(Aviso no Telegram não enviado: {exc})")
+    if not report.ok:
+        raise typer.Exit(code=1)

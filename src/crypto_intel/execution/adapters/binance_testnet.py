@@ -34,6 +34,16 @@ SECRET_ENV = "BINANCE_TESTNET_API_SECRET"  # noqa: S105 (variable name, not a se
 RECV_WINDOW_MS = 5000
 
 
+class BinanceApiError(httpx.HTTPStatusError):
+    """The exchange answered with an error; ``code`` is Binance's error code, if any."""
+
+    def __init__(
+        self, message: str, *, request: httpx.Request, response: httpx.Response, code: int | None
+    ) -> None:
+        super().__init__(message, request=request, response=response)
+        self.code = code
+
+
 class BinanceTestnetNotConfiguredError(RuntimeError):
     """The testnet key or secret is missing from the environment / ``.env``."""
 
@@ -96,26 +106,57 @@ class BinanceTestnetClient:
         self._client = client or httpx.Client(timeout=30.0)
         self._base_url = base_url.rstrip("/")
 
-    def _signed_get(self, path: str, params: dict[str, str]) -> Any:
+    def _signed(self, method: str, path: str, params: dict[str, str]) -> Any:
         stamp = int(self._clock.now().timestamp() * 1000)
         query = urlencode({**params, "recvWindow": RECV_WINDOW_MS, "timestamp": stamp})
         query += f"&signature={sign(query, self._credentials.secret)}"
-        response = self._client.get(
+        response = self._client.request(
+            method,
             f"{self._base_url}{path}?{query}",
             headers={"X-MBX-APIKEY": self._credentials.api_key},
         )
         if response.status_code >= httpx.codes.BAD_REQUEST:
+            code: int | None = None
             try:
                 body = response.json()
+                code = int(body.get("code")) if body.get("code") is not None else None
                 detail = f"{body.get('code')}: {body.get('msg')}"
-            except ValueError:
+            except (ValueError, TypeError):
                 detail = response.text[:200]
-            raise httpx.HTTPStatusError(
+            raise BinanceApiError(
                 f"testnet HTTP {response.status_code} ({detail})",
                 request=response.request,
                 response=response,
+                code=code,
             )
         return response.json()
+
+    def _signed_get(self, path: str, params: dict[str, str]) -> Any:
+        return self._signed("GET", path, params)
+
+    def new_order(self, params: dict[str, str]) -> dict[str, Any]:
+        """POST /api/v3/order (weight 1); MARKET and LIMIT answer with FULL by default."""
+        body: dict[str, Any] = self._signed("POST", "/api/v3/order", params)
+        return body
+
+    def cancel_order(self, symbol: str, client_order_id: str) -> dict[str, Any]:
+        """DELETE /api/v3/order by our id (weight 1)."""
+        params = {"symbol": symbol, "origClientOrderId": client_order_id}
+        body: dict[str, Any] = self._signed("DELETE", "/api/v3/order", params)
+        return body
+
+    def query_order(self, symbol: str, client_order_id: str) -> dict[str, Any]:
+        """GET /api/v3/order by our id (weight 4): the order as the exchange sees it."""
+        params = {"symbol": symbol, "origClientOrderId": client_order_id}
+        body: dict[str, Any] = self._signed("GET", "/api/v3/order", params)
+        return body
+
+    def my_trades(self, symbol: str, order_id: int) -> list[dict[str, Any]]:
+        """GET /api/v3/myTrades for one order (weight 5): fills with fee and trade id."""
+        body: list[dict[str, Any]] = self._signed(
+            "GET", "/api/v3/myTrades", {"symbol": symbol, "orderId": str(order_id)}
+        )
+        return body
 
     def account(self) -> dict[str, Any]:
         """Account info with only the non-zero balances (weight 20)."""
