@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-15",
-  "headline": "O controle de risco completo e o botão de emergência estão prontos e passaram no ensaio (10 de 10); a gravação de 3 dias foi aprovada e a conta de teste da Binance e os alertas no Telegram já funcionam. Para o treino faltam o contador, a subconta e o custo do servidor.",
+  "headline": "O controle de risco completo e o botão de emergência estão prontos e passaram no ensaio (10 de 10); a gravação de 3 dias foi aprovada e a conta de teste da Binance e os alertas no Telegram já funcionam. Para o treino faltam o contador e o custo do servidor.",
   "current": 4,
   "phases": [
     {
@@ -10,7 +10,7 @@
       "name": "Fundação",
       "plain": "a base do projeto: organização, testes automáticos e regras",
       "state": "open",
-      "note": "pronta, mas 2 itens seus seguram o fechamento"
+      "note": "pronta; falta só a conversa com o contador"
     },
     {
       "n": 1,
@@ -62,7 +62,8 @@
       "n": 8,
       "name": "Dinheiro real",
       "plain": "segurança reforçada e piloto com 5 a 10% do capital, com sua aprovação",
-      "state": "todo"
+      "state": "todo",
+      "note": "antes do dinheiro real: chave só para negociar, com saque desligado (a Binance Brasil não tem subconta)"
     }
   ],
   "waiting": [
@@ -70,12 +71,6 @@
       "id": "F0.21",
       "title": "Conversar com o contador",
       "why": "validar as regras de imposto escritas em docs/COMPLIANCE.md",
-      "blocks": "Fase 0 e Fase 4"
-    },
-    {
-      "id": "F0.23",
-      "title": "Criar a subconta na Binance",
-      "why": "separar o dinheiro do robô das suas posições pessoais",
       "blocks": "Fase 0 e Fase 4"
     },
     {
