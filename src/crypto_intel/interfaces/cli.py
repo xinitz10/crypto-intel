@@ -4011,6 +4011,9 @@ def monitor_usdt() -> None:
     now = clock.now()
     report = assess_peg(quotes_from(prices, mid, now), now, limit)
     typer.echo(f"USDT em dólar, {now:%Y-%m-%d %H:%M} UTC (limite: {pt(float(limit * 100), 1)}%)")
+    for q in report.stale:
+        problems.append(f"{q.source}: cotação velha ({q.as_of:%Y-%m-%d %H:%M} UTC), ignorada")
+    fresh = len(report.quotes) - len(report.stale)
     for q in report.quotes:
         old = " (velho, ignorado)" if q in report.stale else ""
         typer.echo(f"  {q.source}: US$ {q.usd:.4f}{old}")
@@ -4046,6 +4049,9 @@ def monitor_usdt() -> None:
             + "\n"
         )
     typer.echo(f"Registro: {log}")
-    typer.echo(DEFILLAMA_ATTRIBUTION)
+    typer.echo("Fontes: DefiLlama (coins.llama.fi), dados abertos; Binance (USDCUSDT)")
     if report.blocks_new_risk:
         raise typer.Exit(code=2)
+    if fresh < 2:
+        typer.echo("Só uma estimativa valeu: resultado menos confiável (código de saída 1).")
+        raise typer.Exit(code=1)

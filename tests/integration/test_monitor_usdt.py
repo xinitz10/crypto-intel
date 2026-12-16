@@ -75,7 +75,8 @@ def test_no_source_fails_closed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     assert record["level"] == "UNKNOWN" and len(record["problems"]) == 2
 
 
-def test_one_source_is_enough(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_one_source_is_usable_but_flagged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     code, out = run(tmp_path, monkeypatch, FakeLlama(0.988), FakeBinance(None))
-    assert code == 0, out
+    assert code == 1, out  # usable, but flagged: only one estimate
     assert "Situação: atenção" in out and "AVISO: Binance" in out
+    assert "Só uma estimativa valeu" in out
