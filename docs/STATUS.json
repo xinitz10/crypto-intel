@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-16",
-  "headline": "O treino sem dinheiro segue no seu PC (dia 2 de 14, nenhuma falha). Em paralelo, testamos estratégias novas com preços antigos: M2 e C2 não passaram; a próxima ideia vem a seguir.",
+  "headline": "O treino sem dinheiro segue no seu PC (dia 2 de 14, nenhuma falha). Das estratégias novas testadas, a M4 foi a melhor, mas ainda não provou que o resultado não é sorte; fica em observação.",
   "current": 4,
   "phases": [
     {
@@ -51,7 +51,7 @@
       "name": "Estratégias",
       "plain": "testar uma a uma e manter só as que passam nos critérios",
       "state": "todo",
-      "note": "começou em 16/12: M2 e C2 reprovadas; M4 programada, falta o teste com preços reais no seu PC"
+      "note": "começou em 16/12: M2 e C2 reprovadas; M4 quase passou (6 de 7 critérios) e fica em observação"
     },
     {
       "n": 7,
@@ -74,8 +74,8 @@
       "detail": "uma rodada por hora com M1 e C1 (nenhuma aprovada para dinheiro real) e T1, um exercitador que opera várias vezes por semana para testar as ordens. Aprovado com 14 dias completos (29/12 07:00) e nenhuma falha grave"
     },
     {
-      "title": "Testar a M4 com preços reais",
-      "detail": "rodar no seu PC a simulação de 2023 a 2026 e os testes estatísticos, usando o funding já baixado. Só simulação, sem dinheiro"
+      "title": "Procurar uma estratégia que passe nos testes",
+      "detail": "Fase 6: M2 e C2 reprovadas; M4 em observação (regra congelada, reteste só com preços novos). Próximo: outra ideia, com regras escritas antes do teste"
     },
     {
       "title": "Relatório final do treino",
@@ -83,6 +83,11 @@
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-16",
+      "title": "M4 testada: quase passou",
+      "detail": "com preços de 2023 a 2026 a M4 rendeu 2,9% ao ano com queda máxima de só 3,6% e passou em 6 dos 7 critérios, mas não no teste que mede se o resultado pode ser sorte. Fica em observação, sem mudar a regra"
+    },
     {
       "date": "2026-12-16",
       "title": "Ficha e código da estratégia M4",
@@ -102,11 +107,6 @@
       "date": "2026-12-16",
       "title": "M2 testada: não passou",
       "detail": "com preços de 2023 a 2026 a M2 rendeu 1,9% ao ano e o resultado parece sorte pelos testes estatísticos; fica reprovada. O teste também achou e corrigiu um defeito no simulador"
-    },
-    {
-      "date": "2026-12-16",
-      "title": "Ficha e código da estratégia M2",
-      "detail": "M2 compra as 3 moedas mais fortes da semana entre as mais negociadas e fica em caixa quando o BTC está em queda. Ficha aprovada por você; o teste com preços reais vem em seguida"
     }
   ]
 }
