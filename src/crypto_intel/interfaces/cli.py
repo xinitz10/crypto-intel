@@ -37,6 +37,7 @@ from crypto_intel.backtest.leakage import (
     check_no_lookahead,
     spread_cutoffs,
 )
+from crypto_intel.backtest.macro import StoredMacro
 from crypto_intel.backtest.migrations import migrations_for
 from crypto_intel.backtest.positioning import StoredPositioning
 from crypto_intel.backtest.screening import ScreenResult, m1_parity, screen_m1, screen_matrix
@@ -197,6 +198,7 @@ from crypto_intel.strategies.medium.m1_trend import M1Params, M1Trend
 from crypto_intel.strategies.medium.m2_momentum import M2Momentum, M2Params, UniverseMonth
 from crypto_intel.strategies.medium.m3_relative import M3Params, M3Relative
 from crypto_intel.strategies.medium.m4_squeeze import M4Params, M4Squeeze
+from crypto_intel.strategies.medium.m5_liquidity import M5Liquidity, M5Params
 from crypto_intel.strategies.short.c1_breakout import C1Breakout, C1Params
 from crypto_intel.strategies.short.c2_reversion import C2Params, C2Reversion
 
@@ -1588,6 +1590,13 @@ STRATEGIES: dict[str, _StrategyInfo] = {
         "M3 moeda barata contra o BTC",
         "docs/strategy_cards/M3_relative.md",
     ),
+    # stablecoins and MVRV are read from ci data stablecoins / ci data blockchain
+    "m5": _StrategyInfo(
+        lambda: M5Liquidity(macro=_stored_macro()),
+        BarInterval.D1,
+        "M5 tendência com dinheiro novo",
+        "docs/strategy_cards/M5_liquidity.md",
+    ),
 }
 # strategies whose coins come from the point-in-time universe of each month
 UNIVERSE_STRATEGIES = ("m2", "c2", "m4", "m3")
@@ -1617,6 +1626,16 @@ def _m2_universe(t0: datetime, t1: datetime) -> tuple[list[UniverseMonth], list[
     for m in months:
         insts |= m.instruments
     return months, sorted(insts)
+
+
+def _stored_macro() -> StoredMacro:
+    """Stablecoins and MVRV for M5, or exit when they were never downloaded."""
+    macro = StoredMacro()
+    if not macro.has_data:
+        typer.echo("ERRO: faltam os dados de stablecoins ou da blockchain.")
+        typer.echo("Rode antes: ci data stablecoins e ci data blockchain")
+        raise typer.Exit(code=1)
+    return macro
 
 
 _MIGRATION_WARNED: set[str] = set()
@@ -1820,7 +1839,7 @@ def backtest_strategy(  # noqa: PLR0915 - one linear report, m2/c2 add their uni
     name: str = typer.Option(
         "m1",
         "--strategy",
-        help="Estratégia: m1, c1, m2, c2, m4 ou m3 (as quatro últimas usam o universo do mês)",
+        help="Estratégia: m1, c1, m2, c2, m4, m3 ou m5 (m2, c2, m4 e m3 usam o universo do mês)",
     ),
     symbols: str = typer.Option("BTCUSDT,ETHUSDT", help="Pares separados por vírgula"),
     start: str = typer.Option("2023-01", help="Primeiro mês, formato AAAA-MM"),
@@ -1935,7 +1954,7 @@ def backtest_strategy(  # noqa: PLR0915 - one linear report, m2/c2 add their uni
         except (MissingDataError, ValueError):
             basket = f"{'Cesta igual do universo (sem custos)':<38} sem dados (velas de 1d)"
         typer.echo(basket)
-    reference = {"c2": "c1", "m4": "m1"}.get(name)
+    reference = {"c2": "c1", "m4": "m1", "m5": "m1"}.get(name)
     if reference is not None:
         typer.echo(_reference_row(reference, rules, costs, Decimal(capital), t0, t1, risk))
     if name == "m3":
@@ -2883,6 +2902,57 @@ def _validate_m3(_insts: list[str], t0: datetime, t1: datetime) -> _Validation:
     )
 
 
+# M5 grid: three points of the card's ranges for the trend average, the stablecoin window
+# and the MVRV entry cap (strategy card M5, v1).
+M5_TREND = (30, 50, 100)
+M5_STABLE_DAYS = (14, 30, 60)
+M5_ENTRY_PCT = (70.0, 80.0, 90.0)
+
+
+def _m5_grid() -> list[M5Params]:
+    return [
+        M5Params(trend_window=w, stable_days=d, entry_pct=q)
+        for w in M5_TREND
+        for d in M5_STABLE_DAYS
+        for q in M5_ENTRY_PCT
+    ]
+
+
+def _m5_label(p: M5Params) -> str:
+    return (
+        f"média {p.trend_window} dias, stablecoins em {p.stable_days} dias,"
+        f" MVRV até o percentil {pt(p.entry_pct, 0)}"
+    )
+
+
+def _validate_m5(insts: list[str], t0: datetime, t1: datetime) -> _Validation:
+    macro = _stored_macro()
+    grid = _m5_grid()
+    days = [
+        daily_points(_engine_run(M5Liquidity(macro=macro, params=g), insts, BarInterval.D1, t0, t1))
+        for g in grid
+    ]
+    default = grid.index(M5Params())
+    columns = [period_returns(d) for d in days]
+    return _Validation(
+        label="M5",
+        strategy_id="m5-liquidity",
+        grid_text=(
+            f"{len(grid)} variações (média {'/'.join(map(str, M5_TREND))} dias, stablecoins em"
+            f" {'/'.join(map(str, M5_STABLE_DAYS))} dias, MVRV até o percentil"
+            f" {'/'.join(pt(q, 0) for q in M5_ENTRY_PCT)}; cada uma rodada no simulador completo)"
+        ),
+        default_text=f"({_m5_label(M5Params())})",
+        picks=[_m5_label(g) for g in grid],
+        rets=columns[default],
+        times=[p.time for p in days[default][1:]],
+        matrix=[list(r) for r in zip(*columns, strict=True)],
+        default=default,
+        first_day=days[default][0].time - timedelta(seconds=1),
+        last_day=days[default][-1].time - timedelta(seconds=1),
+    )
+
+
 _VALIDATORS: dict[str, Callable[[list[str], datetime, datetime], _Validation]] = {
     "m1": _validate_m1,
     "c1": _validate_c1,
@@ -2890,6 +2960,7 @@ _VALIDATORS: dict[str, Callable[[list[str], datetime, datetime], _Validation]] =
     "c2": _validate_c2,
     "m4": _validate_m4,
     "m3": _validate_m3,
+    "m5": _validate_m5,
 }
 _GRID_SIZES: dict[str, Callable[[], int]] = {
     "c1": lambda: len(_c1_grid()),
@@ -2897,6 +2968,7 @@ _GRID_SIZES: dict[str, Callable[[], int]] = {
     "c2": lambda: len(_c2_grid()),
     "m4": lambda: len(_m4_grid()),
     "m3": lambda: len(_m3_grid()),
+    "m5": lambda: len(_m5_grid()),
 }
 
 
