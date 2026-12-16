@@ -40,3 +40,6 @@ def test_hole_in_stored_candles_is_reported_once(
     assert out.count("AVISO") == 1
     assert "ETHUSDT tem 3 vela(s) de 1d faltando" in out
     assert "ci data download ETHUSDT --interval 1d" in out
+    first = START + timedelta(days=5)
+    last = START + timedelta(days=7)
+    assert f"de {first:%Y-%m-%d} a {last:%Y-%m-%d}, inclusive" in out
