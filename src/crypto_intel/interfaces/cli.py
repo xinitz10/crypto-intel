@@ -2582,17 +2582,22 @@ def _ann(sr: float) -> str:
     return pt(sr * math.sqrt(365))
 
 
-def _registry_sharpes(name: str) -> tuple[int, int, list[float]]:
-    """Trials of this strategy, trials of the whole project (every idea ever tried, the
-    rule chosen on 16/12: luck tests count all attempts together) and this strategy's
-    recorded Sharpes."""
+def _registry_sharpes(name: str) -> tuple[dict[str, int], list[float]]:
+    """Recorded trials of every strategy (rule of 16/12: luck tests count all attempts of
+    the project together) and this strategy's recorded Sharpes."""
     entries = verify_registry(data_dir() / "research")
-    counts = trial_counts(entries)
     values = [registry_metric(e, "sharpe") for e in entries if e["strategy"] == name]
-    return (
-        counts.get(name, 0),
-        sum(counts.values()),
-        [v / math.sqrt(365) for v in values if v is not None],
+    return trial_counts(entries), [v / math.sqrt(365) for v in values if v is not None]
+
+
+def _other_trials(name: str, counts: dict[str, int]) -> int:
+    """Trials of every other idea: what the registry recorded or, when larger, the size of
+    the grid its validation ran (those variations were tried too)."""
+    grids = {sid: size() for sid, size in _VALIDATED_GRIDS.items()}
+    return sum(
+        max(counts.get(sid, 0), grids.get(sid, 0))
+        for sid in set(counts) | set(grids)
+        if sid != name
     )
 
 
@@ -2694,10 +2699,10 @@ def _dsr_lines(v: _Validation) -> tuple[list[str], bool]:
     rets = v.rets
     grid_sharpes = [moments([row[j] for row in v.matrix])[0] for j in range(len(v.picks))]
     sr, skew, kurt = moments(rets)
-    recorded, project_total, past = _registry_sharpes(v.strategy_id)
-    own = max(recorded, len(grid_sharpes), 1)
-    # every other idea's recorded trials plus this one's (its grid counts in full)
-    trials = project_total - recorded + own
+    counts, past = _registry_sharpes(v.strategy_id)
+    own = max(counts.get(v.strategy_id, 0), len(grid_sharpes), 1)
+    others = _other_trials(v.strategy_id, counts)
+    trials = own + others
     pool = past if len(past) >= 2 else grid_sharpes
     mean = sum(pool) / len(pool)
     variance = sum((x - mean) ** 2 for x in pool) / (len(pool) - 1)
@@ -2711,7 +2716,7 @@ def _dsr_lines(v: _Validation) -> tuple[list[str], bool]:
         f"   Sharpe da {v.label} no simulador: {_ann(sr)} ao ano, em {len(rets)} dias",
         f"   Chance de o Sharpe verdadeiro ser maior que zero, sem correção: {pt(psr * 100, 1)}%",
         f"   Tentativas consideradas: {trials}, todas as ideias do projeto somadas (desta"
-        f" estratégia: {own}; outras ideias do registro: {project_total - recorded}),"
+        f" estratégia: {own}; outras ideias, com as variações das validações: {others}),"
         " para não ser otimista",
         f"   Corrigindo pelas tentativas: {pt(dsr * 100, 1)}% -> {verdict}",
     ], dsr >= 0.95
@@ -2964,6 +2969,17 @@ _VALIDATORS: dict[str, Callable[[list[str], datetime, datetime], _Validation]] =
     "m3": _validate_m3,
     "m5": _validate_m5,
 }
+# strategy id -> size of the grid its validation runs (counted as trials of the project)
+_VALIDATED_GRIDS: dict[str, Callable[[], int]] = {
+    "m1-trend": lambda: len(_m1_grid()),
+    "c1-breakout": lambda: len(_c1_grid()),
+    "m2-momentum": lambda: len(_m2_grid()),
+    "c2-reversion": lambda: len(_c2_grid()),
+    "m4-squeeze": lambda: len(_m4_grid()),
+    "m3-relative": lambda: len(_m3_grid()),
+    "m5-liquidity": lambda: len(_m5_grid()),
+}
+
 _GRID_SIZES: dict[str, Callable[[], int]] = {
     "c1": lambda: len(_c1_grid()),
     "m2": lambda: len(_m2_grid()),
