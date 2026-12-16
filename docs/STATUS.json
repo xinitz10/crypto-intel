@@ -51,7 +51,7 @@
       "name": "Estratégias",
       "plain": "testar uma a uma e manter só as que passam nos critérios",
       "state": "todo",
-      "note": "começou em 16/12, em paralelo ao treino: ficha da M2 esperando seu ok"
+      "note": "começou em 16/12, em paralelo ao treino: ficha da M2 aprovada, teste com preços reais a seguir"
     },
     {
       "n": 7,
@@ -67,12 +67,7 @@
       "note": "antes do dinheiro real: chave só para negociar, com saque desligado (a Binance Brasil não tem subconta)"
     }
   ],
-  "waiting": [
-    {
-      "title": "Aprovar a ficha da estratégia M2",
-      "detail": "M2 compra as 3 moedas mais fortes da semana entre as mais negociadas e fica em caixa quando o BTC está em queda. A ficha (regras escritas antes do teste) precisa do seu ok antes de testar com preços reais"
-    }
-  ],
+  "waiting": [],
   "next": [
     {
       "title": "Acompanhar os 14 dias do treino",
@@ -93,6 +88,11 @@
   ],
   "recent": [
     {
+      "date": "2026-12-16",
+      "title": "Ficha e código da estratégia M2",
+      "detail": "M2 compra as 3 moedas mais fortes da semana entre as mais negociadas e fica em caixa quando o BTC está em queda. Ficha aprovada por você; o teste com preços reais vem em seguida"
+    },
+    {
       "date": "2026-12-15",
       "title": "Roteiro para o dinheiro real",
       "detail": "lista do que falta antes do real e passo a passo do servidor alugado, sem gastar nada. O ponto principal: ainda falta uma estratégia aprovada nos testes com preços antigos"
@@ -110,11 +110,6 @@
     {
       "title": "Aviso do teto de R$ 35 mil em vendas",
       "detail": "o sistema soma as vendas do mês (robô + as suas, que você anota) e avisa no Telegram em 70% e 90% do teto da isenção; nunca bloqueia"
-    },
-    {
-      "date": "2026-12-15",
-      "title": "Regras do treino claras e teste mais frequente",
-      "detail": "o que é medido e o critério de aprovado ficaram escritos e aparecem no resumo diário; entrou T1, um exercitador que opera várias vezes por semana com dinheiro de mentira"
     }
   ]
 }

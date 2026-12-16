@@ -2,7 +2,7 @@
 
 - **Sleeve:** médio prazo
 - **Versão:** 1 (2026-12-16)
-- **Situação:** card escrito, **aguardando aprovação do Fellipe** (F6.x.1). Nenhum teste com dados reais foi rodado.
+- **Situação:** ficha aprovada pelo Fellipe em 2026-12-16 (cartão). Em pesquisa (backtest). Não aprovada para paper.
 - **Escrito antes do primeiro teste** (SPEC §10.2 item 1). Qualquer mudança de regra ou parâmetro depois do teste vira versão 2 e conta como nova tentativa no registro de experimentos.
 
 ## Hipótese
@@ -18,8 +18,9 @@ A diferença para a M1: a M1 olha **cada moeda sozinha** (subiu ou caiu?). A M2 
 ## Dados
 - Candles diários (1d) da Binance spot, `available_time` = fechamento + 2 s.
 - **Universo point-in-time** de `configs/universe.yaml`: até 15 moedas, recalculado no 1º dia de cada mês só com o que se sabia naquele dia (volume, idade, sem stablecoins). Assim o teste não escolhe hoje as moedas que "sabemos" que deram certo.
-- Período: 2022-06 a 2026-11 (o que o universo cobre). Os primeiros 100 dias servem só de aquecimento.
-- Período curto: um mercado de queda (2022), uma alta longa (2023–2024) e o que veio depois. O resultado vai ser lido com essa ressalva.
+- Período: 2023-01 a 2026-11 (o universo mensal começa em 2023-01; as velas desde 2022-06 servem para calcular o universo). Os primeiros 100 dias servem só de aquecimento.
+- Período curto: quase não tem mercado de queda longa (a de 2022 fica antes do início), tem a alta longa de 2023–2024 e o que veio depois. O resultado vai ser lido com essa ressalva.
+- Moedas que trocaram de nome (ex.: MATIC → POL) entram com o nome novo e só com a história do nome novo; moedas deslistadas continuam no teste enquanto estavam no universo (sem viés de sobrevivência). Moeda sem regras de negociação guardadas faz o teste parar com aviso, em vez de ser tirada em silêncio.
 
 ## Regra (versão 1)
 1. **Regime (todo dia):** se o fechamento do BTC estiver abaixo da sua média de **100 dias**, a M2 fica toda em caixa (`FLAT` em tudo).
@@ -46,7 +47,7 @@ A diferença para a M1: a M1 olha **cada moeda sozinha** (subiu ou caiu?). A M2 
 
 ## Comportamento esperado por regime
 - **Alta com rodízio entre moedas** (2023–2024): melhor cenário.
-- **Queda geral** (2022): o regime do BTC deve deixar a M2 em caixa quase o tempo todo.
+- **Queda geral** (ex.: 2022, fora do período): o regime do BTC deve deixar a M2 em caixa quase o tempo todo.
 - **Viradas bruscas** (a mais forte de ontem desaba): pior cenário; a saída de proteção limita o estrago.
 
 ## Modos de falha
@@ -64,4 +65,4 @@ Abandonar ou reformular se, depois dos custos e fora da amostra:
 - houver menos de 60 operações no período: amostra pequena demais para concluir.
 
 ## Histórico
-- 2026-12-16: versão 1 escrita, antes de qualquer teste.
+- 2026-12-16: versão 1 escrita e aprovada, antes de qualquer teste com dados reais. Correção de texto antes do teste: o período começa em 2023-01 (início do universo mensal), não em 2022-06; nenhuma regra ou parâmetro mudou.
