@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-16",
-  "headline": "O treino sem dinheiro segue no seu PC (dia 2 de 14, nenhuma falha). Das estratégias novas testadas, a M4 foi a melhor, mas ainda não provou que o resultado não é sorte; fica em observação.",
+  "headline": "O treino sem dinheiro segue no seu PC (dia 2 de 14, nenhuma falha). Testamos três estratégias novas com preços antigos e nenhuma passou; a ficha da próxima (M3) espera seu ok.",
   "current": 4,
   "phases": [
     {
@@ -51,7 +51,7 @@
       "name": "Estratégias",
       "plain": "testar uma a uma e manter só as que passam nos critérios",
       "state": "todo",
-      "note": "começou em 16/12: M2 e C2 reprovadas; M4 quase passou (6 de 7 critérios) e fica em observação"
+      "note": "começou em 16/12: M2, C2 e M4 reprovadas; ficha da M3 esperando seu ok"
     },
     {
       "n": 7,
@@ -75,7 +75,7 @@
     },
     {
       "title": "Procurar uma estratégia que passe nos testes",
-      "detail": "Fase 6: M2 e C2 reprovadas; M4 em observação (regra congelada, reteste só com preços novos). Próximo: outra ideia, com regras escritas antes do teste"
+      "detail": "Fase 6: M2, C2 e M4 reprovadas. Próximo: a M3 (moeda barata em relação ao BTC), se você aprovar a ficha"
     },
     {
       "title": "Relatório final do treino",
@@ -83,6 +83,11 @@
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-16",
+      "title": "M4 reprovada numa prova nova",
+      "detail": "testamos a mesma regra da M4, sem mudar nada, em 2020 a 2022 (anos que ela nunca tinha visto): rendeu quase nada e perdeu para a M1. Fica encerrada"
+    },
     {
       "date": "2026-12-16",
       "title": "M4 testada: quase passou",
@@ -102,11 +107,6 @@
       "date": "2026-12-16",
       "title": "Estratégia C2 programada",
       "detail": "a C2 compra depois de quedas rápidas causadas por apostas alavancadas sendo fechadas à força (dados públicos do mercado futuro, usados só como informação). Código e testes prontos; o teste com preços de 2023 a 2026 roda no seu PC em seguida"
-    },
-    {
-      "date": "2026-12-16",
-      "title": "M2 testada: não passou",
-      "detail": "com preços de 2023 a 2026 a M2 rendeu 1,9% ao ano e o resultado parece sorte pelos testes estatísticos; fica reprovada. O teste também achou e corrigiu um defeito no simulador"
     }
   ]
 }
