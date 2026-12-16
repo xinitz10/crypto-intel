@@ -2,7 +2,7 @@
 
 - **Sleeve:** curto prazo
 - **Versão:** 1 (2026-12-16)
-- **Situação:** card **aprovado pelo Fellipe** (2026-12-16). Código pronto (`strategies/short/c2_reversion.py`); teste com dados reais ainda não rodado.
+- **Situação:** **reprovada** na versão 1 (2026-12-16). Não vai para paper. Ficha aprovada pelo Fellipe antes do teste.
 - **Escrito antes do primeiro teste** (SPEC §10.2 item 1). Qualquer mudança de regra ou parâmetro depois do teste vira versão 2 e conta como nova tentativa no registro de experimentos.
 
 ## Hipótese
@@ -63,3 +63,5 @@ Abandonar ou reformular se, depois dos custos e fora da amostra:
 ## Histórico
 - 2026-12-16: versão 1 escrita, antes de qualquer teste.
 - 2026-12-16: aprovada pelo Fellipe. Código escrito exatamente com as regras acima (nada mudou). Detalhes de implementação, decididos antes de qualquer teste com dados reais: o open interest usado é o número de contratos (não o valor em dólar, que cai junto com o preço e criaria quedas falsas); um valor de open interest com mais de 1 hora, ou um funding com mais de 9 horas, conta como ausente (sem sinal); a média e o desvio usam os 20 fechamentos incluindo o candle atual; o desvio é o amostral (divide por 19). Grade da validação (27 variações): 2,0/2,5/3,0 desvios × queda do open interest 3/5/10% × tempo máximo 6/12/24 candles.
+- 2026-12-16: primeira rodada com dados reais, no PC do Fellipe (versão 1286cf9, 2023-01 a 2026-11, 69 moedas passaram pelo universo, todas com funding e open interest guardados; faltou dado do futuro em 0,1% das velas). 4.000 → 3.946,71 USDT (−0,3% ao ano), Sharpe −0,61, queda máxima 1,9%, **só 11 operações** (3 com ganho), resultado médio −0,10% por operação; deu prejuízo mesmo antes das taxas (4,60 USDT). Benchmarks: comprar e segurar BTC 38,2% ao ano, Sharpe 0,93; aportes mensais em BTC Sharpe 0,95; cesta igual do universo −8,8% ao ano; C1 0,6% ao ano. Validação (27 variações): Deflated Sharpe 0,0%, PBO 64%, walk-forward −0,17. **Pelos critérios de abandono, a versão 1 não passa** (resultado médio ≤ 0, Sharpe abaixo do melhor benchmark, Deflated Sharpe abaixo de 90%, PBO acima de 25%, menos de 100 operações).
+- Por que tão poucas operações: das 2.317 velas com queda ≥ 2,5 desvios, só 56 fecharam em alta, e só 11 também tinham open interest −5% e funding ≤ 0. Mesmo as variações mais frouxas da grade (2,0 desvios, −3%) chegam a 106 operações e continuam perdendo (3.894 a 3.970 USDT). Não vale criar versão 2 só afrouxando os números.
