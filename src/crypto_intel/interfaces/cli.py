@@ -127,6 +127,7 @@ from crypto_intel.data.job_runs import (
     conninfo,
     run_recorded,
 )
+from crypto_intel.data.normalize.klines import find_gaps
 from crypto_intel.data.normalize.liquidity import StablecoinFormatError
 from crypto_intel.data.normalize.onchain import OnchainFormatError
 from crypto_intel.data.normalize.sentiment import FearGreedFormatError
@@ -1645,7 +1646,33 @@ def _migrations(
                 f"AVISO: troca de nome {item} sem velas guardadas da moeda nova no período;"
                 " uma posição nela ficaria parada no último preço."
             )
+    _warn_gaps(loaded, interval, t0, t1)
     return loaded, migrations
+
+
+def _warn_gaps(insts: list[str], interval: BarInterval, t0: datetime, t1: datetime) -> None:
+    """Say on screen when stored candles have holes inside the period (once per coin)."""
+    for inst in insts:
+        key = f"gap:{inst}:{interval.value}:{t0:%Y%m%d}:{t1:%Y%m%d}"
+        if key in _MIGRATION_WARNED:
+            continue
+        _MIGRATION_WARNED.add(key)
+        bars = load_bars(inst, interval)
+        if bars.is_empty():
+            continue
+        bars = bars.filter((pl.col("open_time") >= t0) & (pl.col("open_time") < t1))
+        gaps = find_gaps(bars, interval)
+        if gaps.is_empty():
+            continue
+        total = int(gaps["missing_bars"].sum())
+        first = gaps.row(0, named=True)
+        symbol = inst.split(":", 1)[1]
+        typer.echo(
+            f"AVISO: {symbol} tem {total} vela(s) de {interval.value} faltando no período"
+            f" ({gaps.height} buraco(s); o primeiro de {first['gap_start']:%Y-%m-%d}"
+            f" a {first['gap_end']:%Y-%m-%d}). Para completar: ci data download {symbol}"
+            f" --interval {interval.value} --start AAAA-MM --end AAAA-MM"
+        )
 
 
 def _universe_setup(
