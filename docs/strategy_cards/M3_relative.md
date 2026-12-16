@@ -2,7 +2,7 @@
 
 - **Sleeve:** médio prazo
 - **Versão:** 1 (2026-12-16)
-- **Situação:** card **aprovado** (2026-12-16, opção recomendada dentro da autorização do Fellipe de seguir até as 22h). Nenhum teste com dados reais foi rodado.
+- **Situação:** card **aprovado** (2026-12-16, opção recomendada dentro da autorização do Fellipe de seguir até as 22h). Código pronto (`strategies/medium/m3_relative.py`); teste com dados reais ainda não rodado.
 - **Escrito antes do primeiro teste** (SPEC §10.2 item 1). Qualquer mudança de regra ou parâmetro depois do teste vira versão 2 e conta como nova tentativa no registro de experimentos.
 - **O que já sabemos antes do teste:** nenhuma conta com esta regra foi feita. Sabemos, pelos testes anteriores, que de 2023 a 2026 a maioria das moedas do universo perdeu para o BTC (a cesta igual do universo deu −8,8% ao ano).
 
@@ -70,3 +70,4 @@ Abandonar ou reformular se, depois dos custos e fora da amostra:
 ## Histórico
 - 2026-12-16: versão 1 escrita, antes de qualquer teste.
 - 2026-12-16: aprovada (autorização do Fellipe às 09:52 para seguir com o recomendado até as 22h).
+- 2026-12-16: código escrito com as regras acima (nada mudou). Detalhes de implementação, decididos antes de qualquer teste com dados reais: a média e o desvio de ln r usam os 60 dias incluindo hoje, desvio amostral; a saída de proteção, o tempo máximo e a saída do universo são conferidos no fechamento da moeda, sem esperar o BTC; tudo o que usa a relação com o BTC (z, compra, saída na média e na quebra) espera o fechamento do BTC do mesmo dia; se o BTC não tiver vela num dia, esse dia não entra na média da relação. Não compra se z já estiver em −4 ou abaixo (seria saída por quebra no dia seguinte). Depois de uma saída, a moeda só pode ser comprada de novo a partir do fechamento seguinte. O "ATR(14)" é a média simples das 14 últimas amplitudes verdadeiras.

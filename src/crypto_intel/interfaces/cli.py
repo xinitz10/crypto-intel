@@ -182,6 +182,7 @@ from crypto_intel.risk.engine import RiskEngine, RiskLimits, RiskState
 from crypto_intel.strategies.base import Strategy
 from crypto_intel.strategies.medium.m1_trend import M1Params, M1Trend
 from crypto_intel.strategies.medium.m2_momentum import M2Momentum, M2Params, UniverseMonth
+from crypto_intel.strategies.medium.m3_relative import M3Params, M3Relative
 from crypto_intel.strategies.medium.m4_squeeze import M4Params, M4Squeeze
 from crypto_intel.strategies.short.c1_breakout import C1Breakout, C1Params
 from crypto_intel.strategies.short.c2_reversion import C2Params, C2Reversion
@@ -1511,9 +1512,15 @@ STRATEGIES: dict[str, _StrategyInfo] = {
         "M4 alta com a multidão na queda",
         "docs/strategy_cards/M4_squeeze.md",
     ),
+    "m3": _StrategyInfo(
+        M3Relative,
+        BarInterval.D1,
+        "M3 moeda barata contra o BTC",
+        "docs/strategy_cards/M3_relative.md",
+    ),
 }
 # strategies whose coins come from the point-in-time universe of each month
-UNIVERSE_STRATEGIES = ("m2", "c2", "m4")
+UNIVERSE_STRATEGIES = ("m2", "c2", "m4", "m3")
 
 BTC_INST = "BINANCE:BTCUSDT"
 
@@ -1545,8 +1552,8 @@ def _m2_universe(t0: datetime, t1: datetime) -> tuple[list[UniverseMonth], list[
 def _universe_setup(
     name: str, t0: datetime, t1: datetime
 ) -> tuple[Strategy, list[str], list[UniverseMonth]]:
-    """M2, C2 or M4 with the point-in-time universe of the period and its pairs (exits on
-    no data)."""
+    """M2, C2, M4 or M3 with the point-in-time universe of the period and its pairs (exits
+    on no data)."""
     try:
         months, insts = _m2_universe(t0, t1)
     except MissingDataError as exc:
@@ -1557,6 +1564,8 @@ def _universe_setup(
         return C2Reversion(positioning=_stored_positioning(insts), universe=months), pairs, months
     if name == "m4":
         return M4Squeeze(funding=_stored_positioning(insts), universe=months), pairs, months
+    if name == "m3":
+        return M3Relative(universe=months), pairs, months
     return M2Momentum(universe=months), pairs, months
 
 
@@ -1583,17 +1592,24 @@ def _reference_row(
     t0: datetime,
     t1: datetime,
     risk: Decimal,
+    universe: tuple[list[UniverseMonth], list[str]] | None = None,
 ) -> str:
-    """Benchmark row of the C2 and M4 cards: C1 or M1 (own pairs, BTC and ETH), same period."""
+    """Benchmark row of a card: another strategy in the same period. C1 and M1 run on their
+    own pairs (BTC and ETH); M4 runs on the same universe, with the stored funding."""
     project = load_config(DEFAULT_CONFIG)
     info = STRATEGIES[name]
-    label = f"{name.upper()} (BTC e ETH, mesmo período)"
+    if universe is None:
+        strategy = info.make()
+        insts = [instrument_id(EXCHANGE, p) for p in ("BTCUSDT", "ETHUSDT")]
+        label = f"{name.upper()} (BTC e ETH, mesmo período)"
+    else:
+        months, insts = universe
+        strategy = M4Squeeze(funding=StoredPositioning(), universe=months)
+        label = f"{name.upper()} (mesmo universo e período)"
     try:
         result = run_strategy(
-            info.make(),
-            source=HistoricalBarSource(
-                [instrument_id(EXCHANGE, p) for p in ("BTCUSDT", "ETHUSDT")], info.interval, t0, t1
-            ),
+            strategy,
+            source=HistoricalBarSource(insts, info.interval, t0, t1),
             rules=rules,
             costs=costs,
             sizing=SizingConfig.from_project(project, risk_per_trade=risk),
@@ -1675,7 +1691,7 @@ def backtest_strategy(  # noqa: PLR0915 - one linear report, m2/c2 add their uni
     name: str = typer.Option(
         "m1",
         "--strategy",
-        help="Estratégia: m1, c1, m2, c2 ou m4 (m2, c2 e m4 usam o universo do mês)",
+        help="Estratégia: m1, c1, m2, c2, m4 ou m3 (as quatro últimas usam o universo do mês)",
     ),
     symbols: str = typer.Option("BTCUSDT,ETHUSDT", help="Pares separados por vírgula"),
     start: str = typer.Option("2023-01", help="Primeiro mês, formato AAAA-MM"),
@@ -1789,6 +1805,11 @@ def backtest_strategy(  # noqa: PLR0915 - one linear report, m2/c2 add their uni
     reference = {"c2": "c1", "m4": "m1"}.get(name)
     if reference is not None:
         typer.echo(_reference_row(reference, rules, costs, Decimal(capital), t0, t1, risk))
+    if name == "m3":
+        insts_m3 = [instrument_id(EXCHANGE, p) for p in pairs]
+        typer.echo(
+            _reference_row("m4", rules, costs, Decimal(capital), t0, t1, risk, (months, insts_m3))
+        )
     fingerprints = Fingerprints(
         config_hash=config_hash(project),
         data_hash=data_hash(_bars_bytes(source)),
@@ -2381,6 +2402,26 @@ def _m4_label(p: M4Params) -> str:
     )
 
 
+# M3 grid: three points of the card's ranges for the average window, how far below it to buy
+# and the maximum holding time (strategy card M3, v1).
+M3_WINDOW = (30, 60, 120)
+M3_Z_ENTRY = (-1.5, -2.0, -2.5)
+M3_MAX_DAYS = (15, 30, 60)
+
+
+def _m3_grid() -> list[M3Params]:
+    return [
+        M3Params(window=w, z_entry=z, max_days=d)
+        for w in M3_WINDOW
+        for z in M3_Z_ENTRY
+        for d in M3_MAX_DAYS
+    ]
+
+
+def _m3_label(p: M3Params) -> str:
+    return f"média {p.window} dias, {pt(p.z_entry, 1)} desvios, até {p.max_days} dias"
+
+
 def _m2_label(p: M2Params) -> str:
     return f"placar {p.lookback} dias, {p.top_n} moedas, regime {p.regime_window} dias"
 
@@ -2668,18 +2709,50 @@ def _validate_m4(_insts: list[str], t0: datetime, t1: datetime) -> _Validation:
     )
 
 
+def _validate_m3(_insts: list[str], t0: datetime, t1: datetime) -> _Validation:
+    months, insts = _m2_universe(t0, t1)
+    grid = _m3_grid()
+    days = [
+        daily_points(
+            _engine_run(M3Relative(universe=months, params=g), insts, BarInterval.D1, t0, t1)
+        )
+        for g in grid
+    ]
+    default = grid.index(M3Params())
+    columns = [period_returns(d) for d in days]
+    return _Validation(
+        label="M3",
+        strategy_id="m3-relative",
+        grid_text=(
+            f"{len(grid)} variações (média {'/'.join(map(str, M3_WINDOW))} dias,"
+            f" {'/'.join(pt(z, 1) for z in M3_Z_ENTRY)} desvios,"
+            f" até {'/'.join(map(str, M3_MAX_DAYS))} dias; cada uma rodada no simulador completo)"
+        ),
+        default_text=f"({_m3_label(M3Params())})",
+        picks=[_m3_label(g) for g in grid],
+        rets=columns[default],
+        times=[p.time for p in days[default][1:]],
+        matrix=[list(r) for r in zip(*columns, strict=True)],
+        default=default,
+        first_day=days[default][0].time - timedelta(seconds=1),
+        last_day=days[default][-1].time - timedelta(seconds=1),
+    )
+
+
 _VALIDATORS: dict[str, Callable[[list[str], datetime, datetime], _Validation]] = {
     "m1": _validate_m1,
     "c1": _validate_c1,
     "m2": _validate_m2,
     "c2": _validate_c2,
     "m4": _validate_m4,
+    "m3": _validate_m3,
 }
 _GRID_SIZES: dict[str, Callable[[], int]] = {
     "c1": lambda: len(_c1_grid()),
     "m2": lambda: len(_m2_grid()),
     "c2": lambda: len(_c2_grid()),
     "m4": lambda: len(_m4_grid()),
+    "m3": lambda: len(_m3_grid()),
 }
 
 
@@ -2688,7 +2761,7 @@ def research_validate(
     name: str = typer.Option(
         "m1",
         "--strategy",
-        help="Estratégia: m1, c1, m2, c2 ou m4 (m2, c2 e m4 usam o universo do mês)",
+        help="Estratégia: m1, c1, m2, c2, m4 ou m3 (as quatro últimas usam o universo do mês)",
     ),
     symbols: str = typer.Option("BTCUSDT,ETHUSDT", help="Pares separados por vírgula"),
     start: str = typer.Option("2023-01", help="Primeiro mês, formato AAAA-MM"),
