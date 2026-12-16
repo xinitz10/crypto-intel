@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-16",
-  "headline": "O treino sem dinheiro segue no seu PC (dia 2 de 14, nenhuma falha). Das estratégias novas testadas, a M4 foi a melhor, mas ainda não provou que o resultado não é sorte; fica em observação.",
+  "headline": "O treino sem dinheiro segue no seu PC (dia 2 de 14, nenhuma falha). Testamos três estratégias novas com preços antigos e nenhuma passou; a M3 é a próxima a ser testada.",
   "current": 4,
   "phases": [
     {
@@ -51,7 +51,7 @@
       "name": "Estratégias",
       "plain": "testar uma a uma e manter só as que passam nos critérios",
       "state": "todo",
-      "note": "começou em 16/12: M2 e C2 reprovadas; M4 em observação; ficha da M3 esperando seu ok"
+      "note": "começou em 16/12: M2, C2 e M4 reprovadas; M3 aprovada para teste"
     },
     {
       "n": 7,
@@ -67,20 +67,15 @@
       "note": "antes do dinheiro real: chave só para negociar, com saque desligado (a Binance Brasil não tem subconta)"
     }
   ],
-  "waiting": [
-    {
-      "title": "Aprovar a ficha da M3",
-      "detail": "nova ideia de estratégia: comprar uma moeda grande quando ela fica muito barata medida em BTC e vender quando volta ao normal. Precisa do seu ok antes de qualquer teste"
-    }
-  ],
+  "waiting": [],
   "next": [
     {
       "title": "Acompanhar os 14 dias do treino",
       "detail": "uma rodada por hora com M1 e C1 (nenhuma aprovada para dinheiro real) e T1, um exercitador que opera várias vezes por semana para testar as ordens. Aprovado com 14 dias completos (29/12 07:00) e nenhuma falha grave"
     },
     {
-      "title": "Procurar uma estratégia que passe nos testes",
-      "detail": "Fase 6: M2 e C2 reprovadas; M4 em observação (regra congelada, reteste só com preços novos). Próximo: outra ideia, com regras escritas antes do teste"
+      "title": "Testar a M3",
+      "detail": "programar e testar com preços de 2023 a 2026 a M3: comprar uma moeda grande quando ela fica muito barata medida em BTC. Só simulação"
     },
     {
       "title": "Relatório final do treino",
@@ -88,6 +83,11 @@
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-16",
+      "title": "M4 reprovada numa prova nova",
+      "detail": "testamos a mesma regra da M4, sem mudar nada, em 2020 a 2022 (anos que ela nunca tinha visto): rendeu quase nada e perdeu para a M1. Fica encerrada"
+    },
     {
       "date": "2026-12-16",
       "title": "M4 testada: quase passou",
@@ -107,11 +107,6 @@
       "date": "2026-12-16",
       "title": "Estratégia C2 programada",
       "detail": "a C2 compra depois de quedas rápidas causadas por apostas alavancadas sendo fechadas à força (dados públicos do mercado futuro, usados só como informação). Código e testes prontos; o teste com preços de 2023 a 2026 roda no seu PC em seguida"
-    },
-    {
-      "date": "2026-12-16",
-      "title": "M2 testada: não passou",
-      "detail": "com preços de 2023 a 2026 a M2 rendeu 1,9% ao ano e o resultado parece sorte pelos testes estatísticos; fica reprovada. O teste também achou e corrigiu um defeito no simulador"
     }
   ]
 }

@@ -2,7 +2,7 @@
 
 - **Sleeve:** médio prazo
 - **Versão:** 1 (2026-12-16)
-- **Situação:** card escrito, **aguardando aprovação do Fellipe** (F6.x.1). Nenhum teste com dados reais foi rodado.
+- **Situação:** card **aprovado** (2026-12-16, opção recomendada dentro da autorização do Fellipe de seguir até as 22h). Nenhum teste com dados reais foi rodado.
 - **Escrito antes do primeiro teste** (SPEC §10.2 item 1). Qualquer mudança de regra ou parâmetro depois do teste vira versão 2 e conta como nova tentativa no registro de experimentos.
 - **O que já sabemos antes do teste:** nenhuma conta com esta regra foi feita. Sabemos, pelos testes anteriores, que de 2023 a 2026 a maioria das moedas do universo perdeu para o BTC (a cesta igual do universo deu −8,8% ao ano).
 
@@ -69,3 +69,4 @@ Abandonar ou reformular se, depois dos custos e fora da amostra:
 
 ## Histórico
 - 2026-12-16: versão 1 escrita, antes de qualquer teste.
+- 2026-12-16: aprovada (autorização do Fellipe às 09:52 para seguir com o recomendado até as 22h).
