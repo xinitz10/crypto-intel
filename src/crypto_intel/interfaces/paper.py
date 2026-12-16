@@ -82,7 +82,11 @@ ORDERS_FILE = "orders.json"
 HISTORY_FILE = "history.jsonl"  # one line per round, only grows (final report)
 BANDS_FILE = "bands.json"  # drift bands per strategy (ci paper faixas)
 PAUSES_FILE = "paused.json"  # drift pauses per strategy (only grows; resume sets an end)
-BAND_LOOKBACK = timedelta(days=365)  # backtest window for the bands, before the start
+BAND_LOOKBACK = timedelta(days=365)
+# The 14-day training (started 15/12) replays with the old behaviour: a signal that arrives
+# while the coin has an order in flight is dropped. Changing it now would rewrite orders
+# already recorded (a divergence). Switch to True when a new training starts (after 29/12).
+PAPER_DEFER_PENDING = False  # backtest window for the bands, before the start
 WARMUP_FACTOR = 2  # replay twice the strategy's warm-up before the start
 DATA_GRACE = timedelta(minutes=10)  # a candle may arrive this late after closing
 TRAINING_DAYS = 14  # DECISIONS_LOG #18
@@ -387,6 +391,9 @@ class PaperRobot:
             limits=RiskLimits.from_project(self.project, max_trade_risk=risk),
             capital=strat.capital,
             replay=Replay(trade_from=session.start, kill_level_at=timeline),
+            # keeps the replay identical to the orders already recorded in this training;
+            # the fix of signals lost while an order is in flight comes after it (29/12)
+            defer_pending=PAPER_DEFER_PENDING,
         )
 
     def _sync(

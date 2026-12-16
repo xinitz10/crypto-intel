@@ -112,8 +112,12 @@ class _Runner:
         capital: Decimal,
         band: Decimal,
         replay: Replay | None = None,
+        defer_pending: bool = True,
     ) -> None:
         self.strategy = strategy
+        self.defer_pending = defer_pending
+        # latest signal that arrived while the instrument had an order in flight
+        self.deferred: dict[str, Signal] = {}
         self.replay = replay or Replay()
         self.source = source
         self.rules = rules
@@ -193,6 +197,14 @@ class _Runner:
             or not self.replay.trades_at(event.available_time)
         ):
             return []
+        if self.defer_pending and event.instrument in self.outstanding.values():
+            # an order of this coin is still in flight (e.g. a buy waiting for the next
+            # candle): judge the signal when it finishes, against the real position
+            self.deferred[event.instrument] = event
+            return []
+        return self._size(event)
+
+    def _size(self, event: Signal) -> list[Event]:
         rules = self.rules[self.symbols[event.instrument]]
         vol = event.rationale.get("vol")
         realized = Decimal(str(vol)) if isinstance(vol, float) and vol > 0 else None
@@ -320,13 +332,22 @@ class _Runner:
             )
             del self.trips[inst]
 
-    def on_update(self, event: Event) -> None:
+    def on_update(self, event: Event) -> list[Event]:
         if not isinstance(event, OrderUpdate):
-            return
+            return []
         if event.status is OrderStatus.REJECTED:
             self.rejections.append(f"{event.client_order_id}: {event.reason or '?'}")
-        if event.status.is_final:
-            self.outstanding.pop(event.client_order_id, None)
+        if not event.status.is_final:
+            return []
+        inst = self.outstanding.pop(event.client_order_id, None)
+        if inst is None or inst in self.outstanding.values() or inst not in self.deferred:
+            return []
+        signal = self.deferred.pop(inst)
+        now = event.available_time
+        if now >= signal.valid_until:
+            return []  # it expired while the order was in flight
+        # the decision is taken now, so the signal is dated now (never in the past)
+        return self.on_signal(signal.model_copy(update={"event_time": now, "available_time": now}))
 
     def run(self) -> StrategyResult:
         loop = EventLoop(SimulatedClock(self.source.start))
@@ -368,6 +389,7 @@ def run_strategy(  # noqa: PLR0913 - explicit dependencies, keyword-only
     capital: Decimal,
     band: Decimal = Decimal("0.25"),
     replay: Replay | None = None,
+    defer_pending: bool = True,
 ) -> StrategyResult:
     missing = sorted(s for s in (i.split(":", 1)[1] for i in source.instruments) if s not in rules)
     if missing:
@@ -382,4 +404,5 @@ def run_strategy(  # noqa: PLR0913 - explicit dependencies, keyword-only
         capital=capital,
         band=band,
         replay=replay,
+        defer_pending=defer_pending,
     ).run()

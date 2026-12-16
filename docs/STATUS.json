@@ -51,7 +51,7 @@
       "name": "Estratégias",
       "plain": "testar uma a uma e manter só as que passam nos critérios",
       "state": "todo",
-      "note": "começou em 16/12, em paralelo ao treino: ficha da M2 aprovada, teste com preços reais a seguir"
+      "note": "começou em 16/12: M2 reprovada; ficha da C2 esperando seu ok"
     },
     {
       "n": 7,
@@ -74,19 +74,20 @@
       "detail": "uma rodada por hora com M1 e C1 (nenhuma aprovada para dinheiro real) e T1, um exercitador que opera várias vezes por semana para testar as ordens. Aprovado com 14 dias completos (29/12 07:00) e nenhuma falha grave"
     },
     {
-      "title": "Testar a M2 com preços antigos",
-      "detail": "depois do seu ok na ficha: simular 2022 a 2026 com custos e passar pelos testes estatísticos que dizem se o resultado é sorte"
-    },
-    {
       "title": "Procurar uma estratégia que passe nos testes",
       "detail": "Fase 6: testar estratégias novas, uma de cada vez, com as regras escritas antes do teste. Sem uma aprovada, não vamos para o dinheiro real"
     },
     {
       "title": "Relatório final do treino",
-      "detail": "o comando já está pronto (ci paper relatorio); no fim dos 14 dias ele mostra o que o robô fez, as falhas e se a Fase 4 pode ser fechada"
+      "detail": "o comando já está pronto (ci paper relatorio); no fim dos 14 dias ele mostra o que o robô fez, as falhas e se a Fase 4 pode ser fechada; depois dele, a correção do simulador entra também no robô de treino"
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-16",
+      "title": "M2 testada: não passou",
+      "detail": "com preços de 2023 a 2026 a M2 rendeu 1,9% ao ano e o resultado parece sorte pelos testes estatísticos; fica reprovada. O teste também achou e corrigiu um defeito no simulador"
+    },
     {
       "date": "2026-12-16",
       "title": "Ficha e código da estratégia M2",
@@ -106,10 +107,6 @@
       "date": "2026-12-15",
       "title": "Monitor de desvio",
       "detail": "se uma estratégia se comportar muito diferente do que a simulação com preços antigos (backtest) mostrou, como cair demais ou perder muitas vezes seguidas, o robô pausa ela e avisa no Telegram; só volta quando você liberar"
-    },
-    {
-      "title": "Aviso do teto de R$ 35 mil em vendas",
-      "detail": "o sistema soma as vendas do mês (robô + as suas, que você anota) e avisa no Telegram em 70% e 90% do teto da isenção; nunca bloqueia"
     }
   ]
 }
