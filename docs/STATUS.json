@@ -51,7 +51,7 @@
       "name": "Estratégias",
       "plain": "testar uma a uma e manter só as que passam nos critérios",
       "state": "todo",
-      "note": "começou em 16/12: M2 e C2 reprovadas; M4 quase passou (6 de 7 critérios) e fica em observação"
+      "note": "começou em 16/12: M2 e C2 reprovadas; M4 em observação; ficha da M3 esperando seu ok"
     },
     {
       "n": 7,
@@ -67,7 +67,12 @@
       "note": "antes do dinheiro real: chave só para negociar, com saque desligado (a Binance Brasil não tem subconta)"
     }
   ],
-  "waiting": [],
+  "waiting": [
+    {
+      "title": "Aprovar a ficha da M3",
+      "detail": "nova ideia de estratégia: comprar uma moeda grande quando ela fica muito barata medida em BTC e vender quando volta ao normal. Precisa do seu ok antes de qualquer teste"
+    }
+  ],
   "next": [
     {
       "title": "Acompanhar os 14 dias do treino",
