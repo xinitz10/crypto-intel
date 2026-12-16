@@ -82,11 +82,11 @@ ORDERS_FILE = "orders.json"
 HISTORY_FILE = "history.jsonl"  # one line per round, only grows (final report)
 BANDS_FILE = "bands.json"  # drift bands per strategy (ci paper faixas)
 PAUSES_FILE = "paused.json"  # drift pauses per strategy (only grows; resume sets an end)
-BAND_LOOKBACK = timedelta(days=365)
+BAND_LOOKBACK = timedelta(days=365)  # backtest window for the bands, before the start
 # The 14-day training (started 15/12) replays with the old behaviour: a signal that arrives
 # while the coin has an order in flight is dropped. Changing it now would rewrite orders
 # already recorded (a divergence). Switch to True when a new training starts (after 29/12).
-PAPER_DEFER_PENDING = False  # backtest window for the bands, before the start
+PAPER_DEFER_PENDING = False
 WARMUP_FACTOR = 2  # replay twice the strategy's warm-up before the start
 DATA_GRACE = timedelta(minutes=10)  # a candle may arrive this late after closing
 TRAINING_DAYS = 14  # DECISIONS_LOG #18
