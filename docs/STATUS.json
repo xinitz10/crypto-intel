@@ -1,7 +1,7 @@
 {
   "version": 1,
   "title": "Robô de trading",
-  "updated": "2026-12-15",
+  "updated": "2026-12-16",
   "headline": "O robô de treino está ligado no seu PC desde 15/12, 07:06 (dinheiro de mentira, preços reais), e agora manda um resumo no seu Telegram todo dia às 21h05. Faltam 13 dos 14 dias sem falha grave para fechar a Fase 4.",
   "current": 4,
   "phases": [
@@ -51,7 +51,7 @@
       "name": "Estratégias",
       "plain": "testar uma a uma e manter só as que passam nos critérios",
       "state": "todo",
-      "note": "começou em 16/12: M2 reprovada; ficha da C2 esperando seu ok"
+      "note": "começou em 16/12: M2 reprovada; C2 programada, falta o teste com preços reais no seu PC"
     },
     {
       "n": 7,
@@ -74,8 +74,8 @@
       "detail": "uma rodada por hora com M1 e C1 (nenhuma aprovada para dinheiro real) e T1, um exercitador que opera várias vezes por semana para testar as ordens. Aprovado com 14 dias completos (29/12 07:00) e nenhuma falha grave"
     },
     {
-      "title": "Procurar uma estratégia que passe nos testes",
-      "detail": "Fase 6: testar estratégias novas, uma de cada vez, com as regras escritas antes do teste. Sem uma aprovada, não vamos para o dinheiro real"
+      "title": "Testar a C2 com preços reais",
+      "detail": "baixar no seu PC as velas de 4 horas e os dados públicos do mercado futuro (funding e contratos em aberto) das moedas do universo, rodar a simulação de 2023 a 2026 e os testes estatísticos. Só simulação, sem dinheiro"
     },
     {
       "title": "Relatório final do treino",
@@ -83,6 +83,11 @@
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-16",
+      "title": "Estratégia C2 programada",
+      "detail": "a C2 compra depois de quedas rápidas causadas por apostas alavancadas sendo fechadas à força (dados públicos do mercado futuro, usados só como informação). Código e testes prontos; o teste com preços de 2023 a 2026 roda no seu PC em seguida"
+    },
     {
       "date": "2026-12-16",
       "title": "M2 testada: não passou",
@@ -102,11 +107,6 @@
       "date": "2026-12-15",
       "title": "Teste de estresse diário",
       "detail": "a cada rodada o robô calcula quanto o treino perderia agora em dias muito ruins (BTC caindo 30%, tudo caindo junto, USDT perdendo valor) e mostra o pior caso no resumo das 21h05"
-    },
-    {
-      "date": "2026-12-15",
-      "title": "Monitor de desvio",
-      "detail": "se uma estratégia se comportar muito diferente do que a simulação com preços antigos (backtest) mostrou, como cair demais ou perder muitas vezes seguidas, o robô pausa ela e avisa no Telegram; só volta quando você liberar"
     }
   ]
 }

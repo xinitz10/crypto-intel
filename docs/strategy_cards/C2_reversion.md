@@ -2,7 +2,7 @@
 
 - **Sleeve:** curto prazo
 - **Versão:** 1 (2026-12-16)
-- **Situação:** card escrito, **aguardando aprovação do Fellipe** (F6.x.1). Nenhum teste com dados reais foi rodado.
+- **Situação:** card **aprovado pelo Fellipe** (2026-12-16). Código pronto (`strategies/short/c2_reversion.py`); teste com dados reais ainda não rodado.
 - **Escrito antes do primeiro teste** (SPEC §10.2 item 1). Qualquer mudança de regra ou parâmetro depois do teste vira versão 2 e conta como nova tentativa no registro de experimentos.
 
 ## Hipótese
@@ -62,3 +62,4 @@ Abandonar ou reformular se, depois dos custos e fora da amostra:
 
 ## Histórico
 - 2026-12-16: versão 1 escrita, antes de qualquer teste.
+- 2026-12-16: aprovada pelo Fellipe. Código escrito exatamente com as regras acima (nada mudou). Detalhes de implementação, decididos antes de qualquer teste com dados reais: o open interest usado é o número de contratos (não o valor em dólar, que cai junto com o preço e criaria quedas falsas); um valor de open interest com mais de 1 hora, ou um funding com mais de 9 horas, conta como ausente (sem sinal); a média e o desvio usam os 20 fechamentos incluindo o candle atual; o desvio é o amostral (divide por 19). Grade da validação (27 variações): 2,0/2,5/3,0 desvios × queda do open interest 3/5/10% × tempo máximo 6/12/24 candles.
