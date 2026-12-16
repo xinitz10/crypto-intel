@@ -17,7 +17,7 @@ from __future__ import annotations
 from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Protocol
 
@@ -45,6 +45,9 @@ def percentile(values: Sequence[float], pct: float) -> float:
     return ordered[low] + (ordered[high] - ordered[low]) * (pos - low)
 
 
+FIRST_ENTRY = datetime(2022, 3, 1, tzinfo=UTC)
+
+
 @dataclass(frozen=True)
 class M5Params:
     trend_window: int = 50
@@ -54,6 +57,9 @@ class M5Params:
     atr_window: int = 14
     stop_atr: Decimal = Decimal(3)
     warmup_bars: int = 100  # card: 100 days of price warm-up
+    # card: buys only from 2022-03 on (the first year of MVRV is warm-up, even when the
+    # source published the older history all at once in early 2021)
+    first_entry: datetime | None = FIRST_ENTRY
 
     @property
     def warmup(self) -> int:
@@ -134,6 +140,8 @@ class M5Liquidity:
 
     def _look_for_entry(self, bar: Bar, coin: _Coin) -> list[Signal]:
         p = self.params
+        if p.first_entry is not None and bar.available_time < p.first_entry:
+            return []
         if bar.close <= _mean(coin.closes):
             return []
         change = self.macro.stablecoin_change(bar.available_time, p.stable_days)

@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-16",
-  "headline": "O treino sem dinheiro segue no seu PC (dia 2 de 14, nenhuma falha). A primeira ideia que usa os dados novos (M5: stablecoins e blockchain) está programada e vai ser testada de 2021 a 2026.",
+  "headline": "O treino sem dinheiro segue no seu PC (dia 2 de 14, nenhuma falha). A primeira ideia com os dados novos (M5) foi testada de 2021 a 2026 e não passou: ficou bem atrás da M1.",
   "current": 4,
   "phases": [
     {
@@ -80,8 +80,8 @@
       "detail": "uma rodada por hora com M1 e C1 (nenhuma aprovada para dinheiro real) e T1, um exercitador que opera várias vezes por semana para testar as ordens. Aprovado com 14 dias completos (29/12 07:00) e nenhuma falha grave"
     },
     {
-      "title": "Primeira ideia com os dados novos (M5)",
-      "detail": "comprar BTC ou ETH em tendência só quando entra dinheiro novo (stablecoins crescendo) e sem euforia (MVRV fora do alto do ano). Ficha escrita antes do teste; ela só vale se for melhor que a M1"
+      "title": "Próxima fonte de dados (Fase 5)",
+      "detail": "preparar dados de juros e do dólar (gratuitos) e só depois pensar numa nova ideia; cada ideia nova conta no teste de sorte, então vamos com calma"
     },
     {
       "title": "Relatório final do treino",
@@ -89,6 +89,11 @@
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-16",
+      "title": "M5 testada e abandonada",
+      "detail": "a ideia de comprar BTC ou ETH só quando entra dinheiro novo em stablecoins e sem euforia ganhou pouco: Sharpe (retorno pelo risco) 0,30 contra 0,92 da M1, e o teste de sorte não passou. Também corrigimos o teste de sorte para somar as tentativas de todas as ideias"
+    },
     {
       "date": "2026-12-16",
       "title": "M5 programada",
@@ -108,11 +113,6 @@
       "date": "2026-12-16",
       "title": "Terceira fonte nova: dados da blockchain",
       "detail": "o projeto agora baixa, dia a dia, dados da rede do BTC e do ETH: endereços ativos, transações e quanto de moeda entra e sai das corretoras. De graça (Coin Metrics), só para uso não comercial"
-    },
-    {
-      "date": "2026-12-16",
-      "title": "Segunda fonte de dados nova: stablecoins",
-      "detail": "o projeto agora baixa quanto dinheiro existe em stablecoins (moedas presas ao dólar, como USDT). Quando esse total cresce, costuma entrar dinheiro novo no mercado. De graça, sem chave, e cada dia só conta depois que terminou"
     }
   ]
 }
