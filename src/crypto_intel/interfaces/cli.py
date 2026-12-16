@@ -1670,7 +1670,8 @@ def _warn_gaps(insts: list[str], interval: BarInterval, t0: datetime, t1: dateti
         typer.echo(
             f"AVISO: {symbol} tem {total} vela(s) de {interval.value} faltando no período"
             f" ({gaps.height} buraco(s); o primeiro de {first['gap_start']:%Y-%m-%d}"
-            f" a {first['gap_end']:%Y-%m-%d}). Para completar: ci data download {symbol}"
+            f" a {first['gap_end'] - interval.duration:%Y-%m-%d}, inclusive)."
+            f" Para completar: ci data download {symbol}"
             f" --interval {interval.value} --start AAAA-MM --end AAAA-MM"
         )
 
