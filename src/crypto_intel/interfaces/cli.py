@@ -71,6 +71,8 @@ from crypto_intel.data.connectors.binance_futures import BinanceFuturesClient
 from crypto_intel.data.connectors.binance_market import BinanceBannedError, BinanceMarketClient
 from crypto_intel.data.connectors.binance_vision import BinanceVisionClient
 from crypto_intel.data.connectors.binance_vision_listing import BinanceVisionLister
+from crypto_intel.data.connectors.coinmetrics import ATTRIBUTION as COINMETRICS_ATTRIBUTION
+from crypto_intel.data.connectors.coinmetrics import CoinMetricsClient
 from crypto_intel.data.connectors.defillama import ATTRIBUTION as DEFILLAMA_ATTRIBUTION
 from crypto_intel.data.connectors.defillama import DefiLlamaClient
 from crypto_intel.data.cost_calibration import calibrate, pt
@@ -95,6 +97,7 @@ from crypto_intel.data.ingest.binance_vision import (
 )
 from crypto_intel.data.ingest.liquidity import StablecoinShrankError, ingest_stablecoin_supply
 from crypto_intel.data.ingest.live import run_live
+from crypto_intel.data.ingest.onchain import OnchainShrankError, ingest_onchain
 from crypto_intel.data.ingest.positioning import ingest_positioning
 from crypto_intel.data.ingest.sentiment import FearGreedShrankError, ingest_fear_greed
 from crypto_intel.data.ingest.short_history import (
@@ -124,6 +127,7 @@ from crypto_intel.data.job_runs import (
     run_recorded,
 )
 from crypto_intel.data.normalize.liquidity import StablecoinFormatError
+from crypto_intel.data.normalize.onchain import OnchainFormatError
 from crypto_intel.data.normalize.sentiment import FearGreedFormatError
 from crypto_intel.data.quality_report import build_quality_report
 from crypto_intel.data.raw_archive import pack_closed_days
@@ -379,6 +383,26 @@ def data_stablecoins() -> None:
     typer.echo("Só entram dias já encerrados; cada valor conta como conhecido no fim do dia (UTC).")
     typer.echo(f"Resposta original guardada em: {report.raw_file}")
     typer.echo(DEFILLAMA_ATTRIBUTION)
+
+
+@data_app.command("blockchain")
+def data_blockchain() -> None:
+    """Dados diários da blockchain do BTC e do ETH (Coin Metrics, grátis; só análise)."""
+    _setup("data_blockchain", "ALL")
+    try:
+        report = ingest_onchain(CoinMetricsClient(), SystemClock())
+    except (OnchainFormatError, OnchainShrankError) as exc:
+        typer.echo(f"ERRO: {exc}. Nada foi alterado.")
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"Valores guardados: {report.rows}")
+    for item in report.assets:
+        typer.echo(f"  {item.asset.upper()}: {item.metrics} medidas, de {item.first} a {item.last}")
+    typer.echo(f"Valores antigos que a fonte corrigiu desde o último download: {report.revised}")
+    typer.echo("Cada valor só conta como conhecido depois que a Coin Metrics termina o dia (UTC).")
+    typer.echo(f"Respostas originais guardadas: {len(report.raw_files)} página(s) em")
+    if report.raw_files:
+        typer.echo(f"  {report.raw_files[0].parent}")
+    typer.echo(COINMETRICS_ATTRIBUTION)
 
 
 @data_app.command("posicionamento")

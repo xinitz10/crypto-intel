@@ -140,6 +140,11 @@ Dinheiro em stablecoins (moedas digitais presas ao dólar, como USDT e USDC), di
 uv run ci data stablecoins
 ```
 
+Dados da blockchain do BTC e do ETH, dia a dia (fonte: Coin Metrics, plano gratuito): quantos endereços usaram a rede, quantas transações, quanto de moeda entrou e saiu das corretoras e o MVRV (valor de mercado dividido pelo preço médio pago por quem tem a moeda; abaixo de 1, em média os donos estão no prejuízo). A licença é só para uso não comercial:
+```bash
+uv run ci data blockchain
+```
+
 O primeiro comando baixa os candles do arquivo gratuito da Binance, confere a "impressão digital" (checksum) de cada arquivo e guarda tudo na pasta `data/` (que nunca vai para o GitHub). Rodar de novo não baixa nada repetido.
 
 ### Universo de ativos (quais moedas o sistema acompanha)
