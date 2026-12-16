@@ -2563,11 +2563,18 @@ def _ann(sr: float) -> str:
     return pt(sr * math.sqrt(365))
 
 
-def _registry_sharpes(name: str) -> tuple[int, list[float]]:
+def _registry_sharpes(name: str) -> tuple[int, int, list[float]]:
+    """Trials of this strategy, trials of the whole project (every idea ever tried, the
+    rule chosen on 16/12: luck tests count all attempts together) and this strategy's
+    recorded Sharpes."""
     entries = verify_registry(data_dir() / "research")
-    trials = trial_counts(entries).get(name, 0)
+    counts = trial_counts(entries)
     values = [registry_metric(e, "sharpe") for e in entries if e["strategy"] == name]
-    return trials, [v / math.sqrt(365) for v in values if v is not None]
+    return (
+        counts.get(name, 0),
+        sum(counts.values()),
+        [v / math.sqrt(365) for v in values if v is not None],
+    )
 
 
 @dataclass(frozen=True)
@@ -2668,8 +2675,9 @@ def _dsr_lines(v: _Validation) -> tuple[list[str], bool]:
     rets = v.rets
     grid_sharpes = [moments([row[j] for row in v.matrix])[0] for j in range(len(v.picks))]
     sr, skew, kurt = moments(rets)
-    recorded, past = _registry_sharpes(v.strategy_id)
-    trials = max(recorded, len(grid_sharpes), 1)
+    recorded, project_total, past = _registry_sharpes(v.strategy_id)
+    own = max(recorded, len(grid_sharpes), 1)
+    trials = max(project_total, own)
     pool = past if len(past) >= 2 else grid_sharpes
     mean = sum(pool) / len(pool)
     variance = sum((x - mean) ** 2 for x in pool) / (len(pool) - 1)
@@ -2682,8 +2690,8 @@ def _dsr_lines(v: _Validation) -> tuple[list[str], bool]:
         "1) Sharpe corrigido pelo número de tentativas (Deflated Sharpe)",
         f"   Sharpe da {v.label} no simulador: {_ann(sr)} ao ano, em {len(rets)} dias",
         f"   Chance de o Sharpe verdadeiro ser maior que zero, sem correção: {pt(psr * 100, 1)}%",
-        f"   Tentativas consideradas: {trials} (o maior número entre registro, {recorded}, e"
-        f" variações avaliadas aqui, {len(grid_sharpes)}, para não ser otimista)",
+        f"   Tentativas consideradas: {trials}, todas as ideias do projeto juntas (desta"
+        f" estratégia: {own}; registro do projeto: {project_total}), para não ser otimista",
         f"   Corrigindo pelas tentativas: {pt(dsr * 100, 1)}% -> {verdict}",
     ], dsr >= 0.95
 

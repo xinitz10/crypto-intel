@@ -91,6 +91,11 @@
   "recent": [
     {
       "date": "2026-12-16",
+      "title": "Teste de sorte mais rigoroso",
+      "detail": "como você escolheu, o teste que separa resultado bom de sorte agora conta todas as ideias já tentadas no projeto juntas, não só as da estratégia testada. Também completamos um mês que faltava nos preços do ETH; a M1 deu o mesmo resultado"
+    },
+    {
+      "date": "2026-12-16",
       "title": "Simulador: moeda que muda de nome",
       "detail": "quando uma moeda troca de nome (como TON virou GRAM), o teste antes deixava a posição parada no último preço. Agora ela é trocada pela moeda nova pelo valor certo, com taxa. O robô de treino não muda"
     },
@@ -108,11 +113,6 @@
       "date": "2026-12-16",
       "title": "Primeira fonte de dados nova",
       "detail": "o projeto agora baixa o índice de Medo e Ganância do mercado cripto (de graça, desde 2018), sempre usando cada valor só depois que ele foi publicado. Serve para criar ideias novas de estratégia"
-    },
-    {
-      "date": "2026-12-16",
-      "title": "M1 testada em outras moedas: não passou",
-      "detail": "a M1 foi bem em BTC e ETH, mas em outras moedas rendeu pouco e perdeu nos testes de sorte. Ela segue no treino, mas nenhuma estratégia está pronta para dinheiro real"
     }
   ]
 }

@@ -1,6 +1,7 @@
 """Vectorised screening (F2.15): signals identical to the event-driven M1."""
 
 import random
+from datetime import UTC, datetime
 from pathlib import Path
 
 import polars as pl
@@ -11,6 +12,8 @@ from crypto_intel.backtest import screening
 from crypto_intel.backtest.screening import m1_parity, m1_signals, screen_m1
 from crypto_intel.data.sources import HistoricalBarSource
 from crypto_intel.interfaces import cli
+from crypto_intel.reporting.registry import Entry
+from crypto_intel.reporting.registry import record as record_run
 from crypto_intel.strategies.medium.m1_trend import M1Params
 
 from .test_m1 import D1, DAYS, END, INSTS, ROOT, START, path, setup_data, write, write_rules
@@ -129,3 +132,22 @@ def test_cli_validate_long_period(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
         cli.app, ["research", "validate", "--start", "2024-01", "--end", "2025-04"]
     )
     assert result.exit_code == 0, result.output
+
+
+def test_validate_counts_every_idea_of_the_project(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rule of 16/12: luck tests count all attempts together, not only this strategy's."""
+    monkeypatch.setenv("CI_DATA_DIR", str(tmp_path))
+    monkeypatch.chdir(ROOT)
+    setup_data(tmp_path)
+    for i in range(30):
+        record_run(
+            Entry(datetime(2026, 12, 1, tzinfo=UTC), "outra-ideia", {"v": str(i)}, "ok"),
+            tmp_path / "research",
+        )
+    args = ["research", "validate", "--start", "2024-07", "--end", "2025-04"]
+    result = CliRunner().invoke(cli.app, args)
+    assert result.exit_code == 0, result.output
+    assert "Tentativas consideradas: 30, todas as ideias do projeto juntas" in result.output
+    assert "desta estratégia: 18" in result.output
