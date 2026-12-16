@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-16",
-  "headline": "O treino sem dinheiro segue no seu PC (dia 2 de 14, nenhuma falha). Agora estamos trazendo dados novos e gratuitos (Fase 5): o índice de Medo e Ganância já está no seu PC e o dinheiro em stablecoins vem em seguida.",
+  "headline": "O treino sem dinheiro segue no seu PC (dia 2 de 14, nenhuma falha). Estamos trazendo dados novos e gratuitos (Fase 5): Medo e Ganância e stablecoins já estão no seu PC; os dados da blockchain do BTC e do ETH vêm em seguida.",
   "current": 4,
   "phases": [
     {
@@ -45,7 +45,7 @@
       "name": "Inteligência completa",
       "plain": "mais fontes de dados: blockchain, juros, sentimento, notícias",
       "state": "todo",
-      "note": "começou em 16/12 em paralelo ao treino: o índice de Medo e Ganância já está no seu PC; o dinheiro em stablecoins (DefiLlama) tem o código pronto e falta baixar"
+      "note": "começou em 16/12 em paralelo ao treino: Medo e Ganância e stablecoins já estão no seu PC; dados da blockchain (Coin Metrics) com código pronto, falta baixar"
     },
     {
       "n": 6,
@@ -68,15 +68,20 @@
       "note": "antes do dinheiro real: chave só para negociar, com saque desligado (a Binance Brasil não tem subconta)"
     }
   ],
-  "waiting": [],
+  "waiting": [
+    {
+      "title": "Só antes do dinheiro real: licença da Coin Metrics",
+      "detail": "os dados da blockchain que baixamos de graça são liberados só para uso não comercial. Para pesquisa está ok; antes de operar com dinheiro real, você decide se usa ou não. Nada a fazer agora"
+    }
+  ],
   "next": [
     {
       "title": "Acompanhar os 14 dias do treino",
       "detail": "uma rodada por hora com M1 e C1 (nenhuma aprovada para dinheiro real) e T1, um exercitador que opera várias vezes por semana para testar as ordens. Aprovado com 14 dias completos (29/12 07:00) e nenhuma falha grave"
     },
     {
-      "title": "Trazer mais dados novos",
-      "detail": "Fase 5: depois das stablecoins (dólar digital), dados da blockchain do BTC e do ETH. Ideia nova com dado novo tem mais chance de ser real do que mais regras com os mesmos preços"
+      "title": "Usar os dados novos",
+      "detail": "Fase 5: depois da blockchain, ver se os dados novos ajudam a prever o mercado, com os testes de sorte contando todas as tentativas juntas"
     },
     {
       "title": "Relatório final do treino",
@@ -84,6 +89,11 @@
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-16",
+      "title": "Terceira fonte nova: dados da blockchain",
+      "detail": "o projeto agora baixa, dia a dia, dados da rede do BTC e do ETH: endereços ativos, transações e quanto de moeda entra e sai das corretoras. De graça (Coin Metrics), só para uso não comercial"
+    },
     {
       "date": "2026-12-16",
       "title": "Segunda fonte de dados nova: stablecoins",
@@ -103,11 +113,6 @@
       "date": "2026-12-16",
       "title": "M3 testada: não passou",
       "detail": "a M3 (comprar moeda barata em relação ao BTC) rendeu 1,7% ao ano: ganhou em 2023 e 2024, perdeu em 2025 e 2026, e os testes dizem que o resultado pode ser sorte. Fica reprovada"
-    },
-    {
-      "date": "2026-12-16",
-      "title": "Ficha e código da estratégia M3",
-      "detail": "a M3 compra uma moeda grande quando ela fica muito barata medida em BTC e vende quando volta ao normal. Ficha aprovada; o teste com preços de 2023 a 2026 vem em seguida, no seu PC"
     }
   ]
 }
