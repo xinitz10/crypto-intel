@@ -85,6 +85,11 @@ class BinanceMarketClient:
         }
         return self._get("/api/v3/klines", params)
 
+    def book_ticker_raw(self, symbol: str) -> bytes:
+        """Best bid and ask now (weight 2): ``{"symbol", "bidPrice", "bidQty", "askPrice",
+        "askQty"}``."""
+        return self._get("/api/v3/ticker/bookTicker", {"symbol": symbol})
+
     def depth_raw(self, symbol: str, limit: int = DEPTH_LIMIT) -> bytes:
         return self._get("/api/v3/depth", {"symbol": symbol, "limit": str(limit)})
 
