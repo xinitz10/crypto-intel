@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -22,7 +22,7 @@ from crypto_intel.strategies.medium.m5_liquidity import M5Liquidity, M5Params, p
 
 T0 = datetime(2024, 1, 1, tzinfo=UTC)
 BTC = "BINANCE:BTCUSDT"
-PARAMS = M5Params(trend_window=5, stable_days=3, atr_window=3, warmup_bars=6)
+PARAMS = M5Params(trend_window=5, stable_days=3, atr_window=3, warmup_bars=6, first_entry=None)
 
 
 @dataclass
@@ -86,6 +86,14 @@ def test_buys_in_trend_with_money_coming_and_mvrv_low() -> None:
     assert sig.invalidation_price is not None and sig.invalidation_price < sig_close(5)
     assert sig.rationale["mvrv"] == 50.0
     assert all(at <= close_time(19) for at in macro.asked)
+
+
+def test_no_buy_before_the_card_start_date() -> None:
+    """Card: buys only from 2022-03 on, whatever the data allows."""
+    macro = FakeMacro(mvrv=lambda _at: 50.0)
+    late = replace(PARAMS, first_entry=datetime(2100, 1, 1, tzinfo=UTC))
+    assert run(M5Liquidity(macro=macro, params=late), RISING) == []
+    assert M5Params().first_entry == datetime(2022, 3, 1, tzinfo=UTC)
 
 
 def sig_close(day: int) -> Decimal:

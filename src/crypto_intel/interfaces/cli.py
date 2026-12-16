@@ -2696,7 +2696,8 @@ def _dsr_lines(v: _Validation) -> tuple[list[str], bool]:
     sr, skew, kurt = moments(rets)
     recorded, project_total, past = _registry_sharpes(v.strategy_id)
     own = max(recorded, len(grid_sharpes), 1)
-    trials = max(project_total, own)
+    # every other idea's recorded trials plus this one's (its grid counts in full)
+    trials = project_total - recorded + own
     pool = past if len(past) >= 2 else grid_sharpes
     mean = sum(pool) / len(pool)
     variance = sum((x - mean) ** 2 for x in pool) / (len(pool) - 1)
@@ -2709,8 +2710,9 @@ def _dsr_lines(v: _Validation) -> tuple[list[str], bool]:
         "1) Sharpe corrigido pelo número de tentativas (Deflated Sharpe)",
         f"   Sharpe da {v.label} no simulador: {_ann(sr)} ao ano, em {len(rets)} dias",
         f"   Chance de o Sharpe verdadeiro ser maior que zero, sem correção: {pt(psr * 100, 1)}%",
-        f"   Tentativas consideradas: {trials}, todas as ideias do projeto juntas (desta"
-        f" estratégia: {own}; registro do projeto: {project_total}), para não ser otimista",
+        f"   Tentativas consideradas: {trials}, todas as ideias do projeto somadas (desta"
+        f" estratégia: {own}; outras ideias do registro: {project_total - recorded}),"
+        " para não ser otimista",
         f"   Corrigindo pelas tentativas: {pt(dsr * 100, 1)}% -> {verdict}",
     ], dsr >= 0.95
 

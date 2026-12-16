@@ -149,5 +149,5 @@ def test_validate_counts_every_idea_of_the_project(
     args = ["research", "validate", "--start", "2024-07", "--end", "2025-04"]
     result = CliRunner().invoke(cli.app, args)
     assert result.exit_code == 0, result.output
-    assert "Tentativas consideradas: 30, todas as ideias do projeto juntas" in result.output
-    assert "desta estratégia: 18" in result.output
+    assert "Tentativas consideradas: 48, todas as ideias do projeto somadas" in result.output
+    assert "desta estratégia: 18; outras ideias do registro: 30" in result.output
