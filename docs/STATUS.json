@@ -50,7 +50,8 @@
       "n": 6,
       "name": "Estratégias",
       "plain": "testar uma a uma e manter só as que passam nos critérios",
-      "state": "todo"
+      "state": "todo",
+      "note": "começou em 16/12, em paralelo ao treino: ficha da M2 esperando seu ok"
     },
     {
       "n": 7,
@@ -66,11 +67,20 @@
       "note": "antes do dinheiro real: chave só para negociar, com saque desligado (a Binance Brasil não tem subconta)"
     }
   ],
-  "waiting": [],
+  "waiting": [
+    {
+      "title": "Aprovar a ficha da estratégia M2",
+      "detail": "M2 compra as 3 moedas mais fortes da semana entre as mais negociadas e fica em caixa quando o BTC está em queda. A ficha (regras escritas antes do teste) precisa do seu ok antes de testar com preços reais"
+    }
+  ],
   "next": [
     {
       "title": "Acompanhar os 14 dias do treino",
       "detail": "uma rodada por hora com M1 e C1 (nenhuma aprovada para dinheiro real) e T1, um exercitador que opera várias vezes por semana para testar as ordens. Aprovado com 14 dias completos (29/12 07:00) e nenhuma falha grave"
+    },
+    {
+      "title": "Testar a M2 com preços antigos",
+      "detail": "depois do seu ok na ficha: simular 2022 a 2026 com custos e passar pelos testes estatísticos que dizem se o resultado é sorte"
     },
     {
       "title": "Procurar uma estratégia que passe nos testes",

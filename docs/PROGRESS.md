@@ -301,3 +301,10 @@ Limitações conhecidas: o bot de verdade do Telegram é a F4.08 (falta o token)
 Situação em 2026-12-15: Fase 0 fechada (contador ok; isolamento do capital no portão da Fase 8). O único item do portão da Fase 4 que depende do Fellipe é o F4.12 (custo da VPS).
 
 Situação em 2026-12-15 (2): F4.12 decidido (paper no PC; VPS só antes do pré-real, perguntando de novo). Regra de desligamento do paper: DECISIONS_LOG #17. Nada depende do Fellipe agora.
+
+## Fase 6 — Biblioteca de estratégias (começou em 2026-12-16, em paralelo ao treino da Fase 4)
+
+| Item | Situação | Notas |
+|---|---|---|
+| F6.M2.1 Strategy card da M2 (momentum cross-sectional) | ⏳ aguardando aprovação do Fellipe | `docs/strategy_cards/M2_momentum.md`: compra as 3 moedas de maior retorno/volatilidade de 28 dias no universo point-in-time, troca semanal com tolerância até a 5ª, caixa com BTC abaixo da média de 100 dias, saída 3×ATR(20) móvel. Escolhida antes da C2 porque os dados já existem (universo mensal + velas diárias desde 2022-06); a C2 precisa de histórico de funding, que ainda não é baixado |
+
