@@ -115,7 +115,7 @@ def test_cli_validate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "período curto demais" in out  # 10 months is not enough for walk-forward
     assert "18 variações" in out
     assert "Conclusão:" in out
-    assert "Tentativas consideradas: 18" in out
+    assert "Tentativas consideradas: 180" in out  # 18 + the other grids (6 x 27)
     assert (
         not (tmp_path / "research").exists()
         or "m1-trend" not in run.invoke(cli.app, ["research", "registry"]).output
@@ -149,5 +149,7 @@ def test_validate_counts_every_idea_of_the_project(
     args = ["research", "validate", "--start", "2024-07", "--end", "2025-04"]
     result = CliRunner().invoke(cli.app, args)
     assert result.exit_code == 0, result.output
-    assert "Tentativas consideradas: 48, todas as ideias do projeto somadas" in result.output
-    assert "desta estratégia: 18; outras ideias do registro: 30" in result.output
+    assert "Tentativas consideradas: 210, todas as ideias do projeto somadas" in result.output
+    assert (
+        "desta estratégia: 18; outras ideias, com as variações das validações: 192" in result.output
+    )

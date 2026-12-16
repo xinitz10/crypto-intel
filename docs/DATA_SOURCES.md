@@ -49,7 +49,7 @@ Legenda: ✔ verificado nesta data (link/observação) · ⚠ a verificar na doc
 | CoinGecko | market cap, categorias, metadados | Sem chave: ~5 chamadas/min por IP (pool compartilhado); chave Demo gratuita com limite maior (número não publicado na página consultada); exige atribuição ao exibir dados | ✔ parcial <https://docs.coingecko.com/docs/keyless-public-api> |
 | FRED / ALFRED | macro com vintages | Chave gratuita; 120 req/min por chave (fonte secundária) | ⚠ confirmar na documentação oficial do FRED |
 | Alternative.me | Fear & Greed diário | `https://api.alternative.me/fng/?limit=0` devolve todo o histórico; uso comercial permitido com atribuição ao lado do dado | ✔ <https://alternative.me/crypto/fear-and-greed-index/> |
-| Deribit (pública) | DVOL, IV, opções | Requisições públicas limitadas por IP; ticker/order book 1 req/s (burst 5); demais ~20 req/s (burst 100) | ✔ <https://docs.deribit.com/articles/rate-limits> |
+| Deribit (pública) | DVOL, IV, opções | Requisições públicas limitadas por IP; ticker/order book 1 req/s (burst 5); demais ~20 req/s (burst 100). Termos (PDF oficial, alteração de 29/01/2021): dados só para uso pessoal (4.6) e proibida coleta sistemática ou automática (11.1(h)) | ⏸ em espera até a Deribit confirmar por escrito; nada guardado <https://docs.deribit.com/articles/rate-limits> |
 | mempool.space | mempool, taxas, hash rate | — | ⚠ verificar antes da Fase 5 |
 | Yahoo Finance / Stooq | índices, DXY, ouro | Yahoo não tem API oficial (termos restritivos) | ⚠ preferir FRED para DXY/juros; Stooq a verificar |
 

@@ -225,7 +225,9 @@ def test_cli_validate_c1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     assert "velas de 4h" in out
     for title in ("Deflated Sharpe", "(PBO)", "Walk-forward", "Monte Carlo"):
         assert title in out
-    assert "27 variações" in out and "Tentativas consideradas: 27" in out
+    assert (
+        "27 variações" in out and "Tentativas consideradas: 180" in out
+    )  # 27 + the other grids (18 + 5 x 27)
     assert "período curto demais" in out
     assert "Conclusão: a C1" in out
     bad = run.invoke(cli.app, ["research", "validate", "--strategy", "x9"])
