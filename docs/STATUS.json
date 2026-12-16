@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-16",
-  "headline": "O treino sem dinheiro segue no seu PC (dia 2 de 14, nenhuma falha). Testamos três estratégias novas com preços antigos e nenhuma passou; a ficha da próxima (M3) espera seu ok.",
+  "headline": "O treino sem dinheiro segue no seu PC (dia 2 de 14, nenhuma falha). Testamos três estratégias novas com preços antigos e nenhuma passou; a M3 é a próxima a ser testada.",
   "current": 4,
   "phases": [
     {
@@ -51,7 +51,7 @@
       "name": "Estratégias",
       "plain": "testar uma a uma e manter só as que passam nos critérios",
       "state": "todo",
-      "note": "começou em 16/12: M2, C2 e M4 reprovadas; ficha da M3 esperando seu ok"
+      "note": "começou em 16/12: M2, C2 e M4 reprovadas; M3 aprovada para teste"
     },
     {
       "n": 7,
@@ -74,8 +74,8 @@
       "detail": "uma rodada por hora com M1 e C1 (nenhuma aprovada para dinheiro real) e T1, um exercitador que opera várias vezes por semana para testar as ordens. Aprovado com 14 dias completos (29/12 07:00) e nenhuma falha grave"
     },
     {
-      "title": "Procurar uma estratégia que passe nos testes",
-      "detail": "Fase 6: M2, C2 e M4 reprovadas. Próximo: a M3 (moeda barata em relação ao BTC), se você aprovar a ficha"
+      "title": "Testar a M3",
+      "detail": "programar e testar com preços de 2023 a 2026 a M3: comprar uma moeda grande quando ela fica muito barata medida em BTC. Só simulação"
     },
     {
       "title": "Relatório final do treino",
