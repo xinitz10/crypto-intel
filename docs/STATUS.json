@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-16",
-  "headline": "O treino sem dinheiro segue no seu PC (dia 2 de 14, nenhuma falha). Três fontes de dados novas e gratuitas já estão no seu PC (Medo e Ganância, stablecoins e blockchain), e o simulador agora trata moedas que mudam de nome.",
+  "headline": "O treino sem dinheiro segue no seu PC (dia 2 de 14, nenhuma falha). A primeira ideia que usa os dados novos (M5: stablecoins e blockchain) está programada e vai ser testada de 2021 a 2026.",
   "current": 4,
   "phases": [
     {
@@ -91,6 +91,11 @@
   "recent": [
     {
       "date": "2026-12-16",
+      "title": "M5 programada",
+      "detail": "a primeira estratégia com os dados novos: compra BTC ou ETH em alta só quando entra dinheiro novo em stablecoins e o mercado não está eufórico (MVRV, uma medida de quanto o preço está acima do custo médio de quem tem a moeda). Falta o teste com dados reais"
+    },
+    {
+      "date": "2026-12-16",
       "title": "Teste de sorte mais rigoroso",
       "detail": "como você escolheu, o teste que separa resultado bom de sorte agora conta todas as ideias já tentadas no projeto juntas, não só as da estratégia testada. Também completamos um mês que faltava nos preços do ETH; a M1 deu o mesmo resultado"
     },
@@ -108,11 +113,6 @@
       "date": "2026-12-16",
       "title": "Segunda fonte de dados nova: stablecoins",
       "detail": "o projeto agora baixa quanto dinheiro existe em stablecoins (moedas presas ao dólar, como USDT). Quando esse total cresce, costuma entrar dinheiro novo no mercado. De graça, sem chave, e cada dia só conta depois que terminou"
-    },
-    {
-      "date": "2026-12-16",
-      "title": "Primeira fonte de dados nova",
-      "detail": "o projeto agora baixa o índice de Medo e Ganância do mercado cripto (de graça, desde 2018), sempre usando cada valor só depois que ele foi publicado. Serve para criar ideias novas de estratégia"
     }
   ]
 }
