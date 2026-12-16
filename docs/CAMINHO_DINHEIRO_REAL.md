@@ -16,7 +16,7 @@ O piloto real só começa quando as duas trilhas chegam ao fim **e** você aprov
 ## Portão "paper → piloto": a lista
 | # | Exigência (SPEC §13 e §15) | Situação em 15/12 | Depende de você? |
 |---|---|---|---|
-| 1 | Estratégia aprovada no protocolo da §10.2 (PBO < 0,25, Deflated Sharpe ≥ 0,90, custos, crises) | ❌ nenhuma: M1, C1, L2, M2, C2 e M4 reprovadas; T1 não é estratégia | Não (Fase 6); a decisão de promover, sim |
+| 1 | Estratégia aprovada no protocolo da §10.2 (PBO < 0,25, Deflated Sharpe ≥ 0,90, custos, crises) | ❌ nenhuma: M1, C1, L2, M2, C2, M4 e M3 reprovadas; T1 não é estratégia | Não (Fase 6); a decisão de promover, sim |
 | 2 | 4 a 8 semanas de paper com **essa** estratégia (curto prazo) ou N sinais (médio e longo) | ❌ começa depois do item 1 | A VPS para isso tem custo: sim (#18) |
 | 3 | Resultados dentro das faixas esperadas | ✅ ferramenta pronta: monitor de desvio (F4.10) | Não |
 | 4 | Zero falhas críticas | 🟡 o treino atual mede isso (0 até agora; termina em 29/12) | Não |
