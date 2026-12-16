@@ -17,7 +17,7 @@ order is never larger than intended.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import ROUND_DOWN, Decimal
 from typing import Any
 
@@ -151,3 +151,10 @@ def order_violations(
     if max_applies and rules.max_notional and notional > rules.max_notional:
         problems.append(f"valor da ordem acima do máximo {rules.max_notional}")
     return problems
+
+
+def for_history(rules: dict[str, SymbolRules]) -> dict[str, SymbolRules]:
+    """Rules to simulate the past: a pair delisted today was tradable while it was in the
+    universe, so its status is treated as TRADING (price and size filters are kept).
+    Only for backtests; the paper robot and real orders use the rules as they are."""
+    return {k: replace(r, status="TRADING", spot_allowed=True) for k, r in rules.items()}

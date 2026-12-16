@@ -64,7 +64,7 @@ from crypto_intel.core.events import (
 from crypto_intel.core.ledger import Ledger
 from crypto_intel.core.logging import bind_correlation_id, configure_logging, get_logger
 from crypto_intel.core.market import BarInterval, instrument_id
-from crypto_intel.core.symbol_rules import SymbolRules
+from crypto_intel.core.symbol_rules import SymbolRules, for_history
 from crypto_intel.data.connectors.binance_futures import BinanceFuturesClient
 from crypto_intel.data.connectors.binance_market import BinanceBannedError, BinanceMarketClient
 from crypto_intel.data.connectors.binance_vision import BinanceVisionClient
@@ -1589,7 +1589,7 @@ def backtest_strategy(  # noqa: PLR0915 - one linear report, m2 adds its univers
     months: list[UniverseMonth] = []
     if name == "m2":  # the coins come from the point-in-time universe, not from --symbols
         strategy, pairs, months = _m2_setup(t0, t1)
-    rules = latest_symbol_rules()
+    rules = for_history(latest_symbol_rules())  # delisted pairs were tradable back then
     costs = CostModel(load_fee_schedule(DEFAULT_FEES))
     project = load_config(DEFAULT_CONFIG)
     source = HistoricalBarSource([instrument_id(EXCHANGE, p) for p in pairs], interval, t0, t1)
@@ -2254,7 +2254,7 @@ def _engine_run(
     result = run_strategy(
         strategy,
         source=HistoricalBarSource(insts, interval, t0, t1),
-        rules=latest_symbol_rules(),
+        rules=for_history(latest_symbol_rules()),
         costs=CostModel(load_fee_schedule(DEFAULT_FEES)),
         sizing=SizingConfig.from_project(project),
         limits=RiskLimits.from_project(project),

@@ -2,7 +2,7 @@
 
 - **Sleeve:** médio prazo
 - **Versão:** 1 (2026-12-16)
-- **Situação:** ficha aprovada pelo Fellipe em 2026-12-16 (cartão). Em pesquisa (backtest). Não aprovada para paper.
+- **Situação:** **reprovada** na versão 1 (2026-12-16). Não vai para paper. Ficha aprovada pelo Fellipe antes do teste.
 - **Escrito antes do primeiro teste** (SPEC §10.2 item 1). Qualquer mudança de regra ou parâmetro depois do teste vira versão 2 e conta como nova tentativa no registro de experimentos.
 
 ## Hipótese
@@ -66,3 +66,5 @@ Abandonar ou reformular se, depois dos custos e fora da amostra:
 
 ## Histórico
 - 2026-12-16: versão 1 escrita e aprovada, antes de qualquer teste com dados reais. Correção de texto antes do teste: o período começa em 2023-01 (início do universo mensal), não em 2022-06; nenhuma regra ou parâmetro mudou.
+- 2026-12-16: primeira rodada com dados reais, no PC do Fellipe (versão 509fccd, 2023-01 a 2026-11, 69 moedas passaram pelo universo). 4.000 → 4.310,97 USDT (1,9% ao ano), Sharpe 0,63, queda máxima 3,8%, 122 operações, custos 3,5% do resultado; as 5 melhores operações deram mais que todo o lucro. Benchmarks: comprar e segurar BTC 38,1% ao ano, Sharpe 0,93, queda 52,8%; cesta igual do universo −8,8% ao ano, Sharpe 0,20. Validação (27 variações): Deflated Sharpe 71,1%, PBO 59%, walk-forward −0,20 contra 0,52 da versão configurada. **Pelos critérios de abandono acima, a versão 1 não passa** (Sharpe abaixo do melhor benchmark, Deflated Sharpe abaixo de 90%, PBO acima de 25%).
+- 2026-12-16: a conferência dessa rodada achou um defeito do simulador: um sinal de saída que chegava enquanto a compra da mesma moeda ainda não tinha sido executada era descartado (7 saídas perdidas na M2; a 1000SATS ficou presa de 08/2024 até o fim). Também uma compra de FTM foi recusada porque o teste usava o status de hoje (deslistada). Com a correção provisória, o Sharpe caiu para 0,53: a reprovação não muda. Os dois defeitos foram corrigidos no simulador (correção de defeito, não de regra): a M2 continua versão 1 e a mesma tentativa no registro.
