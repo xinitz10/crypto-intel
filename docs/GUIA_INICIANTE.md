@@ -126,6 +126,10 @@ uv run ci data metrics BTCUSDT --start 2023-01 --end 2026-12
 uv run ci data summary BTCUSDT --dataset funding
 uv run ci data summary BTCUSDT --dataset metrics
 ```
+Para a estratégia C2, um comando só baixa funding e contratos em aberto de todas as moedas do universo que têm contrato perpétuo, apenas nos meses em que estavam no universo (precisa do `ci universe build` antes; leva de minutos a algumas horas na primeira vez):
+```bash
+uv run ci data posicionamento --start 2023-01 --end 2026-11
+```
 
 O primeiro comando baixa os candles do arquivo gratuito da Binance, confere a "impressão digital" (checksum) de cada arquivo e guarda tudo na pasta `data/` (que nunca vai para o GitHub). Rodar de novo não baixa nada repetido.
 
