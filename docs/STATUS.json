@@ -51,7 +51,7 @@
       "name": "Estratégias",
       "plain": "testar uma a uma e manter só as que passam nos critérios",
       "state": "todo",
-      "note": "começou em 16/12: M2 e C2 reprovadas; ficha da M4 esperando seu ok"
+      "note": "começou em 16/12: M2 e C2 reprovadas; M4 programada, falta o teste com preços reais no seu PC"
     },
     {
       "n": 7,
@@ -67,20 +67,15 @@
       "note": "antes do dinheiro real: chave só para negociar, com saque desligado (a Binance Brasil não tem subconta)"
     }
   ],
-  "waiting": [
-    {
-      "title": "Aprovar a ficha da M4",
-      "detail": "nova ideia de estratégia: comprar moedas em alta quando a maioria dos apostadores do mercado futuro está apostando na queda. Precisa do seu ok antes de qualquer teste"
-    }
-  ],
+  "waiting": [],
   "next": [
     {
       "title": "Acompanhar os 14 dias do treino",
       "detail": "uma rodada por hora com M1 e C1 (nenhuma aprovada para dinheiro real) e T1, um exercitador que opera várias vezes por semana para testar as ordens. Aprovado com 14 dias completos (29/12 07:00) e nenhuma falha grave"
     },
     {
-      "title": "Procurar uma estratégia que passe nos testes",
-      "detail": "Fase 6: M2 e C2 reprovadas. Próximo passo: escrever a ficha de uma nova ideia, com as regras definidas antes do teste, para você aprovar"
+      "title": "Testar a M4 com preços reais",
+      "detail": "rodar no seu PC a simulação de 2023 a 2026 e os testes estatísticos, usando o funding já baixado. Só simulação, sem dinheiro"
     },
     {
       "title": "Relatório final do treino",
@@ -88,6 +83,11 @@
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-16",
+      "title": "Ficha e código da estratégia M4",
+      "detail": "a M4 compra moedas em alta quando a maioria dos apostadores do mercado futuro está apostando na queda. Ficha aprovada por você; o teste com preços de 2023 a 2026 vem em seguida, no seu PC"
+    },
     {
       "date": "2026-12-16",
       "title": "C2 testada: não passou",
@@ -107,11 +107,6 @@
       "date": "2026-12-16",
       "title": "Ficha e código da estratégia M2",
       "detail": "M2 compra as 3 moedas mais fortes da semana entre as mais negociadas e fica em caixa quando o BTC está em queda. Ficha aprovada por você; o teste com preços reais vem em seguida"
-    },
-    {
-      "date": "2026-12-15",
-      "title": "Roteiro para o dinheiro real",
-      "detail": "lista do que falta antes do real e passo a passo do servidor alugado, sem gastar nada. O ponto principal: ainda falta uma estratégia aprovada nos testes com preços antigos"
     }
   ]
 }

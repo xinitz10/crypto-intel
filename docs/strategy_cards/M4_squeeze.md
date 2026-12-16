@@ -2,7 +2,7 @@
 
 - **Sleeve:** médio prazo
 - **Versão:** 1 (2026-12-16)
-- **Situação:** card escrito, **aguardando aprovação do Fellipe** (F6.x.1). Nenhum teste com dados reais foi rodado.
+- **Situação:** card **aprovado pelo Fellipe** (2026-12-16). Código pronto (`strategies/medium/m4_squeeze.py`); teste com dados reais ainda não rodado.
 - **Escrito antes do primeiro teste** (SPEC §10.2 item 1). Qualquer mudança de regra ou parâmetro depois do teste vira versão 2 e conta como nova tentativa no registro de experimentos.
 - **O que já sabemos antes do teste (para não esconder nada):** na conferência da C2 vimos uma contagem geral de quantas velas de 4 horas tinham funding ≤ 0. Nenhum resultado de compra e venda com esta regra foi calculado.
 
@@ -72,3 +72,4 @@ Abandonar ou reformular se, depois dos custos e fora da amostra:
 
 ## Histórico
 - 2026-12-16: versão 1 escrita, antes de qualquer teste.
+- 2026-12-16: aprovada pelo Fellipe. Código escrito com as regras acima (nada mudou). Detalhes de implementação, decididos antes de qualquer teste com dados reais: "média dos fundings dos últimos 3 dias" = média simples dos valores publicados nas 72 horas antes do fechamento; se o mais novo tiver mais de 9 horas, conta como ausente (sem compra; sem saída por otimismo, as outras saídas continuam valendo). A saída de proteção compara o fechamento com a proteção do dia anterior e só depois sobe. As compras de um dia esperam o fechamento do BTC daquele dia (o filtro de regime precisa dele); se o BTC não tiver vela naquele dia, ninguém compra nesse dia. O "ATR(14)" é a média simples das 14 últimas amplitudes verdadeiras (como na C1 e na C2). Depois de uma saída, a moeda pode ser comprada de novo a partir do fechamento seguinte, se as condições valerem. Uma moeda comprada que sai do universo é vendida no primeiro fechamento do mês novo.
