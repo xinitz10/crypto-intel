@@ -66,6 +66,19 @@ class _Series:
             return None
         return float(self.values[idx])
 
+    def mean_since(self, at: datetime, window: timedelta, max_age: timedelta) -> float | None:
+        """Mean of the values published in ``(at - window, at]``; None when the newest one is
+        older than ``max_age`` (a hole in the archive)."""
+        end = int(self.times.search_sorted(at, side="right"))
+        start = int(self.times.search_sorted(at - window, side="right"))
+        if end <= start:
+            return None
+        newest: datetime = self.times[end - 1]
+        if at - newest > max_age:
+            return None
+        mean = self.values.slice(start, end - start).mean()
+        return None if mean is None else float(mean)  # pyright: ignore[reportArgumentType]
+
 
 class StoredPositioning:
     """Positioning from the normalized archives under ``root`` (default: the data folder)."""
@@ -108,6 +121,16 @@ class StoredPositioning:
         symbol = self.perpetual(instrument)
         if symbol is None:
             return None
+        return self._funding_series(symbol).as_of(at, FUNDING_MAX_AGE)
+
+    def funding_mean(self, instrument: str, at: datetime, window: timedelta) -> float | None:
+        """Mean funding published in ``(at - window, at]`` (strategy M4)."""
+        symbol = self.perpetual(instrument)
+        if symbol is None:
+            return None
+        return self._funding_series(symbol).mean_since(at, window, FUNDING_MAX_AGE)
+
+    def _funding_series(self, symbol: str) -> _Series:
         if symbol not in self._funding:
             self._funding[symbol] = _Series(load_funding(symbol, self._root), "funding_rate")
-        return self._funding[symbol].as_of(at, FUNDING_MAX_AGE)
+        return self._funding[symbol]

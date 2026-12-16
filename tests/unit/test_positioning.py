@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import polars as pl
+import pytest
 
 from crypto_intel.backtest.positioning import StoredPositioning, perp_candidates
 from crypto_intel.core.market import instrument_id
@@ -131,3 +132,21 @@ class FakeLister:
 
 def test_listed_perpetuals_need_funding_and_open_interest() -> None:
     assert listed_perpetuals(FakeLister()) == {"BTCUSDT", "ETHUSDT"}  # type: ignore[arg-type]
+
+
+def test_funding_mean_over_a_window(tmp_path: Path) -> None:
+    rows = [(T0 + timedelta(hours=8 * k), v) for k, v in enumerate([0.01, -0.03, -0.06, 0.09])]
+    write(tmp_path, "metrics", "BTCUSDT", "open_interest", [(T0, 1.0)])
+    write(tmp_path, "funding", "BTCUSDT", "funding_rate", rows)
+    pos = StoredPositioning(tmp_path)
+    btc = "BINANCE:BTCUSDT"
+    day = timedelta(days=1)
+    # at 16:30 the third value (16:00 + 5 min) is published: mean of the three so far
+    at = T0 + timedelta(hours=16, minutes=30)
+    assert pos.funding_mean(btc, at, day) == pytest.approx((0.01 - 0.03 - 0.06) / 3)
+    # an 8-hour window holds only the newest value
+    assert pos.funding_mean(btc, at, timedelta(hours=8)) == pytest.approx(-0.06)
+    assert pos.funding_mean(btc, T0, day) is None  # nothing published yet
+    late = T0 + timedelta(hours=24 + 10)  # newest value 10 hours old: a hole
+    assert pos.funding_mean(btc, late, day) is None
+    assert pos.funding_mean("BINANCE:XYZUSDT", at, day) is None
