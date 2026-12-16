@@ -91,6 +91,11 @@
   "recent": [
     {
       "date": "2026-12-16",
+      "title": "Monitor do USDT",
+      "detail": "um comando novo confere, por duas fontes, se o USDT (o dólar digital em que fica todo o caixa do robô) continua valendo 1 dólar. Se ele se afastar mais de 2%, ou se não der para conferir, o aviso é para não comprar nada novo. Ainda não está ligado ao robô de treino"
+    },
+    {
+      "date": "2026-12-16",
       "title": "Teste de sorte ainda mais rigoroso",
       "detail": "agora ele soma também as variações testadas de todas as outras ideias (cerca de 180 tentativas no total). Quanto mais tentativas, mais difícil uma ideia passar só por sorte. A fonte de volatilidade das opções (Deribit) ficou em espera: os termos de uso proíbem baixar dados de forma automática"
     },
@@ -108,11 +113,6 @@
       "date": "2026-12-16",
       "title": "Teste de sorte mais rigoroso",
       "detail": "como você escolheu, o teste que separa resultado bom de sorte agora conta todas as ideias já tentadas no projeto juntas, não só as da estratégia testada. Também completamos um mês que faltava nos preços do ETH; a M1 deu o mesmo resultado"
-    },
-    {
-      "date": "2026-12-16",
-      "title": "Simulador: moeda que muda de nome",
-      "detail": "quando uma moeda troca de nome (como TON virou GRAM), o teste antes deixava a posição parada no último preço. Agora ela é trocada pela moeda nova pelo valor certo, com taxa. O robô de treino não muda"
     }
   ]
 }

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import itertools
+import json
 import math
 import os
 import re
@@ -192,6 +193,13 @@ from crypto_intel.reporting.registry import metric as registry_metric
 from crypto_intel.reporting.registry import record as record_run
 from crypto_intel.reporting.registry import verify as verify_registry
 from crypto_intel.reporting.summary import equity_lines, monthly_table, trade_lines
+from crypto_intel.risk.depeg import (
+    PegLevel,
+    assess_peg,
+    book_mid,
+    llama_prices,
+    quotes_from,
+)
 from crypto_intel.risk.engine import RiskEngine, RiskLimits, RiskState
 from crypto_intel.strategies.base import Strategy
 from crypto_intel.strategies.medium.m1_trend import M1Params, M1Trend
@@ -220,6 +228,8 @@ live_app = typer.Typer(help="Preços ao vivo (WebSocket público da Binance).")
 app.add_typer(live_app, name="live")
 app.add_typer(kill_app, name="kill")
 app.add_typer(paper_app, name="paper")
+monitor_app = typer.Typer(help="Monitores de segurança (só leitura, sem ordens).")
+app.add_typer(monitor_app, name="monitor")
 app.add_typer(fiscal_app, name="fiscal")
 testnet_app = typer.Typer(help="Conta de teste da Binance (testnet): dinheiro de mentira.")
 app.add_typer(testnet_app, name="testnet")
@@ -3972,3 +3982,70 @@ def testnet_order_test(
         typer.echo(f"(Aviso no Telegram não enviado: {exc})")
     if not report.ok:
         raise typer.Exit(code=1)
+
+
+PEG_LOG = "usdt_peg.jsonl"
+
+
+@monitor_app.command("usdt")
+def monitor_usdt() -> None:
+    """Quanto o USDT está longe de 1 dólar (duas fontes; só leitura, sem ordens)."""
+    _setup("monitor_usdt", "USDT")
+    clock = SystemClock()
+    limit = load_config(DEFAULT_CONFIG).risco.depeg_maximo_stablecoin
+    prices: dict[str, tuple[Decimal, datetime]] = {}
+    mid: Decimal | None = None
+    problems: list[str] = []
+    try:
+        prices = llama_prices(
+            json.loads(DefiLlamaClient().current_prices_raw(["tether", "usd-coin"]))
+        )
+    except (httpx.HTTPError, ValueError) as exc:
+        problems.append(f"DefiLlama sem resposta válida ({exc})")
+    try:
+        mid = book_mid(json.loads(BinanceMarketClient().book_ticker_raw("USDCUSDT")))
+    except BinanceBannedError:
+        raise
+    except (httpx.HTTPError, ValueError) as exc:
+        problems.append(f"Binance sem resposta válida ({exc})")
+    now = clock.now()
+    report = assess_peg(quotes_from(prices, mid, now), now, limit)
+    typer.echo(f"USDT em dólar, {now:%Y-%m-%d %H:%M} UTC (limite: {pt(float(limit * 100), 1)}%)")
+    for q in report.quotes:
+        old = " (velho, ignorado)" if q in report.stale else ""
+        typer.echo(f"  {q.source}: US$ {q.usd:.4f}{old}")
+    for p in problems:
+        typer.echo(f"  AVISO: {p}")
+    if report.deviation is not None:
+        typer.echo(f"Maior distância de 1 dólar: {pt(float(report.deviation * 100), 2)}%")
+    typer.echo(f"Situação: {report.level.value}")
+    if report.level is PegLevel.WATCH:
+        typer.echo("Passou da metade do limite: acompanhar de perto.")
+    if report.blocks_new_risk:
+        typer.echo(
+            "Pelas regras de risco, nenhuma compra nova deve ser feita enquanto isso durar"
+            " (sem dado conta como problema)."
+        )
+    log = data_dir() / "monitor" / PEG_LOG
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("a", encoding="utf-8") as fh:
+        fh.write(
+            json.dumps(
+                {
+                    "checked_at": now.isoformat(),
+                    "level": report.level.name,
+                    "deviation": None if report.deviation is None else str(report.deviation),
+                    "quotes": [
+                        {"source": q.source, "usd": str(q.usd), "as_of": q.as_of.isoformat()}
+                        for q in report.quotes
+                    ],
+                    "problems": problems,
+                },
+                ensure_ascii=False,
+            )
+            + "\n"
+        )
+    typer.echo(f"Registro: {log}")
+    typer.echo(DEFILLAMA_ATTRIBUTION)
+    if report.blocks_new_risk:
+        raise typer.Exit(code=2)
