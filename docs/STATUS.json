@@ -51,7 +51,7 @@
       "name": "Estratégias",
       "plain": "testar uma a uma e manter só as que passam nos critérios",
       "state": "todo",
-      "note": "começou em 16/12: M2 e C2 testadas e reprovadas; próxima ideia em preparação"
+      "note": "começou em 16/12: M2 e C2 reprovadas; ficha da M4 esperando seu ok"
     },
     {
       "n": 7,
@@ -67,7 +67,12 @@
       "note": "antes do dinheiro real: chave só para negociar, com saque desligado (a Binance Brasil não tem subconta)"
     }
   ],
-  "waiting": [],
+  "waiting": [
+    {
+      "title": "Aprovar a ficha da M4",
+      "detail": "nova ideia de estratégia: comprar moedas em alta quando a maioria dos apostadores do mercado futuro está apostando na queda. Precisa do seu ok antes de qualquer teste"
+    }
+  ],
   "next": [
     {
       "title": "Acompanhar os 14 dias do treino",
