@@ -135,6 +135,11 @@ uv run ci data posicionamento --start 2023-01 --end 2026-11
 uv run ci data medo-ganancia
 ```
 
+Dinheiro em stablecoins (moedas digitais presas ao dólar, como USDT e USDC), dia a dia, de graça e sem chave (fonte: DefiLlama). Quando esse total cresce, entra dinheiro novo no mercado cripto; quando cai, dinheiro está saindo:
+```bash
+uv run ci data stablecoins
+```
+
 O primeiro comando baixa os candles do arquivo gratuito da Binance, confere a "impressão digital" (checksum) de cada arquivo e guarda tudo na pasta `data/` (que nunca vai para o GitHub). Rodar de novo não baixa nada repetido.
 
 ### Universo de ativos (quais moedas o sistema acompanha)

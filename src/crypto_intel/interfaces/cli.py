@@ -71,6 +71,8 @@ from crypto_intel.data.connectors.binance_futures import BinanceFuturesClient
 from crypto_intel.data.connectors.binance_market import BinanceBannedError, BinanceMarketClient
 from crypto_intel.data.connectors.binance_vision import BinanceVisionClient
 from crypto_intel.data.connectors.binance_vision_listing import BinanceVisionLister
+from crypto_intel.data.connectors.defillama import ATTRIBUTION as DEFILLAMA_ATTRIBUTION
+from crypto_intel.data.connectors.defillama import DefiLlamaClient
 from crypto_intel.data.cost_calibration import calibrate, pt
 from crypto_intel.data.ingest.binance_market import (
     latest_symbol_rules,
@@ -91,6 +93,7 @@ from crypto_intel.data.ingest.binance_vision import (
     summarize_funding,
     summarize_metrics,
 )
+from crypto_intel.data.ingest.liquidity import StablecoinShrankError, ingest_stablecoin_supply
 from crypto_intel.data.ingest.live import run_live
 from crypto_intel.data.ingest.positioning import ingest_positioning
 from crypto_intel.data.ingest.sentiment import FearGreedShrankError, ingest_fear_greed
@@ -120,6 +123,7 @@ from crypto_intel.data.job_runs import (
     conninfo,
     run_recorded,
 )
+from crypto_intel.data.normalize.liquidity import StablecoinFormatError
 from crypto_intel.data.normalize.sentiment import FearGreedFormatError
 from crypto_intel.data.quality_report import build_quality_report
 from crypto_intel.data.raw_archive import pack_closed_days
@@ -354,6 +358,27 @@ def data_fear_greed() -> None:
     typer.echo("Cada valor só conta como conhecido no fim do seu dia (UTC).")
     typer.echo(f"Resposta original guardada em: {report.raw_file}")
     typer.echo(ATTRIBUTION)
+
+
+@data_app.command("stablecoins")
+def data_stablecoins() -> None:
+    """Dinheiro em stablecoins (dólar digital) no mercado, dia a dia (DefiLlama; só análise)."""
+    _setup("data_stablecoins", "ALL")
+    try:
+        report = ingest_stablecoin_supply(DefiLlamaClient(), SystemClock())
+    except (StablecoinFormatError, StablecoinShrankError) as exc:
+        typer.echo(f"ERRO: {exc}. Nada foi alterado.")
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"Dias guardados: {report.rows} (de {report.first} a {report.last})")
+    if report.last_value is not None:
+        typer.echo(
+            f"Último dia fechado: US$ {report.last_value / 1e9:.1f} bilhões em stablecoins de dólar"
+        )
+    typer.echo(f"Dias faltando no meio: {report.gaps}")
+    typer.echo(f"Dias antigos que a fonte corrigiu desde o último download: {report.revised}")
+    typer.echo("Só entram dias já encerrados; cada valor conta como conhecido no fim do dia (UTC).")
+    typer.echo(f"Resposta original guardada em: {report.raw_file}")
+    typer.echo(DEFILLAMA_ATTRIBUTION)
 
 
 @data_app.command("posicionamento")

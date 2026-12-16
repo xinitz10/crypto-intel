@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-16",
-  "headline": "O treino sem dinheiro segue no seu PC (dia 2 de 14, nenhuma falha). Testamos 7 ideias com preços antigos e nenhuma provou que não é sorte; a sugestão é pausar ideias novas e trazer dados novos (Fase 5).",
+  "headline": "O treino sem dinheiro segue no seu PC (dia 2 de 14, nenhuma falha). Agora estamos trazendo dados novos e gratuitos (Fase 5): o índice de Medo e Ganância já está no seu PC e o dinheiro em stablecoins vem em seguida.",
   "current": 4,
   "phases": [
     {
@@ -45,7 +45,7 @@
       "name": "Inteligência completa",
       "plain": "mais fontes de dados: blockchain, juros, sentimento, notícias",
       "state": "todo",
-      "note": "começou em 16/12 em paralelo ao treino: primeira fonte nova, o índice de Medo e Ganância"
+      "note": "começou em 16/12 em paralelo ao treino: o índice de Medo e Ganância já está no seu PC; o dinheiro em stablecoins (DefiLlama) tem o código pronto e falta baixar"
     },
     {
       "n": 6,
@@ -75,8 +75,8 @@
       "detail": "uma rodada por hora com M1 e C1 (nenhuma aprovada para dinheiro real) e T1, um exercitador que opera várias vezes por semana para testar as ordens. Aprovado com 14 dias completos (29/12 07:00) e nenhuma falha grave"
     },
     {
-      "title": "Trazer dados novos antes de novas ideias",
-      "detail": "Fase 5: dados da blockchain, juros e sentimento. Ideia nova com dado novo tem mais chance de ser real do que mais regras com os mesmos preços"
+      "title": "Trazer mais dados novos",
+      "detail": "Fase 5: depois das stablecoins (dólar digital), dados da blockchain do BTC e do ETH. Ideia nova com dado novo tem mais chance de ser real do que mais regras com os mesmos preços"
     },
     {
       "title": "Relatório final do treino",
@@ -84,6 +84,11 @@
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-16",
+      "title": "Segunda fonte de dados nova: stablecoins",
+      "detail": "o projeto agora baixa quanto dinheiro existe em stablecoins (moedas presas ao dólar, como USDT). Quando esse total cresce, costuma entrar dinheiro novo no mercado. De graça, sem chave, e cada dia só conta depois que terminou"
+    },
     {
       "date": "2026-12-16",
       "title": "Primeira fonte de dados nova",
@@ -103,11 +108,6 @@
       "date": "2026-12-16",
       "title": "Ficha e código da estratégia M3",
       "detail": "a M3 compra uma moeda grande quando ela fica muito barata medida em BTC e vende quando volta ao normal. Ficha aprovada; o teste com preços de 2023 a 2026 vem em seguida, no seu PC"
-    },
-    {
-      "date": "2026-12-16",
-      "title": "M4 reprovada numa prova nova",
-      "detail": "testamos a mesma regra da M4, sem mudar nada, em 2020 a 2022 (anos que ela nunca tinha visto): rendeu quase nada e perdeu para a M1. Fica encerrada"
     }
   ]
 }
