@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-16",
-  "headline": "O treino sem dinheiro segue no seu PC (dia 2 de 14, nenhuma falha). Quatro estratégias novas testadas com preços antigos, nenhuma passou; agora testamos a M1 em outras moedas.",
+  "headline": "O treino sem dinheiro segue no seu PC (dia 2 de 14, nenhuma falha). Testamos 7 ideias com preços antigos e nenhuma provou que não é sorte; a sugestão é pausar ideias novas e trazer dados novos (Fase 5).",
   "current": 4,
   "phases": [
     {
@@ -51,7 +51,7 @@
       "name": "Estratégias",
       "plain": "testar uma a uma e manter só as que passam nos critérios",
       "state": "todo",
-      "note": "começou em 16/12: M2, C2, M4 e M3 reprovadas; prova limpa da M1 em outras moedas em andamento"
+      "note": "16/12: M2, C2, M4 e M3 reprovadas; a M1 também não passou em outras moedas. Nenhuma pronta para dinheiro real; busca pausada"
     },
     {
       "n": 7,
@@ -74,8 +74,8 @@
       "detail": "uma rodada por hora com M1 e C1 (nenhuma aprovada para dinheiro real) e T1, um exercitador que opera várias vezes por semana para testar as ordens. Aprovado com 14 dias completos (29/12 07:00) e nenhuma falha grave"
     },
     {
-      "title": "Prova limpa da M1 em outras moedas",
-      "detail": "a M1 (seguir tendência) foi bem em BTC e ETH de 2020 a 2026. Agora ela roda, sem mudar nada, nas outras moedas do universo, com critérios fixados antes. Se passar, vira candidata a uma ficha nova; não vai direto para o robô"
+      "title": "Trazer dados novos antes de novas ideias",
+      "detail": "Fase 5: dados da blockchain, juros e sentimento. Ideia nova com dado novo tem mais chance de ser real do que mais regras com os mesmos preços"
     },
     {
       "title": "Relatório final do treino",
@@ -83,6 +83,11 @@
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-16",
+      "title": "M1 testada em outras moedas: não passou",
+      "detail": "a M1 foi bem em BTC e ETH, mas em outras moedas rendeu pouco e perdeu nos testes de sorte. Ela segue no treino, mas nenhuma estratégia está pronta para dinheiro real"
+    },
     {
       "date": "2026-12-16",
       "title": "M3 testada: não passou",
@@ -102,11 +107,6 @@
       "date": "2026-12-16",
       "title": "M4 testada: quase passou",
       "detail": "com preços de 2023 a 2026 a M4 rendeu 2,9% ao ano com queda máxima de só 3,6% e passou em 6 dos 7 critérios, mas não no teste que mede se o resultado pode ser sorte. Fica em observação, sem mudar a regra"
-    },
-    {
-      "date": "2026-12-16",
-      "title": "Ficha e código da estratégia M4",
-      "detail": "a M4 compra moedas em alta quando a maioria dos apostadores do mercado futuro está apostando na queda. Ficha aprovada por você; o teste com preços de 2023 a 2026 vem em seguida, no seu PC"
     }
   ]
 }
