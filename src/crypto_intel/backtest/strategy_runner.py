@@ -47,6 +47,15 @@ from crypto_intel.strategies.base import Strategy
 ZERO = Decimal(0)
 
 
+@dataclass(frozen=True)
+class Migration:
+    """``old`` stopped trading and continued as ``new``; ``ratio`` new coins per old coin."""
+
+    old: str
+    new: str
+    ratio: Decimal
+
+
 @dataclass
 class _Trip:
     """One round trip in an instrument: from flat to flat."""
@@ -92,6 +101,7 @@ class StrategyResult:
     same_bar_fills: int = 0
     exposure_sum: float = 0.0
     traded_notional: Decimal = field(default=ZERO)
+    migrations: list[Fill] = field(default_factory=list[Fill])
 
     @property
     def average_exposure(self) -> float:
@@ -113,8 +123,12 @@ class _Runner:
         band: Decimal,
         replay: Replay | None = None,
         defer_pending: bool = True,
+        migrations: Mapping[str, Migration] | None = None,
     ) -> None:
         self.strategy = strategy
+        # new instrument -> the token migration that turns the old one into it
+        self.migrations = {m.new: m for m in (migrations or {}).values()}
+        self.migrated: list[Fill] = []
         self.defer_pending = defer_pending
         # latest signal that arrived while the instrument had an order in flight
         self.deferred: dict[str, Signal] = {}
@@ -124,6 +138,7 @@ class _Runner:
         self.sizing = sizing
         self.band = band
         self.broker = SimBroker(costs, rules)
+        self.costs = costs
         self.risk = RiskEngine(limits, costs)
         self.ledger = Ledger(strategy.sleeve)
         self.ledger.deposit(source.start, "USDT", capital)
@@ -185,10 +200,50 @@ class _Runner:
             self.day = today
             self.day_start = self._equity() if self.closes else self.day_start
         out: list[Event] = list(self.broker.on_bar(event))
+        migration = self._migrate(event)
+        if migration is not None:
+            out.insert(0, migration)
         self.closes[event.instrument] = event.close
         signals = self.strategy.on_bar(event)
         self.signals += signals
         return [*out, *signals]
+
+    def _migrate(self, bar: Bar) -> Fill | None:
+        """A token migration (TON -> GRAM): the exchange swaps the old coin for the new one.
+
+        Held old coins are settled at the first bar of the new coin, at the value the swap
+        gives (new close x ratio) and with a market-sale fee (conservative), so the position
+        never stays frozen at the old coin's last price.
+        """
+        m = self.migrations.get(bar.instrument)
+        if m is None:
+            return None
+        held = self._held(m.old)
+        if held <= 0:
+            return None
+        price = bar.close * m.ratio
+        order_id = f"migration-{self.symbols.get(m.old, m.old)}-{len(self.migrated) + 1}"
+        fill = Fill(
+            event_id=f"fill:{order_id}",
+            event_time=bar.event_time,
+            available_time=bar.available_time,
+            correlation_id=order_id,
+            causation_id=bar.event_id,
+            client_order_id=order_id,
+            trade_id=order_id,
+            sleeve=self.strategy.sleeve,
+            instrument=m.old,
+            side=OrderSide.SELL,
+            quantity=held,
+            price=price,
+            fee=(held * price * self.costs.fees.taker).quantize(Decimal("1e-8")),
+            fee_asset="USDT",
+            is_maker=False,
+        )
+        self.decided_at[order_id] = bar.event_time
+        self.closes.pop(m.old, None)
+        self.migrated.append(fill)
+        return fill
 
     def on_signal(self, event: Event) -> list[Event]:
         if (
@@ -375,6 +430,7 @@ class _Runner:
             same_bar_fills=self.same_bar,
             exposure_sum=self.exposure_sum,
             traded_notional=self.traded,
+            migrations=self.migrated,
         )
 
 
@@ -390,6 +446,7 @@ def run_strategy(  # noqa: PLR0913 - explicit dependencies, keyword-only
     band: Decimal = Decimal("0.25"),
     replay: Replay | None = None,
     defer_pending: bool = True,
+    migrations: Mapping[str, Migration] | None = None,
 ) -> StrategyResult:
     missing = sorted(s for s in (i.split(":", 1)[1] for i in source.instruments) if s not in rules)
     if missing:
@@ -405,4 +462,5 @@ def run_strategy(  # noqa: PLR0913 - explicit dependencies, keyword-only
         band=band,
         replay=replay,
         defer_pending=defer_pending,
+        migrations=migrations,
     ).run()

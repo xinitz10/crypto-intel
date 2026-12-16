@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-16",
-  "headline": "O treino sem dinheiro segue no seu PC (dia 2 de 14, nenhuma falha). Estamos trazendo dados novos e gratuitos (Fase 5): Medo e Ganância e stablecoins já estão no seu PC; os dados da blockchain do BTC e do ETH vêm em seguida.",
+  "headline": "O treino sem dinheiro segue no seu PC (dia 2 de 14, nenhuma falha). Três fontes de dados novas e gratuitas já estão no seu PC (Medo e Ganância, stablecoins e blockchain), e o simulador agora trata moedas que mudam de nome.",
   "current": 4,
   "phases": [
     {
@@ -45,7 +45,7 @@
       "name": "Inteligência completa",
       "plain": "mais fontes de dados: blockchain, juros, sentimento, notícias",
       "state": "todo",
-      "note": "começou em 16/12 em paralelo ao treino: Medo e Ganância e stablecoins já estão no seu PC; dados da blockchain (Coin Metrics) com código pronto, falta baixar"
+      "note": "começou em 16/12 em paralelo ao treino: Medo e Ganância, stablecoins e dados da blockchain do BTC e ETH já estão no seu PC"
     },
     {
       "n": 6,
@@ -91,6 +91,11 @@
   "recent": [
     {
       "date": "2026-12-16",
+      "title": "Simulador: moeda que muda de nome",
+      "detail": "quando uma moeda troca de nome (como TON virou GRAM), o teste antes deixava a posição parada no último preço. Agora ela é trocada pela moeda nova pelo valor certo, com taxa. O robô de treino não muda"
+    },
+    {
+      "date": "2026-12-16",
       "title": "Terceira fonte nova: dados da blockchain",
       "detail": "o projeto agora baixa, dia a dia, dados da rede do BTC e do ETH: endereços ativos, transações e quanto de moeda entra e sai das corretoras. De graça (Coin Metrics), só para uso não comercial"
     },
@@ -108,11 +113,6 @@
       "date": "2026-12-16",
       "title": "M1 testada em outras moedas: não passou",
       "detail": "a M1 foi bem em BTC e ETH, mas em outras moedas rendeu pouco e perdeu nos testes de sorte. Ela segue no treino, mas nenhuma estratégia está pronta para dinheiro real"
-    },
-    {
-      "date": "2026-12-16",
-      "title": "M3 testada: não passou",
-      "detail": "a M3 (comprar moeda barata em relação ao BTC) rendeu 1,7% ao ano: ganhou em 2023 e 2024, perdeu em 2025 e 2026, e os testes dizem que o resultado pode ser sorte. Fica reprovada"
     }
   ]
 }

@@ -37,9 +37,10 @@ from crypto_intel.backtest.leakage import (
     check_no_lookahead,
     spread_cutoffs,
 )
+from crypto_intel.backtest.migrations import migrations_for
 from crypto_intel.backtest.positioning import StoredPositioning
 from crypto_intel.backtest.screening import ScreenResult, m1_parity, screen_m1, screen_matrix
-from crypto_intel.backtest.strategy_runner import StrategyResult, run_strategy
+from crypto_intel.backtest.strategy_runner import Migration, StrategyResult, run_strategy
 from crypto_intel.backtest.universe_basket import equal_basket
 from crypto_intel.backtest.validation import (
     block_bootstrap,
@@ -1617,6 +1618,36 @@ def _m2_universe(t0: datetime, t1: datetime) -> tuple[list[UniverseMonth], list[
     return months, sorted(insts)
 
 
+_MIGRATION_WARNED: set[str] = set()
+
+
+def _migrations(
+    insts: list[str],
+    interval: BarInterval,
+    t0: datetime,
+    t1: datetime,
+    rules: Mapping[str, SymbolRules],
+) -> tuple[list[str], dict[str, Migration]]:
+    """Coins of the run that changed name (configs/universe.yaml): the new coin is loaded so a
+    held old coin is settled at the swap instead of staying frozen at its last price."""
+    loaded, migrations, missing = migrations_for(
+        insts, load_universe_config(DEFAULT_UNIVERSE_CONFIG), interval, t0, t1
+    )
+    for old, m in list(migrations.items()):
+        if m.new.split(":", 1)[1] not in rules:
+            del migrations[old]
+            loaded.remove(m.new)
+            missing.append(f"{old.split(':', 1)[1]}→{m.new.split(':', 1)[1]} (sem regras)")
+    for item in missing:
+        if item not in _MIGRATION_WARNED:
+            _MIGRATION_WARNED.add(item)
+            typer.echo(
+                f"AVISO: troca de nome {item} sem velas guardadas da moeda nova no período;"
+                " uma posição nela ficaria parada no último preço."
+            )
+    return loaded, migrations
+
+
 def _universe_setup(
     name: str, t0: datetime, t1: datetime
 ) -> tuple[Strategy, list[str], list[UniverseMonth]]:
@@ -1675,14 +1706,16 @@ def _reference_row(
         strategy = M4Squeeze(funding=StoredPositioning(), universe=months)
         label = f"{name.upper()} (mesmo universo e período)"
     try:
+        loaded, migrations = _migrations(insts, info.interval, t0, t1, rules)
         result = run_strategy(
             strategy,
-            source=HistoricalBarSource(insts, info.interval, t0, t1),
+            source=HistoricalBarSource(loaded, info.interval, t0, t1),
             rules=rules,
             costs=costs,
             sizing=SizingConfig.from_project(project, risk_per_trade=risk),
             limits=RiskLimits.from_project(project, max_trade_risk=risk),
             capital=capital,
+            migrations=migrations,
         )
     except (MissingDataError, ValueError):
         return f"{label:<38} sem dados"
@@ -1792,7 +1825,10 @@ def backtest_strategy(  # noqa: PLR0915 - one linear report, m2/c2 add their uni
     rules = for_history(latest_symbol_rules())  # delisted pairs were tradable back then
     costs = CostModel(load_fee_schedule(DEFAULT_FEES))
     project = load_config(DEFAULT_CONFIG)
-    source = HistoricalBarSource([instrument_id(EXCHANGE, p) for p in pairs], interval, t0, t1)
+    loaded, migrations = _migrations(
+        [instrument_id(EXCHANGE, p) for p in pairs], interval, t0, t1, rules
+    )
+    source = HistoricalBarSource(loaded, interval, t0, t1)
     configured = Decimal(str(project.capital.risco_maximo_por_trade))
     risk = _simulated_risk(risk_pct, configured)
     params = {
@@ -1819,6 +1855,7 @@ def backtest_strategy(  # noqa: PLR0915 - one linear report, m2/c2 add their uni
             sizing=SizingConfig.from_project(project, risk_per_trade=risk),
             limits=RiskLimits.from_project(project, max_trade_risk=risk),
             capital=Decimal(capital),
+            migrations=migrations,
         )
     except (MissingDataError, ValueError) as exc:
         record_run(
@@ -2526,14 +2563,17 @@ def _engine_run(
     strategy: Strategy, insts: list[str], interval: BarInterval, t0: datetime, t1: datetime
 ) -> list[EquityPoint]:
     project = load_config(DEFAULT_CONFIG)
+    rules = for_history(latest_symbol_rules())
+    loaded, migrations = _migrations(insts, interval, t0, t1, rules)
     result = run_strategy(
         strategy,
-        source=HistoricalBarSource(insts, interval, t0, t1),
-        rules=for_history(latest_symbol_rules()),
+        source=HistoricalBarSource(loaded, interval, t0, t1),
+        rules=rules,
         costs=CostModel(load_fee_schedule(DEFAULT_FEES)),
         sizing=SizingConfig.from_project(project),
         limits=RiskLimits.from_project(project),
         capital=Decimal(4000),
+        migrations=migrations,
     )
     return result.curve
 
