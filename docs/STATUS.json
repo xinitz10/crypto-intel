@@ -50,7 +50,8 @@
       "n": 6,
       "name": "Estratégias",
       "plain": "testar uma a uma e manter só as que passam nos critérios",
-      "state": "todo"
+      "state": "todo",
+      "note": "começou em 16/12, em paralelo ao treino: ficha da M2 aprovada, teste com preços reais a seguir"
     },
     {
       "n": 7,
@@ -73,6 +74,10 @@
       "detail": "uma rodada por hora com M1 e C1 (nenhuma aprovada para dinheiro real) e T1, um exercitador que opera várias vezes por semana para testar as ordens. Aprovado com 14 dias completos (29/12 07:00) e nenhuma falha grave"
     },
     {
+      "title": "Testar a M2 com preços antigos",
+      "detail": "depois do seu ok na ficha: simular 2022 a 2026 com custos e passar pelos testes estatísticos que dizem se o resultado é sorte"
+    },
+    {
       "title": "Procurar uma estratégia que passe nos testes",
       "detail": "Fase 6: testar estratégias novas, uma de cada vez, com as regras escritas antes do teste. Sem uma aprovada, não vamos para o dinheiro real"
     },
@@ -82,6 +87,11 @@
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-16",
+      "title": "Ficha e código da estratégia M2",
+      "detail": "M2 compra as 3 moedas mais fortes da semana entre as mais negociadas e fica em caixa quando o BTC está em queda. Ficha aprovada por você; o teste com preços reais vem em seguida"
+    },
     {
       "date": "2026-12-15",
       "title": "Roteiro para o dinheiro real",
@@ -100,11 +110,6 @@
     {
       "title": "Aviso do teto de R$ 35 mil em vendas",
       "detail": "o sistema soma as vendas do mês (robô + as suas, que você anota) e avisa no Telegram em 70% e 90% do teto da isenção; nunca bloqueia"
-    },
-    {
-      "date": "2026-12-15",
-      "title": "Regras do treino claras e teste mais frequente",
-      "detail": "o que é medido e o critério de aprovado ficaram escritos e aparecem no resumo diário; entrou T1, um exercitador que opera várias vezes por semana com dinheiro de mentira"
     }
   ]
 }

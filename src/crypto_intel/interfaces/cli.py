@@ -39,6 +39,7 @@ from crypto_intel.backtest.leakage import (
 )
 from crypto_intel.backtest.screening import ScreenResult, m1_parity, screen_m1, screen_matrix
 from crypto_intel.backtest.strategy_runner import StrategyResult, run_strategy
+from crypto_intel.backtest.universe_basket import equal_basket
 from crypto_intel.backtest.validation import (
     block_bootstrap,
     deflated_sharpe,
@@ -178,6 +179,7 @@ from crypto_intel.reporting.summary import equity_lines, monthly_table, trade_li
 from crypto_intel.risk.engine import RiskEngine, RiskLimits, RiskState
 from crypto_intel.strategies.base import Strategy
 from crypto_intel.strategies.medium.m1_trend import M1Params, M1Trend
+from crypto_intel.strategies.medium.m2_momentum import M2Momentum, M2Params, UniverseMonth
 from crypto_intel.strategies.short.c1_breakout import C1Breakout, C1Params
 
 app = typer.Typer(help="crypto-intel: inteligência de mercado e trading quantitativo.")
@@ -1450,7 +1452,70 @@ STRATEGIES: dict[str, _StrategyInfo] = {
         "C1 rompimento de volatilidade",
         "docs/strategy_cards/C1_breakout.md",
     ),
+    # the universe is filled in by _m2_universe (point-in-time, from ci universe build)
+    "m2": _StrategyInfo(
+        M2Momentum,
+        BarInterval.D1,
+        "M2 momentum entre moedas",
+        "docs/strategy_cards/M2_momentum.md",
+    ),
 }
+
+BTC_INST = "BINANCE:BTCUSDT"
+
+
+def _m2_universe(t0: datetime, t1: datetime) -> tuple[list[UniverseMonth], list[str]]:
+    """Universe months in force during ``[t0, t1)`` and every coin they contain (+ BTC)."""
+    history = load_universe_history()
+    if history.is_empty():
+        raise MissingDataError("nenhum universo guardado; rode antes: ci universe build")
+    by_month: dict[datetime, set[str]] = {}
+    for row in history.iter_rows(named=True):
+        start = row["rebalance_time"]
+        if start < t1:
+            by_month.setdefault(start, set()).add(str(row["instrument_id"]))
+    starts = sorted(by_month)
+    in_force = [m for m in starts if m >= t0]
+    before = [m for m in starts if m <= t0]
+    if before:
+        in_force = sorted({before[-1], *in_force})
+    if not in_force:
+        raise MissingDataError(f"sem universo entre {t0:%Y-%m} e {t1:%Y-%m}")
+    months = [UniverseMonth(m, frozenset(by_month[m])) for m in in_force]
+    insts: set[str] = {BTC_INST}
+    for m in months:
+        insts |= m.instruments
+    return months, sorted(insts)
+
+
+def _m2_setup(t0: datetime, t1: datetime) -> tuple[M2Momentum, list[str], list[UniverseMonth]]:
+    """M2 with the point-in-time universe of the period and its pairs (exits on no data)."""
+    try:
+        months, insts = _m2_universe(t0, t1)
+    except MissingDataError as exc:
+        typer.echo(f"ERRO: {exc}.")
+        raise typer.Exit(code=1) from exc
+    return M2Momentum(universe=months), [i.split(":", 1)[1] for i in insts], months
+
+
+def _m2_basket_line(
+    months: list[UniverseMonth], insts: list[str], t0: datetime, t1: datetime, capital: Decimal
+) -> str:
+    """Benchmark row of the M2 card: equal basket of the universe, rebuilt monthly."""
+    frame = HistoricalBarSource(insts, BarInterval.D1, t0, t1).frame()
+    closes: dict[str, dict[datetime, float]] = {}
+    for row in frame.select("instrument_id", "available_time", "close").iter_rows():
+        closes.setdefault(str(row[0]), {})[row[1]] = float(row[2])
+    days = sorted({d for c in closes.values() for d in c})
+    curve = equal_basket(
+        closes, [(m.start, m.instruments) for m in months], days, capital=float(capital)
+    )
+    beq = equity_metrics(curve)
+    return (
+        f"{'Cesta igual do universo (sem custos)':<38}{pt(beq.cagr * 100, 1) + '%':>9}"
+        f"{'n/d' if beq.sharpe is None else pt(beq.sharpe):>8}"
+        f"{pt(beq.max_drawdown.depth * 100, 1) + '%':>8}{'~100%':>11}"
+    )
 
 
 def _strategy_comparison(
@@ -1493,8 +1558,10 @@ def _simulated_risk(risk_pct: str, configured: Decimal) -> Decimal:
 
 
 @backtest_app.command("strategy")
-def backtest_strategy(
-    name: str = typer.Option("m1", "--strategy", help="Estratégia: m1 ou c1"),
+def backtest_strategy(  # noqa: PLR0915 - one linear report, m2 adds its universe
+    name: str = typer.Option(
+        "m1", "--strategy", help="Estratégia: m1, c1 ou m2 (m2 usa o universo do mês)"
+    ),
     symbols: str = typer.Option("BTCUSDT,ETHUSDT", help="Pares separados por vírgula"),
     start: str = typer.Option("2023-01", help="Primeiro mês, formato AAAA-MM"),
     end: str = typer.Option("2026-11", help="Último mês (inclusive), formato AAAA-MM"),
@@ -1518,16 +1585,19 @@ def backtest_strategy(
     interval = BarInterval(interval_text) if interval_text else info.interval
     t0, t1 = _period(start, end)
     pairs = [p.strip().upper() for p in symbols.split(",") if p.strip()]
+    strategy = info.make()
+    months: list[UniverseMonth] = []
+    if name == "m2":  # the coins come from the point-in-time universe, not from --symbols
+        strategy, pairs, months = _m2_setup(t0, t1)
     rules = latest_symbol_rules()
     costs = CostModel(load_fee_schedule(DEFAULT_FEES))
     project = load_config(DEFAULT_CONFIG)
     source = HistoricalBarSource([instrument_id(EXCHANGE, p) for p in pairs], interval, t0, t1)
     configured = Decimal(str(project.capital.risco_maximo_por_trade))
     risk = _simulated_risk(risk_pct, configured)
-    strategy = info.make()
     params = {
         "estratégia": f"{strategy.strategy_id} v{strategy.version}",
-        "pares": ",".join(pairs),
+        "pares": "universo point-in-time" if name == "m2" else ",".join(pairs),
         "intervalo": interval.value,
         "início": start,
         "fim": end,
@@ -1569,7 +1639,12 @@ def backtest_strategy(
         f"Parte do capital investida, em média: {pt(result.average_exposure * 100, 1)}%"
         " (o resto fica parado em USDT)"
     )
-    typer.echo(f"Estratégia {strategy.strategy_id} v{strategy.version} em {', '.join(pairs)}")
+    where = (
+        f"universo point-in-time ({len(pairs)} moedas passaram por ele no período)"
+        if name == "m2"
+        else ", ".join(pairs)
+    )
+    typer.echo(f"Estratégia {strategy.strategy_id} v{strategy.version} em {where}")
     typer.echo(f"Capital: {pt(float(Decimal(capital)))} USDT -> {pt(curve[-1].equity)} USDT")
     for block in (
         [*equity_lines(eq), exposure, *relative],
@@ -1587,6 +1662,12 @@ def backtest_strategy(
             typer.echo(line)
     typer.echo("")
     _strategy_comparison(info, eq, result, risk, (rules, costs, Decimal(capital), interval, t0, t1))
+    if name == "m2":
+        typer.echo(
+            _m2_basket_line(
+                months, [instrument_id(EXCHANGE, p) for p in pairs], t0, t1, Decimal(capital)
+            )
+        )
     fingerprints = Fingerprints(
         config_hash=config_hash(project),
         data_hash=data_hash(_bars_bytes(source)),
@@ -1596,7 +1677,7 @@ def backtest_strategy(
     now = SystemClock().now()
     page = write_report(
         Report(
-            title=f"Estratégia {strategy.strategy_id} v{strategy.version}: {', '.join(pairs)}",
+            title=f"Estratégia {strategy.strategy_id} v{strategy.version}: {where}",
             headline=_headline(float(Decimal(capital)), curve[-1].equity),
             params=params,
             curve=curve,
@@ -2118,6 +2199,26 @@ def _c1_grid() -> list[C1Params]:
     ]
 
 
+# M2 grid: three points of the card's ranges for the score window, how many coins to hold
+# (tolerance = N + 2) and the BTC regime average (strategy card M2, v1).
+M2_LOOKBACK = (14, 28, 56)
+M2_TOP = (2, 3, 5)
+M2_REGIME = (50, 100, 200)
+
+
+def _m2_grid() -> list[M2Params]:
+    return [
+        M2Params(lookback=lb, top_n=n, keep_rank=n + 2, regime_window=r)
+        for lb in M2_LOOKBACK
+        for n in M2_TOP
+        for r in M2_REGIME
+    ]
+
+
+def _m2_label(p: M2Params) -> str:
+    return f"placar {p.lookback} dias, {p.top_n} moedas, regime {p.regime_window} dias"
+
+
 def _ann(sr: float) -> str:
     return pt(sr * math.sqrt(365))
 
@@ -2296,15 +2397,48 @@ def _bootstrap_lines(v: _Validation) -> list[str]:
     ]
 
 
+def _validate_m2(_insts: list[str], t0: datetime, t1: datetime) -> _Validation:
+    months, insts = _m2_universe(t0, t1)
+    grid = _m2_grid()
+    days = [
+        daily_points(
+            _engine_run(M2Momentum(universe=months, params=g), insts, BarInterval.D1, t0, t1)
+        )
+        for g in grid
+    ]
+    default = grid.index(M2Params())
+    columns = [period_returns(d) for d in days]
+    return _Validation(
+        label="M2",
+        strategy_id="m2-momentum",
+        grid_text=(
+            f"{len(grid)} variações (placar {'/'.join(map(str, M2_LOOKBACK))} dias,"
+            f" {'/'.join(map(str, M2_TOP))} moedas, regime {'/'.join(map(str, M2_REGIME))} dias;"
+            " cada uma rodada no simulador completo)"
+        ),
+        default_text=f"({_m2_label(M2Params())})",
+        picks=[_m2_label(g) for g in grid],
+        rets=columns[default],
+        times=[p.time for p in days[default][1:]],
+        matrix=[list(r) for r in zip(*columns, strict=True)],
+        default=default,
+        first_day=days[default][0].time - timedelta(seconds=1),
+        last_day=days[default][-1].time - timedelta(seconds=1),
+    )
+
+
 _VALIDATORS: dict[str, Callable[[list[str], datetime, datetime], _Validation]] = {
     "m1": _validate_m1,
     "c1": _validate_c1,
+    "m2": _validate_m2,
 }
 
 
 @research_app.command("validate")
 def research_validate(
-    name: str = typer.Option("m1", "--strategy", help="Estratégia: m1 ou c1"),
+    name: str = typer.Option(
+        "m1", "--strategy", help="Estratégia: m1, c1 ou m2 (m2 usa o universo do mês)"
+    ),
     symbols: str = typer.Option("BTCUSDT,ETHUSDT", help="Pares separados por vírgula"),
     start: str = typer.Option("2023-01", help="Primeiro mês, formato AAAA-MM"),
     end: str = typer.Option("2026-11", help="Último mês (inclusive), formato AAAA-MM"),
@@ -2318,9 +2452,10 @@ def research_validate(
     t0 = datetime(first.year, first.month, 1, tzinfo=UTC)
     t1 = datetime(last.year + last.month // 12, last.month % 12 + 1, 1, tzinfo=UTC)
     insts = [instrument_id(EXCHANGE, p.strip().upper()) for p in symbols.split(",") if p.strip()]
-    if name == "c1":
+    if name in ("c1", "m2"):
+        size = len(_c1_grid()) if name == "c1" else len(_m2_grid())
         typer.echo(
-            f"Rodando as {len(_c1_grid())} variações da C1 no simulador completo;"
+            f"Rodando as {size} variações da {name.upper()} no simulador completo;"
             " pode levar alguns minutos."
         )
     try:
@@ -2328,7 +2463,7 @@ def research_validate(
     except (MissingDataError, ValueError, RegistryError) as exc:
         typer.echo(f"ERRO: {exc}.")
         raise typer.Exit(code=1) from exc
-    candles = "velas diárias" if name == "m1" else "velas de 4h, medida por dia"
+    candles = "velas de 4h, medida por dia" if name == "c1" else "velas diárias"
     typer.echo(
         f"Validação da {v.label}, {v.first_day:%Y-%m-%d} a {v.last_day:%Y-%m-%d} UTC ({candles})"
     )
