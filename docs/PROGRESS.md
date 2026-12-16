@@ -302,6 +302,14 @@ Situação em 2026-12-15: Fase 0 fechada (contador ok; isolamento do capital no 
 
 Situação em 2026-12-15 (2): F4.12 decidido (paper no PC; VPS só antes do pré-real, perguntando de novo). Regra de desligamento do paper: DECISIONS_LOG #17. Nada depende do Fellipe agora.
 
+## Fase 5 — Inteligência completa (começou em 2026-12-16, em paralelo ao treino da Fase 4)
+
+Decisão de 16/12 (opção recomendada, autorização do Fellipe até as 22h): depois de 7 ideias reprovadas só com preço e funding, trazer dados novos antes de escrever novas fichas.
+
+| Item | Status | Evidência |
+|---|---|---|
+| F5.01a Índice de Medo e Ganância (Alternative.me) | ✅ código (2026-12-16; histórico ainda não baixado no PC) | `data/connectors/alternative_me.py` (API verificada na página oficial em 16/12: `GET /fng/?limit=0`, sem chave; regra de uso: citar a fonte ao lado do dado). `ci data medo-ganancia` guarda a resposta original e a tabela `normalized/sentiment/fear_greed.parquet`. Cada valor só conta como conhecido no **fim** do seu dia UTC (a hora de publicação não é documentada; conservador). Resposta fora do formato ou com menos dias do que já estava guardado: nada é alterado |
+
 ## Fase 6 — Biblioteca de estratégias (começou em 2026-12-16, em paralelo ao treino da Fase 4)
 
 | Item | Situação | Notas |

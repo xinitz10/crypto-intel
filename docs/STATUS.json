@@ -44,7 +44,8 @@
       "n": 5,
       "name": "Inteligência completa",
       "plain": "mais fontes de dados: blockchain, juros, sentimento, notícias",
-      "state": "todo"
+      "state": "todo",
+      "note": "começou em 16/12 em paralelo ao treino: primeira fonte nova, o índice de Medo e Ganância"
     },
     {
       "n": 6,
@@ -85,6 +86,11 @@
   "recent": [
     {
       "date": "2026-12-16",
+      "title": "Primeira fonte de dados nova",
+      "detail": "o projeto agora baixa o índice de Medo e Ganância do mercado cripto (de graça, desde 2018), sempre usando cada valor só depois que ele foi publicado. Serve para criar ideias novas de estratégia"
+    },
+    {
+      "date": "2026-12-16",
       "title": "M1 testada em outras moedas: não passou",
       "detail": "a M1 foi bem em BTC e ETH, mas em outras moedas rendeu pouco e perdeu nos testes de sorte. Ela segue no treino, mas nenhuma estratégia está pronta para dinheiro real"
     },
@@ -102,11 +108,6 @@
       "date": "2026-12-16",
       "title": "M4 reprovada numa prova nova",
       "detail": "testamos a mesma regra da M4, sem mudar nada, em 2020 a 2022 (anos que ela nunca tinha visto): rendeu quase nada e perdeu para a M1. Fica encerrada"
-    },
-    {
-      "date": "2026-12-16",
-      "title": "M4 testada: quase passou",
-      "detail": "com preços de 2023 a 2026 a M4 rendeu 2,9% ao ano com queda máxima de só 3,6% e passou em 6 dos 7 critérios, mas não no teste que mede se o resultado pode ser sorte. Fica em observação, sem mudar a regra"
     }
   ]
 }
