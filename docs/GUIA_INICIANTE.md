@@ -130,6 +130,10 @@ Para a estratégia C2, um comando só baixa funding e contratos em aberto de tod
 ```bash
 uv run ci data posicionamento --start 2023-01 --end 2026-11
 ```
+Índice de Medo e Ganância (0 = medo extremo, 100 = ganância extrema), histórico diário inteiro, de graça e sem chave (fonte: Alternative.me):
+```bash
+uv run ci data medo-ganancia
+```
 
 O primeiro comando baixa os candles do arquivo gratuito da Binance, confere a "impressão digital" (checksum) de cada arquivo e guarda tudo na pasta `data/` (que nunca vai para o GitHub). Rodar de novo não baixa nada repetido.
 

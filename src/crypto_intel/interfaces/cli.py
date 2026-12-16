@@ -66,6 +66,7 @@ from crypto_intel.core.ledger import Ledger
 from crypto_intel.core.logging import bind_correlation_id, configure_logging, get_logger
 from crypto_intel.core.market import BarInterval, instrument_id
 from crypto_intel.core.symbol_rules import SymbolRules, for_history
+from crypto_intel.data.connectors.alternative_me import ATTRIBUTION, AlternativeMeClient
 from crypto_intel.data.connectors.binance_futures import BinanceFuturesClient
 from crypto_intel.data.connectors.binance_market import BinanceBannedError, BinanceMarketClient
 from crypto_intel.data.connectors.binance_vision import BinanceVisionClient
@@ -92,6 +93,7 @@ from crypto_intel.data.ingest.binance_vision import (
 )
 from crypto_intel.data.ingest.live import run_live
 from crypto_intel.data.ingest.positioning import ingest_positioning
+from crypto_intel.data.ingest.sentiment import FearGreedShrankError, ingest_fear_greed
 from crypto_intel.data.ingest.short_history import (
     DATASETS,
     ShortHistoryRecorder,
@@ -118,6 +120,7 @@ from crypto_intel.data.job_runs import (
     conninfo,
     run_recorded,
 )
+from crypto_intel.data.normalize.sentiment import FearGreedFormatError
 from crypto_intel.data.quality_report import build_quality_report
 from crypto_intel.data.raw_archive import pack_closed_days
 from crypto_intel.data.sources import HistoricalBarSource, MissingDataError
@@ -335,6 +338,22 @@ def data_metrics(symbol: str, start: str = START, end: str = END) -> None:
             end=_parse_month(end),
         )
     )
+
+
+@data_app.command("medo-ganancia")
+def data_fear_greed() -> None:
+    """Índice de Medo e Ganância (Alternative.me), histórico diário inteiro (só análise)."""
+    _setup("data_fear_greed", "ALL")
+    try:
+        report = ingest_fear_greed(AlternativeMeClient(), SystemClock())
+    except (FearGreedFormatError, FearGreedShrankError) as exc:
+        typer.echo(f"ERRO: {exc}. Nada foi alterado.")
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"Dias guardados: {report.rows} (de {report.first} a {report.last})")
+    typer.echo(f"Dias faltando no meio: {report.gaps}")
+    typer.echo("Cada valor só conta como conhecido no fim do seu dia (UTC).")
+    typer.echo(f"Resposta original guardada em: {report.raw_file}")
+    typer.echo(ATTRIBUTION)
 
 
 @data_app.command("posicionamento")
