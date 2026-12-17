@@ -122,6 +122,7 @@ def build_daily_report(data: MarketData, instruments: list[str], now: datetime) 
         " entre parênteses, a confiança.",
         "",
     ]
+    lines += _outside_price(payload)
     for a in payload["assets"]:
         lines += [a["text"], ""]
     prev_day = days[-2] if len(days) > 1 else None
@@ -165,3 +166,40 @@ def save_daily_report(report: DailyReport, root: Path, now: datetime) -> Path:
     path = report_path(root, now)
     atomic_write_bytes(path, report.markdown.encode())
     return path
+
+
+OUTSIDE_PRICE = (
+    ("sentiment", "Humor (+ = ganância)"),
+    ("liquidity", "Stablecoins (+ = dinheiro entrando)"),
+    ("valuation", "MVRV (+ = caro)"),
+    ("exchange_flows", "Fluxo às corretoras (+ = moedas entrando)"),
+)
+SOURCES_NOTE = (
+    "Fontes: índice de Medo e Ganância da Alternative.me; dinheiro em stablecoins da"
+    " DefiLlama; MVRV e fluxo às corretoras da Coin Metrics Community Data (licença CC BY-NC"
+    " 4.0, uso não comercial). n/d = dado não baixado ou inexistente para o ativo."
+)
+
+
+def _outside_price(payload: dict[str, Any]) -> list[str]:
+    """Table with the dimensions from data outside the price (F5.02)."""
+    lines = [
+        "## Dados de fora do preço",
+        "",
+        "| Ativo | " + " | ".join(label for _, label in OUTSIDE_PRICE) + " |",
+        "|---|" + "---|" * len(OUTSIDE_PRICE),
+    ]
+    for a in payload["assets"]:
+        dims = a["dimensions"]
+        lines.append(
+            f"| {a['instrument'].split(':')[1]} | "
+            + " | ".join(_cell(dims.get(code)) for code, _ in OUTSIDE_PRICE)
+            + " |"
+        )
+    m = payload["market"]
+    lines.append(
+        "| Mercado (média simples) | "
+        + " | ".join(_cell(m.get(code)) for code, _ in OUTSIDE_PRICE)
+        + " |"
+    )
+    return [*lines, "", SOURCES_NOTE, ""]

@@ -21,6 +21,13 @@ Dimensions available with spot candles only (derivatives come later):
 * ``trend``: + = strong uptrend relative to the asset's own history;
 * ``volatility``: + = volatility high relative to its own history;
 * ``buy_pressure``: + = more volume bought at market than usual.
+
+Dimensions from data outside the price (F5.02; empty when the data was not downloaded or
+does not exist for the asset; see ``reporting/external_features.py``):
+* ``sentiment``: + = more greed than usual (Fear & Greed index, the whole market);
+* ``liquidity``: + = more new money in dollar stablecoins than usual (30 days);
+* ``valuation``: + = price high against what holders paid (MVRV; BTC and ETH);
+* ``exchange_flows``: + = more coins going INTO exchanges than usual (often to be sold).
 """
 
 from __future__ import annotations
@@ -55,6 +62,10 @@ DIMENSIONS: dict[str, tuple[tuple[str, int], ...]] = {
         ("bb_width20", 1),
     ),
     "buy_pressure": (("taker_buy7", 1),),
+    "sentiment": (("fear_greed", 1),),
+    "liquidity": (("stablecoins_30d", 1),),
+    "valuation": (("mvrv", 1),),
+    "exchange_flows": (("exchange_netflow_30d", 1),),
 }
 
 SINGLE_AGREEMENT = 0.5
