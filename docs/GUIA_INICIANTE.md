@@ -247,6 +247,8 @@ Estratégia C1 (rompimento de volatilidade, velas de 4 horas): baixe antes as ve
 
 Estratégia L2 (DCA inteligente): `uv run ci backtest l2`. Precisa das velas diárias do BTC desde 7 meses antes do início (para a média de 200 dias). Mostra, mês a mês, quanto comprou e por quê, e compara com o DCA comum aportando o mesmo dinheiro.
 
+Estratégia L1 (parte de longo prazo: 17,5% em BTC, 17,5% em ETH, o resto em USDT, com bandas): `uv run ci backtest l1`. Precisa das velas diárias de BTC e ETH desde 2020. Mostra, para o período inteiro e para a metade final, a L1 ao lado dos mesmos pesos ajustados todo mês, de comprar e segurar BTC e do 50/50, e diz se ela passou nos critérios escritos na ficha antes do teste. **Rebalancear** é vender um pouco do que subiu e comprar do que caiu para voltar às fatias combinadas; **banda** é a folga permitida antes de mexer (aqui, entre 15% e 20% por moeda).
+
 Simular outro risco por operação (só simulação, não muda o `configs/base.yaml`): acrescente `--risco-por-operacao 1` (para 1%). Cada valor testado conta como uma nova tentativa no registro de experimentos, de propósito: testar muitas variações e escolher a melhor aumenta a chance de enganar a si mesmo.
 
 Triagem rápida (testar variações em segundos):

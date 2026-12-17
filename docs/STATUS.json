@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-17",
-  "headline": "O treino sem dinheiro segue no seu PC (dia 3 de 14, nenhuma falha). A Fase 5 está quase completa: os dados novos viraram notas no relatório diário, e o agendador está pronto para ligar depois de 29/12.",
+  "headline": "O treino sem dinheiro segue no seu PC (dia 3 de 14, nenhuma falha). Agora estamos testando a L1, a regra de como guardar a parte de longo prazo em BTC e ETH.",
   "current": 4,
   "phases": [
     {
@@ -80,6 +80,10 @@
   ],
   "next": [
     {
+      "title": "Teste da L1 com os preços reais",
+      "detail": "rodar no seu PC de 2020 a 2026 e comparar com a mesma divisão ajustada todo mês. Pela ficha, só fica se der o mesmo risco e retorno operando menos vezes"
+    },
+    {
       "title": "Acompanhar os 14 dias do treino",
       "detail": "uma rodada por hora com M1, C1 e T1, só com dinheiro de mentira. Aprovado com 14 dias completos (29/12 07:00) e nenhuma falha grave"
     },
@@ -99,6 +103,11 @@
   "recent": [
     {
       "date": "2026-12-17",
+      "title": "Estratégia L1 programada",
+      "detail": "regra para a parte de longo prazo: 17,5% em Bitcoin, 17,5% em Ethereum e o resto em dólar digital (USDT), mexendo só quando uma moeda sai da faixa de 15% a 20%. Respeita o seu limite de 20% por moeda. Falta o teste com os preços reais desde 2020"
+    },
+    {
+      "date": "2026-12-17",
       "title": "Agendador pronto",
       "detail": "o programa que gera os relatórios e atualiza os dados todo dia sozinho está pronto para rodar no seu PC junto com o robô. Ele fica desligado até o fim do treino (29/12) e não envia ordens"
     },
@@ -116,11 +125,6 @@
       "date": "2026-12-17",
       "title": "Estudo de eventos",
       "detail": "um comando novo mede o que o preço fez em 1, 7 e 30 dias depois de um dia de queda, alta ou volume muito fora do normal, ou do primeiro dia de Medo Extremo ou Ganância Extrema. Nos seus dados, depois do Medo Extremo o preço caiu mais que o normal na semana seguinte, mas a evidência ainda é fraca para virar estratégia"
-    },
-    {
-      "date": "2026-12-17",
-      "title": "Detector de dias anormais",
-      "detail": "um comando novo marca os dias em que o preço ou o volume de negociação ficaram muito fora do normal, comparando cada dia só com os 90 dias anteriores. Nos seus dados de 2020 a 2026 ele reconheceu as 7 crises conhecidas no Bitcoin (COVID, LUNA, FTX, USDC e outras). Ele não prevê: avisa no fim do dia em que algo estranho aconteceu"
     }
   ]
 }
