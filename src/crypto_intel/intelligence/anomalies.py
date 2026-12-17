@@ -7,9 +7,10 @@ Two detectors, both using only data known at the close of each day (point-in-tim
   ``z`` standard deviations at or above ``watch_z`` is "atenção"; at or above ``alert_z``
   it is "alerta".
 * ``peg_anomalies``: for a pair of two dollar stablecoins (e.g. USDCUSDT), days whose low or
-  high moved more than ``watch`` / ``alert`` away from 1. A day that closed near 1 (less than
-  ``watch`` away) is only an isolated spike: it is reported apart and never above "atenção",
-  because one stray trade is not a stablecoin losing its value.
+  high moved more than ``watch`` / ``alert`` away from 1. The level comes from where the day
+  CLOSED (a stablecoin that stayed away from 1 until the close is the real problem); a day
+  that closed near 1 (less than ``watch`` away) is only an isolated spike, reported apart
+  and never above "atenção", because one stray trade is not a stablecoin losing its value.
 
 Research and monitoring only (floats); nothing here sends orders.
 """
@@ -39,7 +40,7 @@ class Anomaly:
     day: datetime
     level: Level
     what: str
-    value: float  # z (price/volume) or the worst distance from 1 (peg)
+    value: float  # z (price/volume); peg: distance of the close from 1 (spike: of the extreme)
 
 
 def _z(value: float, ref: Sequence[float]) -> float:
@@ -105,8 +106,9 @@ def peg_anomalies(
         lvl = _level(dist, watch, alert)
         if lvl is None:
             continue
-        if abs(close - 1) >= watch:
-            out.append(Anomaly(day, lvl, PEG_CLOSED_OFF, dist))
+        off = abs(close - 1)
+        if off >= watch:
+            out.append(Anomaly(day, _level(off, watch, alert) or Level.WATCH, PEG_CLOSED_OFF, off))
         else:
             out.append(Anomaly(day, Level.WATCH, PEG_SPIKE, dist))
     return out
