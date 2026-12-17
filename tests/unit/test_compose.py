@@ -27,3 +27,14 @@ def test_scheduler_service() -> None:
     assert "./data:/app/data" in svc["volumes"]
     assert any(v.endswith(":ro") and "STATUS.json" in v for v in svc["volumes"])
     assert svc["environment"]["CI_DATA_DIR"] == "/app/data"
+
+
+def test_every_documented_start_of_the_scheduler_names_the_service() -> None:
+    """Without the service name, `up --build` also rebuilds and restarts the paper robot."""
+    texts = [
+        (ROOT / "compose.yaml").read_text(encoding="utf-8"),
+        (ROOT / "docs" / "runbooks" / "agendador.md").read_text(encoding="utf-8"),
+    ]
+    lines = [x for t in texts for x in t.splitlines() if "--profile agendador up" in x]
+    assert lines
+    assert all("up -d --build scheduler" in x for x in lines)

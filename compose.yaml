@@ -49,7 +49,8 @@ services:
   # Agendador (F3.07, F5.01e): todo dia às 08:00 (Brasília) atualiza velas e dados de fora
   # do preço e gera o relatório diário; às segundas, 08:15, o semanal. Só leitura de mercado:
   # não envia ordens nem mexe no robô de treino. Desligado até o fim do treino (29/12).
-  # Ligar: docker compose --profile agendador up -d --build   (docs/runbooks/agendador.md)
+  # Ligar SÓ ele (sem reiniciar o robô de treino), sempre com o nome no fim:
+  #   docker compose --profile agendador up -d --build scheduler   (docs/runbooks/agendador.md)
   scheduler:
     build:
       context: .
