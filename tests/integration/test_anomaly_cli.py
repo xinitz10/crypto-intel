@@ -107,6 +107,8 @@ def test_stablecoin_pair_uses_the_peg_rule(env: Path) -> None:
     assert "Episódios: 2 (com alerta: 1)" in out.output  # the lone trade is only "atenção"
     assert "Picos isolados (fecharam perto de 1, ficam em atenção): 1" in out.output
     assert "  - 2022-06-01: extremo do dia a 50,0% de 1" in out.output
+    assert "Dias que fecharam longe de 1: 1" in out.output
+    assert "  - 2023-01-20: fechou a 3,0% de 1 (alerta)" in out.output
     assert "- FTX (08/11/2022): sem dados suficientes (faltam velas nesses dias)" in out.output
     assert "- LUNA/UST (09/05/2022): NÃO marcada" in out.output
 
