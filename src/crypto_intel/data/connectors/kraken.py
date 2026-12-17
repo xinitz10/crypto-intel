@@ -26,7 +26,7 @@ class KrakenClient:
         self,
         client: httpx.Client | None = None,
         base_url: str | None = None,
-        max_retries: int = 2,
+        max_retries: int = 0,  # one call per check (DECISIONS_LOG #20); never insist
         backoff_seconds: float = 2.0,
     ) -> None:
         self._client = client or httpx.Client(timeout=30.0)
