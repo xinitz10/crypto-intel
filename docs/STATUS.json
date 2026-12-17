@@ -99,6 +99,11 @@
   "recent": [
     {
       "date": "2026-12-17",
+      "title": "Monitor do USDT com 3 fontes",
+      "detail": "como você pediu, a corretora Kraken virou a terceira fonte do preço do USDT, com uma consulta por conferência e só para uso pessoal. Agora o monitor compara DefiLlama, Binance e Kraken, e vale o pior valor"
+    },
+    {
+      "date": "2026-12-17",
       "title": "Relatório semanal",
       "detail": "um resumo da semana em português: como foi o treino, o que o mercado fez, se o USDT ficou perto de 1 dólar, que testes fizemos e o que depende de você. Por enquanto sai com o comando ci report semanal; sair sozinho às segundas fica para depois do treino"
     },
@@ -116,11 +121,6 @@
       "date": "2026-12-16",
       "title": "Monitor do USDT",
       "detail": "um comando novo confere, por duas fontes, se o USDT (o dólar digital em que fica todo o caixa do robô) continua valendo 1 dólar. Se ele se afastar mais de 2%, ou se não der para conferir, o aviso é para não comprar nada novo. Ainda não está ligado ao robô de treino"
-    },
-    {
-      "date": "2026-12-16",
-      "title": "Teste de sorte ainda mais rigoroso",
-      "detail": "agora ele soma também as variações testadas de todas as outras ideias (cerca de 180 tentativas no total). Quanto mais tentativas, mais difícil uma ideia passar só por sorte. A fonte de volatilidade das opções (Deribit) ficou em espera: os termos de uso proíbem baixar dados de forma automática"
     }
   ]
 }

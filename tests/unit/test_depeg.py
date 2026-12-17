@@ -11,12 +11,14 @@ import pytest
 
 from crypto_intel.data.connectors.binance_market import BinanceMarketClient
 from crypto_intel.data.connectors.defillama import DefiLlamaClient
+from crypto_intel.data.connectors.kraken import KrakenClient
 from crypto_intel.risk.depeg import (
     PegFormatError,
     PegLevel,
     PegQuote,
     assess_peg,
     book_mid,
+    kraken_mid,
     llama_prices,
     quotes_from,
 )
@@ -165,3 +167,55 @@ def test_odd_defillama_answers_are_errors(payload: object) -> None:
 def test_odd_binance_answers_are_errors(payload: object) -> None:
     with pytest.raises(PegFormatError):
         book_mid(payload)
+
+
+# shape of the live answer seen on 16/12 (api.kraken.com/0/public/Ticker?pair=USDTUSD)
+KRAKEN: dict[str, object] = {
+    "error": [],
+    "result": {
+        "USDTZUSD": {
+            "a": ["0.99866000", "295805", "295805.000"],
+            "b": ["0.99865000", "152391", "152391.000"],
+            "c": ["0.99865000", "335.84200000"],
+        }
+    },
+}
+
+
+def test_kraken_request_and_mid() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json=KRAKEN)
+
+    c = KrakenClient(
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+        base_url="https://kraken.example.test",
+    )
+    assert kraken_mid(json.loads(c.ticker_raw("USDTUSD"))) == Decimal("0.998655")
+    assert seen[0].url.path == "/0/public/Ticker"
+    assert seen[0].url.params["pair"] == "USDTUSD"
+    assert "API-Key" not in seen[0].headers
+
+
+def test_kraken_is_a_separate_estimate_timed_by_the_call() -> None:
+    quotes = quotes_from({}, None, NOW, Decimal("0.9987"))
+    assert [(q.usd, q.as_of) for q in quotes] == [(Decimal("0.9987"), NOW)]
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        [],
+        {"error": ["EGeneral:Invalid arguments"], "result": {}},
+        {"error": [], "result": {}},
+        {"error": [], "result": {"A": {"a": ["1"], "b": ["1"]}, "B": {"a": ["1"], "b": ["1"]}}},
+        {"error": [], "result": {"A": {"a": [], "b": ["1"]}}},
+        {"error": [], "result": {"A": {"a": ["0.9"], "b": ["1.0"]}}},
+        {"error": [], "result": {"A": []}},
+    ],
+)
+def test_odd_kraken_answers_are_errors(payload: object) -> None:
+    with pytest.raises(PegFormatError):
+        kraken_mid(payload)
