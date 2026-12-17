@@ -156,8 +156,13 @@ from crypto_intel.execution.adapters.binance_testnet import (
 )
 from crypto_intel.execution.order_journal import PostgresOrderJournal
 from crypto_intel.features.engine import FEATURES, FeatureEngine, FeatureRow
+from crypto_intel.intelligence.anomalies import (
+    PEG_SPIKE,
+    Anomaly,
+    peg_anomalies,
+    price_volume_anomalies,
+)
 from crypto_intel.intelligence.anomalies import WINDOW as ANOMALY_WINDOW
-from crypto_intel.intelligence.anomalies import Anomaly, peg_anomalies, price_volume_anomalies
 from crypto_intel.intelligence.anomalies import Level as AnomalyLevel
 from crypto_intel.intelligence.anomalies import episodes as anomaly_episodes
 from crypto_intel.intelligence.regimes import RegimeRow, regime_rows, spells, transition_matrix
@@ -4285,8 +4290,9 @@ def monitor_anomalies(
         )
         first_judged = all_days[0]
         rule = (
-            "mínima ou máxima do dia a mais de 0,5% de 1 (atenção) ou 2% (alerta); se o dia"
-            " fechou perto de 1, é só um pico isolado e fica em atenção"
+            "mínima ou máxima do dia a mais de 0,5% de 1; o nível vem do fechamento"
+            " (a mais de 0,5% de 1 = atenção, 2% = alerta); se o dia fechou perto de 1, é só"
+            " um pico isolado e fica em atenção"
         )
     else:
         found = price_volume_anomalies(
@@ -4315,7 +4321,16 @@ def monitor_anomalies(
     )
 
     def value_of(a: Anomaly) -> str:
-        return f"{pt(a.value * 100, 1)}% de 1" if stable else f"{pt(a.value, 1)} desvios"
+        if not stable:
+            return f"{pt(a.value, 1)} desvios"
+        where = "extremo do dia" if a.what == PEG_SPIKE else "fechou"
+        return f"{where} a {pt(a.value * 100, 1)}% de 1"
+
+    if stable:
+        spikes = [a for a in found if a.what == PEG_SPIKE]
+        typer.echo(f"Picos isolados (fecharam perto de 1, ficam em atenção): {len(spikes)}")
+        for a in sorted(spikes, key=lambda a: -a.value)[:5]:
+            typer.echo(f"  - {a.day:%Y-%m-%d}: {value_of(a)}")
 
     typer.echo("")
     typer.echo("Episódios com alerta:")

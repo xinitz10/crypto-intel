@@ -58,7 +58,7 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     eth_first = datetime(2022, 3, 1, tzinfo=UTC)
     write_bars(tmp_path, "ETHUSDT", [(c, c * 1.01, c * 0.99, c) for c in closes], eth_first)
     peg = [(1.0, 1.0004, 0.9996, 1.0)] * N
-    peg[(datetime(2023, 1, 20, tzinfo=UTC) - DAY0).days] = (1.0, 1.0, 0.96, 0.99)
+    peg[(datetime(2023, 1, 20, tzinfo=UTC) - DAY0).days] = (1.0, 1.0, 0.96, 0.97)
     peg[(datetime(2022, 6, 1, tzinfo=UTC) - DAY0).days] = (1.0, 1.0, 0.5, 1.0)  # lone trade
     write_bars(tmp_path, "USDCUSDT", peg, skip=range(FTX - 2, FTX + 6))
     return tmp_path
@@ -103,8 +103,10 @@ def test_stablecoin_pair_uses_the_peg_rule(env: Path) -> None:
     assert "a mais de 0,5% de 1" in out.output
     assert "AVISO: 8 dias sem vela no período (1 buraco):" in out.output
     assert "  - 2022-11-06 a 2022-11-13 (8 dias)" in out.output
-    assert "- 2023-01-20 a 2023-01-20: fechou longe de 1 (pior: 4,0% de 1)" in out.output
+    assert "- 2023-01-20 a 2023-01-20: fechou longe de 1 (pior: fechou a 3,0% de 1)" in out.output
     assert "Episódios: 2 (com alerta: 1)" in out.output  # the lone trade is only "atenção"
+    assert "Picos isolados (fecharam perto de 1, ficam em atenção): 1" in out.output
+    assert "  - 2022-06-01: extremo do dia a 50,0% de 1" in out.output
     assert "- FTX (08/11/2022): sem dados suficientes (faltam velas nesses dias)" in out.output
     assert "- LUNA/UST (09/05/2022): NÃO marcada" in out.output
 

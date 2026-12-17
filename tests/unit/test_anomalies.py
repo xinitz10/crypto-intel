@@ -72,10 +72,10 @@ def test_peg_levels() -> None:
     assert [(a.day, a.level, a.what) for a in found] == [
         (days[1], Level.WATCH, PEG_CLOSED_OFF),
         (days[2], Level.ALERT, PEG_CLOSED_OFF),
-        (days[3], Level.ALERT, PEG_CLOSED_OFF),
+        (days[3], Level.WATCH, PEG_CLOSED_OFF),  # high 1.021, but it closed 1.2% away
         (days[4], Level.WATCH, PEG_SPIKE),  # one stray trade at 0.20, closed at 0.999
     ]
-    assert found[1].value == pytest.approx(0.03)
+    assert found[1].value == pytest.approx(0.02)  # the close decides: 0.98
     assert found[3].value == pytest.approx(0.80)
 
 
