@@ -141,11 +141,17 @@ def build_daily_report(
     fresh = freshness(data, instruments, now)
     for row in fresh.iter_rows(named=True):
         lines.append(
-            f"- {row['ativo'].split(':')[1]}: última vela {row['ultima_vela'] or '—'},"
+            f"- {row['ativo'].split(':')[1]}: última vela"
+            f" {_br(row['ultima_vela']) if row['ultima_vela'] else '—'},"
             f" {row['status']}"
         )
     outside = external_freshness(now, root)
     lines += [f"- {label}: {text}" for label, text in outside]
+    lines += [
+        "",
+        f"As notas usam só o que já era conhecido no fechamento de {_br(day)}; um dado medido"
+        " depois disso entra no relatório de amanhã.",
+    ]
     if (fresh["status"] != "em dia").any() or any("atrasado" in t for _, t in outside):
         lines += [
             "",

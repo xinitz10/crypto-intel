@@ -78,6 +78,9 @@ def test_new_dimensions_in_scores_and_daily_report(tmp_path: Path) -> None:
     assert f"- Medo e Ganância (Alternative.me): último dia medido {last_fg:%d/%m/%Y}, em dia" in md
     assert "- Blockchain do BTC (Coin Metrics): não baixado (as notas dele ficam n/d)" in md
     assert "**Atenção:** dados atrasados" not in md
+    last_bar = START + timedelta(days=DAYS - 1)
+    assert f"- BTCUSDT: última vela {last_bar:%d/%m/%Y}, em dia" in md
+    assert f"conhecido no fechamento de {last_bar:%d/%m/%Y}; um dado medido" in md
     late = build_daily_report(data, INSTS, NOW + timedelta(days=3), tmp_path).markdown
     assert "Medo e Ganância (Alternative.me): último dia medido" in late
     assert "atrasado: as notas dele ficam n/d" in late
