@@ -82,6 +82,7 @@ from crypto_intel.data.connectors.coinmetrics import ATTRIBUTION as COINMETRICS_
 from crypto_intel.data.connectors.coinmetrics import CoinMetricsClient
 from crypto_intel.data.connectors.defillama import ATTRIBUTION as DEFILLAMA_ATTRIBUTION
 from crypto_intel.data.connectors.defillama import DefiLlamaClient
+from crypto_intel.data.connectors.kraken import KrakenClient
 from crypto_intel.data.cost_calibration import calibrate, pt
 from crypto_intel.data.ingest.binance_market import (
     latest_symbol_rules,
@@ -202,6 +203,7 @@ from crypto_intel.risk.depeg import (
     PegLevel,
     assess_peg,
     book_mid,
+    kraken_mid,
     llama_prices,
     quotes_from,
 )
@@ -4029,8 +4031,13 @@ def monitor_usdt() -> None:
         raise
     except (httpx.HTTPError, ValueError) as exc:
         problems.append(f"Binance sem resposta válida ({exc})")
+    kraken: Decimal | None = None
+    try:
+        kraken = kraken_mid(json.loads(KrakenClient().ticker_raw("USDTUSD")))
+    except (httpx.HTTPError, ValueError) as exc:
+        problems.append(f"Kraken sem resposta válida ({exc})")
     now = clock.now()
-    report = assess_peg(quotes_from(prices, mid, now), now, limit)
+    report = assess_peg(quotes_from(prices, mid, now, kraken), now, limit)
     typer.echo(f"USDT em dólar, {now:%Y-%m-%d %H:%M} UTC (limite: {pt(float(limit * 100), 1)}%)")
     for q in report.stale:
         problems.append(f"{q.source}: cotação velha ({q.as_of:%Y-%m-%d %H:%M} UTC), ignorada")
@@ -4070,10 +4077,13 @@ def monitor_usdt() -> None:
             + "\n"
         )
     typer.echo(f"Registro: {log}")
-    typer.echo("Fontes: DefiLlama (coins.llama.fi), dados abertos; Binance (USDCUSDT)")
+    typer.echo(
+        "Fontes: DefiLlama (coins.llama.fi), dados abertos; Binance (USDCUSDT);"
+        " Kraken (USDTUSD, uso pessoal)"
+    )
     if report.blocks_new_risk:
         raise typer.Exit(code=2)
-    if fresh < 2:
+    if fresh < 2:  # at least two of the three estimates must agree to trust "ok"
         typer.echo("Só uma estimativa valeu: resultado menos confiável (código de saída 1).")
         raise typer.Exit(code=1)
 

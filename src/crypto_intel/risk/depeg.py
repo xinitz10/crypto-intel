@@ -1,12 +1,15 @@
 """How far USDT is from 1 US dollar (SPEC section 13: stablecoin depeg monitor).
 
 Cash and every pair are in USDT (DECISIONS_LOG #1), so a USDT depeg hits the whole robot.
-Two independent estimates of the USDT price in dollars are compared with the configured
-limit (``risco.depeg_maximo_stablecoin``, 2%):
+Up to three estimates of the USDT price in dollars are compared with the configured limit
+(``risco.depeg_maximo_stablecoin``, 2%):
 
 * the aggregated USDT price of DefiLlama's coins API;
 * USDC's aggregated dollar price divided by Binance's USDCUSDT mid price (how many USDT one
-  USDC buys where we trade).
+  USDC buys where we trade);
+* the USDT/USD mid price on Kraken (an exchange with a real dollar market, independent of
+  DefiLlama). Its answer has no timestamp, so the time of the call is used: a frozen
+  Kraken price would not be noticed as old.
 
 The worst fresh estimate decides. Fail closed: with no fresh estimate the answer is
 "sem dado", which is treated like a breach (no new risk), never like "ok".
@@ -96,12 +99,37 @@ def book_mid(payload: object) -> Decimal:
     return (bid + ask) / 2
 
 
+def kraken_mid(payload: object) -> Decimal:
+    """Mid price of a Kraken ``/0/public/Ticker`` answer for one pair."""
+    if not isinstance(payload, Mapping):
+        raise PegFormatError("resposta da Kraken fora do formato")
+    errors = payload.get("error")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+    if errors:
+        raise PegFormatError(f"a Kraken respondeu com erro: {errors}")
+    result = payload.get("result")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+    if not isinstance(result, Mapping) or len(result) != 1:  # pyright: ignore[reportUnknownArgumentType]
+        raise PegFormatError("resposta da Kraken sem exatamente um par")
+    (ticker,) = result.values()  # pyright: ignore[reportUnknownVariableType]
+    if not isinstance(ticker, Mapping):
+        raise PegFormatError("resposta da Kraken fora do formato")
+    ask_l = ticker.get("a")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+    bid_l = ticker.get("b")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+    if not isinstance(ask_l, list) or not isinstance(bid_l, list) or not ask_l or not bid_l:
+        raise PegFormatError("resposta da Kraken sem melhor compra e venda")
+    ask = _decimal(ask_l[0], "melhor venda na Kraken")  # pyright: ignore[reportUnknownArgumentType]
+    bid = _decimal(bid_l[0], "melhor compra na Kraken")  # pyright: ignore[reportUnknownArgumentType]
+    if ask < bid:
+        raise PegFormatError("livro da Kraken invertido")
+    return (bid + ask) / 2
+
+
 def quotes_from(
     prices: Mapping[str, tuple[Decimal, datetime]],
     usdc_usdt_mid: Decimal | None,
     mid_time: datetime,
+    kraken_usd: Decimal | None = None,
 ) -> list[PegQuote]:
-    """The two estimates of dollars per USDT that the inputs allow."""
+    """The estimates of dollars per USDT that the inputs allow (up to three)."""
     out: list[PegQuote] = []
     if "tether" in prices:
         usd, at = prices["tether"]
@@ -113,6 +141,8 @@ def quotes_from(
                 "USDC na DefiLlama ÷ USDCUSDT na Binance", usdc / usdc_usdt_mid, min(at, mid_time)
             )
         )
+    if kraken_usd is not None:
+        out.append(PegQuote("Kraken (USDT/USD, hora da consulta)", kraken_usd, mid_time))
     return out
 
 
