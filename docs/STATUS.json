@@ -99,6 +99,11 @@
   "recent": [
     {
       "date": "2026-12-17",
+      "title": "Detector de dias anormais",
+      "detail": "um comando novo marca os dias em que o preço ou o volume de negociação ficaram muito fora do normal, comparando cada dia só com os 90 dias anteriores, e confere se as crises do passado (COVID, LUNA, FTX, USDC) aparecem. Para o USDC, marca quando ele se afasta de 1 dólar"
+    },
+    {
+      "date": "2026-12-17",
       "title": "Monitor do USDT com 3 fontes",
       "detail": "como você pediu, a corretora Kraken virou a terceira fonte do preço do USDT, com uma consulta por conferência e só para uso pessoal. Agora o monitor compara DefiLlama, Binance e Kraken, e vale o pior valor"
     },
@@ -116,11 +121,6 @@
       "date": "2026-12-17",
       "title": "Estudo de fatores",
       "detail": "um comando novo mede se um dado (Medo e Ganância, dinheiro em stablecoins ou MVRV) costuma vir antes de alta ou queda do preço, em 1, 7 e 30 dias. Assim testamos a ideia antes de gastar uma estratégia nela. Cada estudo conta no teste de sorte"
-    },
-    {
-      "date": "2026-12-16",
-      "title": "Monitor do USDT",
-      "detail": "um comando novo confere, por duas fontes, se o USDT (o dólar digital em que fica todo o caixa do robô) continua valendo 1 dólar. Se ele se afastar mais de 2%, ou se não der para conferir, o aviso é para não comprar nada novo. Ainda não está ligado ao robô de treino"
     }
   ]
 }
