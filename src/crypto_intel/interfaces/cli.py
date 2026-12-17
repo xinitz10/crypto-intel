@@ -156,6 +156,9 @@ from crypto_intel.execution.adapters.binance_testnet import (
 )
 from crypto_intel.execution.order_journal import PostgresOrderJournal
 from crypto_intel.features.engine import FEATURES, FeatureEngine, FeatureRow
+from crypto_intel.intelligence.anomalies import Level as AnomalyLevel
+from crypto_intel.intelligence.anomalies import episodes as anomaly_episodes
+from crypto_intel.intelligence.anomalies import peg_anomalies, price_volume_anomalies
 from crypto_intel.intelligence.regimes import RegimeRow, regime_rows, spells, transition_matrix
 from crypto_intel.intelligence.scores import DimensionScore, ScoreParams, ScoreRow, score_rows
 from crypto_intel.intelligence.snapshot import (
@@ -4186,3 +4189,89 @@ def research_factor(
         f"Registro de experimentos: {len(rep.horizons)} tentativas (uma por horizonte);"
         f" o fator '{name}' soma {trials}"
     )
+
+
+# Known crises (SPEC 10.2 item 8), to check that the detector sees them: (name, first day)
+KNOWN_CRISES = (
+    ("COVID", date(2020, 3, 12)),
+    ("maio de 2021", date(2021, 5, 19)),
+    ("LUNA/UST", date(2022, 5, 9)),
+    ("FTX", date(2022, 11, 8)),
+    ("depeg do USDC", date(2023, 3, 10)),
+    ("desmonte do carry trade do iene", date(2024, 8, 5)),
+    ("cascata de liquidações", date(2025, 10, 10)),
+)
+STABLE_PAIRS = {"USDCUSDT", "FDUSDUSDT", "TUSDUSDT", "DAIUSDT", "USDPUSDT"}
+
+
+@monitor_app.command("anomalias")
+def monitor_anomalies(
+    symbol: str = typer.Option("BTCUSDT", help="Par (velas diárias já baixadas)"),
+    start: str = typer.Option("2020-01", help="Primeiro mês, formato AAAA-MM"),
+    end: str = typer.Option("2026-11", help="Último mês (inclusive), formato AAAA-MM"),
+) -> None:
+    """Dias muito fora do normal (preço, volume ou par de stablecoins), comparando só com o
+    passado, e se as crises conhecidas aparecem. Só leitura; não conta como tentativa."""
+    symbol = symbol.strip().upper()
+    t0, t1 = _period(start, end)
+    bars = load_bars(instrument_id(EXCHANGE, symbol), BarInterval.D1)
+    if not bars.is_empty():
+        bars = bars.filter((pl.col("open_time") >= t0) & (pl.col("open_time") < t1))
+    if bars.is_empty():
+        typer.echo(
+            f"ERRO: sem velas diárias de {symbol} no período. Rode antes:"
+            f" uv run ci data download {symbol} --interval 1d --start {start} --end {end}"
+        )
+        raise typer.Exit(code=1)
+    days: list[datetime] = bars["open_time"].to_list()
+    if symbol in STABLE_PAIRS:
+        found = peg_anomalies(days, bars["low"].to_list(), bars["high"].to_list())
+        rule = "mínima ou máxima do dia a mais de 0,5% de 1 (atenção) ou 2% (alerta)"
+    else:
+        found = price_volume_anomalies(
+            days, bars["close"].to_list(), bars["quote_volume"].to_list()
+        )
+        rule = (
+            "variação do dia ou volume a mais de 3 desvios (atenção) ou 4 desvios (alerta)"
+            " do normal dos 90 dias anteriores"
+        )
+    typer.echo(f"Dias anormais de {symbol}, {days[0]:%Y-%m-%d} a {days[-1]:%Y-%m-%d}")
+    typer.echo(f"Regra: {rule}. Cada dia é comparado só com o passado.")
+    eps = anomaly_episodes(found)
+    alerts = [e for e in eps if any(a.level is AnomalyLevel.ALERT for a in e)]
+    typer.echo(
+        f"Episódios: {len(eps)} (com alerta: {len(alerts)}); dias marcados:"
+        f" {len({a.day for a in found})} de {len(days)}"
+    )
+    typer.echo("")
+    typer.echo("Episódios com alerta:")
+    for e in alerts:
+        kinds = sorted({a.what for a in e})
+        worst = max(e, key=lambda a: abs(a.value))
+        value = (
+            f"{pt(worst.value * 100, 1)}% de 1"
+            if symbol in STABLE_PAIRS
+            else f"{pt(worst.value, 1)} desvios"
+        )
+        typer.echo(
+            f"- {e[0].day:%Y-%m-%d} a {e[-1].day:%Y-%m-%d}: {', '.join(kinds)} (pior: {value})"
+        )
+    if not alerts:
+        typer.echo("- nenhum")
+    typer.echo("")
+    typer.echo("Crises conhecidas no período (o detector deveria marcar até 3 dias depois):")
+    for name, first in KNOWN_CRISES:
+        start_dt = datetime(first.year, first.month, first.day, tzinfo=UTC)
+        if not days[0] <= start_dt <= days[-1]:
+            continue
+        hit = [a for a in found if timedelta(0) <= a.day - start_dt <= timedelta(days=3)]
+        if not hit:
+            seen = "NÃO marcada"
+        else:
+            top = (
+                AnomalyLevel.ALERT
+                if any(a.level is AnomalyLevel.ALERT for a in hit)
+                else AnomalyLevel.WATCH
+            )
+            seen = f"marcada ({top.value})"
+        typer.echo(f"- {name} ({first:%d/%m/%Y}): {seen}")
