@@ -46,5 +46,29 @@ services:
     restart: unless-stopped
     profiles: ["paper"]
 
+  # Agendador (F3.07, F5.01e): todo dia às 08:00 (Brasília) atualiza velas e dados de fora
+  # do preço e gera o relatório diário; às segundas, 08:15, o semanal. Só leitura de mercado:
+  # não envia ordens nem mexe no robô de treino. Desligado até o fim do treino (29/12).
+  # Ligar: docker compose --profile agendador up -d --build   (docs/runbooks/agendador.md)
+  scheduler:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      CI_DATA_DIR: /app/data
+    user: "1000:1000"
+    volumes:
+      - ./data:/app/data
+      - ./docs/STATUS.json:/app/docs/STATUS.json:ro   # "o que depende de você" no semanal
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["ci", "scheduler"]
+    restart: unless-stopped
+    profiles: ["agendador"]
+
 volumes:
   pgdata:
