@@ -41,9 +41,20 @@ def test_correlations() -> None:
 
 
 def test_as_of_uses_only_what_was_published_and_drops_stale_values() -> None:
-    pts = [Point(T0 + DAY, 1.0), Point(T0 + 3 * DAY, 2.0)]
-    at = [T0, T0 + DAY, T0 + 2 * DAY, T0 + 3 * DAY - timedelta(seconds=1), T0 + 10 * DAY]
-    assert as_of(pts, at, timedelta(days=3)) == [None, 1.0, 1.0, 1.0, None]
+    # day 0 published on day 1; day 2 published on day 3
+    pts = [Point(T0 + DAY, 1.0, T0), Point(T0 + 3 * DAY, 2.0, T0 + 2 * DAY)]
+    at = [T0, T0 + DAY, T0 + 2 * DAY, T0 + 3 * DAY, T0 + 5 * DAY, T0 + 6 * DAY]
+    assert as_of(pts, at, timedelta(days=3)) == [None, 1.0, 1.0, 2.0, 2.0, None]
+
+
+def test_age_counts_from_the_measured_day_not_from_publication() -> None:
+    late = [Point(T0 + 3 * DAY, 1.0, T0)]  # day 0 published only on day 3
+    assert as_of(late, [T0 + 3 * DAY, T0 + 4 * DAY], timedelta(days=3)) == [1.0, None]
+
+
+def test_a_late_revision_of_an_old_day_does_not_hide_the_newest_day() -> None:
+    pts = [Point(T0 + 2 * DAY, 2.0, T0 + DAY), Point(T0 + 3 * DAY, 9.0, T0)]
+    assert as_of(pts, [T0 + 3 * DAY], timedelta(days=3)) == [2.0]
 
 
 def test_quantile_means() -> None:
@@ -72,6 +83,8 @@ def test_a_factor_that_knows_tomorrow_has_ic_one() -> None:
     seven = rep.horizons[1]
     assert seven.n_independent == math.ceil(seven.n / 7)  # only non-overlapping days
     assert 0 < seven.rank_ic < 1
+    assert seven.t_min <= seven.t_stat <= seven.t_max  # first-day choice shown as a range
+    assert one.t_min == one.t_max == one.t_stat or math.isnan(one.t_stat)
 
 
 def test_noise_has_small_ic_and_high_turnover() -> None:

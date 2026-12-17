@@ -35,7 +35,7 @@ class FactorDataError(ValueError):
 def factor_points(name: str, symbol: str, root: Path | None = None) -> list[Point]:
     if name == "medo-ganancia":
         df = load_fear_greed(root)
-        return [Point(a, float(v)) for a, v in zip(df["available_time"], df["value"], strict=True)]
+        return _points(df)
     if name == "stablecoins-30d":
         return _stablecoin_change(load_stablecoin_supply(root))
     if name == "mvrv":
@@ -45,8 +45,15 @@ def factor_points(name: str, symbol: str, root: Path | None = None) -> list[Poin
         df = load_onchain(root).filter(
             (pl.col("asset") == asset) & (pl.col("metric") == MVRV_METRIC)
         )
-        return [Point(a, float(v)) for a, v in zip(df["available_time"], df["value"], strict=True)]
+        return _points(df)
     raise FactorDataError(f"fator desconhecido '{name}'. Disponíveis: {', '.join(FACTORS)}")
+
+
+def _points(df: pl.DataFrame) -> list[Point]:
+    return [
+        Point(a, float(v), e)
+        for a, v, e in zip(df["available_time"], df["value"], df["event_time"], strict=True)
+    ]
 
 
 def _stablecoin_change(df: pl.DataFrame) -> list[Point]:
@@ -59,5 +66,5 @@ def _stablecoin_change(df: pl.DataFrame) -> list[Point]:
         before = days.get(day - timedelta(days=STABLE_DAYS))
         if before is None or before[1] <= 0:
             continue
-        out.append(Point(max(avail, before[0]), value / before[1] - 1))
+        out.append(Point(max(avail, before[0]), value / before[1] - 1, day))
     return out

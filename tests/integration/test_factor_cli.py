@@ -70,4 +70,5 @@ def test_factor_report(env: Path, name: str) -> None:
     assert "     1 d" in out and "     7 d" in out
     assert "olhar fatores também é uma tentativa" in out
     counts = trial_counts(verify(env / "research"))
-    assert counts[f"fator:{name}"] == 1
+    assert counts[f"fator:{name}"] == 2  # one attempt per horizon (1 and 7 days)
+    assert "faixa do t" in out
