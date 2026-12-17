@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-17",
-  "headline": "O treino sem dinheiro segue no seu PC (dia 3 de 14, nenhuma falha). Medimos os três dados novos e nenhum avisa antes quando o preço vai subir ou cair.",
+  "headline": "O treino sem dinheiro segue no seu PC (dia 3 de 14, nenhuma falha). A Fase 5 está quase completa: os dados novos viraram notas no relatório diário, e o agendador está pronto para ligar depois de 29/12.",
   "current": 4,
   "phases": [
     {
@@ -38,14 +38,14 @@
       "name": "Treino sem dinheiro",
       "plain": "controle de risco e o robô operando com dinheiro de mentira (paper), 24 horas por dia",
       "state": "current",
-      "note": "controle de risco e botão de emergência prontos; faltam itens seus para o treino"
+      "note": "treino rodando no seu PC desde 15/12, sem falhas; termina em 29/12 se completar 14 dias"
     },
     {
       "n": 5,
       "name": "Inteligência completa",
       "plain": "mais fontes de dados: blockchain, juros, sentimento, notícias",
       "state": "todo",
-      "note": "começou em 16/12 em paralelo ao treino: Medo e Ganância, stablecoins e dados da blockchain do BTC e ETH já estão no seu PC"
+      "note": "feito: Medo e Ganância, stablecoins e blockchain como notas no relatório; monitor do USDT; detector de dias anormais; estudos de fatores, eventos e defasagem; relatório semanal. Falta: juros e dólar (chave do FRED), notícias e opções (em espera)"
     },
     {
       "n": 6,
@@ -81,19 +81,19 @@
   "next": [
     {
       "title": "Acompanhar os 14 dias do treino",
-      "detail": "uma rodada por hora com M1 e C1 (nenhuma aprovada para dinheiro real) e T1, um exercitador que opera várias vezes por semana para testar as ordens. Aprovado com 14 dias completos (29/12 07:00) e nenhuma falha grave"
-    },
-    {
-      "title": "Próximos dados: juros e dólar",
-      "detail": "quando você criar a chave gratuita do FRED, baixamos juros e o índice do dólar e medimos do mesmo jeito, antes de pensar em estratégia"
-    },
-    {
-      "title": "Ligar o agendador depois do treino",
-      "detail": "já está pronto e desligado. Depois de 29/12, um comando liga o agendador junto com o robô: o relatório diário e o semanal saem sozinhos e os dados de fora do preço (humor, stablecoins, blockchain) se atualizam todo dia"
+      "detail": "uma rodada por hora com M1, C1 e T1, só com dinheiro de mentira. Aprovado com 14 dias completos (29/12 07:00) e nenhuma falha grave"
     },
     {
       "title": "Relatório final do treino",
-      "detail": "o comando já está pronto (ci paper relatorio); no fim dos 14 dias ele mostra o que o robô fez, as falhas e se a Fase 4 pode ser fechada; depois dele, a correção do simulador entra também no robô de treino"
+      "detail": "o comando já está pronto (ci paper relatorio); no fim dos 14 dias ele mostra o que o robô fez, as falhas e se a Fase 4 pode ser fechada"
+    },
+    {
+      "title": "Ligar o agendador depois do treino",
+      "detail": "já está pronto e desligado. Depois de 29/12, um comando liga só o agendador: o relatório diário e o semanal saem sozinhos e os dados de fora do preço se atualizam todo dia"
+    },
+    {
+      "title": "Próximos dados: juros e dólar",
+      "detail": "quando você criar a chave gratuita do FRED, baixamos juros e o índice do dólar, viram notas e são medidos do mesmo jeito"
     }
   ],
   "recent": [
