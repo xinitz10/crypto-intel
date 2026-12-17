@@ -14,7 +14,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from crypto_intel.data.storage import atomic_write_bytes
-from crypto_intel.intelligence.narrative import DIMENSION_NAME, REGIME_TEXT
+from crypto_intel.intelligence.narrative import DIMENSION_NAME, REGIME_TEXT, lower_name
 from crypto_intel.intelligence.snapshot import MarketStateSnapshot
 from crypto_intel.reporting.market_state import MarketData, days_available, freshness, snapshot_for
 
@@ -71,7 +71,7 @@ def _changes(today: dict[str, Any], before: dict[str, Any]) -> list[str]:
             delta = da["score"] - db["score"]
             if abs(delta) >= BIG_MOVE:
                 out.append(
-                    f"{pair}: {label.lower()} foi de {db['score']:+.0f} para"
+                    f"{pair}: {lower_name(label)} foi de {db['score']:+.0f} para"
                     f" {da['score']:+.0f} ({delta:+.0f} pontos)."
                 )
     return out
@@ -175,9 +175,15 @@ OUTSIDE_PRICE = (
     ("exchange_flows", "Fluxo às corretoras (+ = moedas entrando)"),
 )
 SOURCES_NOTE = (
-    "Fontes: índice de Medo e Ganância da Alternative.me; dinheiro em stablecoins da"
+    "Humor e stablecoins valem para o mercado todo, por isso são iguais em todos os ativos."
+    " MVRV negativo quer dizer preço baixo comparado com os últimos 4 anos do próprio ativo,"
+    " não que ele vai subir. n/d = menos de 1 ano de valores já conhecidos na época (cada dia"
+    " só usa o que estava publicado naquele dia), ou dado não baixado. O fluxo às corretoras"
+    " foi republicado pela Coin Metrics em 2026, então só deve ter nota a partir de abril de"
+    " 2027 no BTC e setembro de 2027 no ETH."
+    "\n\nFontes: índice de Medo e Ganância da Alternative.me; dinheiro em stablecoins da"
     " DefiLlama; MVRV e fluxo às corretoras da Coin Metrics Community Data (licença CC BY-NC"
-    " 4.0, uso não comercial). n/d = dado não baixado ou inexistente para o ativo."
+    " 4.0, uso não comercial)."
 )
 
 

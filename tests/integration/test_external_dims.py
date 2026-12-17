@@ -14,6 +14,7 @@ from crypto_intel.data.ingest.sentiment import fear_greed_path
 from crypto_intel.data.normalize.onchain import ONCHAIN_SCHEMA
 from crypto_intel.data.normalize.sentiment import FEAR_GREED_SCHEMA
 from crypto_intel.features.engine import FeatureRow
+from crypto_intel.intelligence.narrative import lower_name
 from crypto_intel.reporting.daily import build_daily_report
 from crypto_intel.reporting.external_features import attach_external
 from crypto_intel.reporting.market_state import load_market
@@ -72,6 +73,7 @@ def test_new_dimensions_in_scores_and_daily_report(tmp_path: Path) -> None:
     btc = next(x for x in md.splitlines() if x.startswith("| BTCUSDT | ") and "n/d" in x)
     assert btc.count("n/d") == 3  # only the mood exists in this test
     assert "Coin Metrics Community Data (licença CC BY-NC 4.0" in md
+    assert "valem para o mercado todo" in md and "abril de 2027" in md
 
 
 def onchain(days: int, inflow: float, outflow: float) -> pl.DataFrame:
@@ -106,3 +108,8 @@ def test_exchange_netflow_needs_30_full_days() -> None:
         ~((pl.col("metric") == "FlowOutExNtv") & (pl.col("event_time").dt.day() == 15))
     )
     assert exchange_netflow(df)[0].event == datetime(2024, 2, 14, tzinfo=UTC)  # hole skipped
+
+
+def test_acronyms_stay_upper_case() -> None:
+    assert lower_name("MVRV") == "MVRV"
+    assert lower_name("Humor do mercado") == "humor do mercado"

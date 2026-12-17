@@ -3201,7 +3201,7 @@ FEATURE_LABELS: dict[str, tuple[str, str]] = {
     "bb_width20": ("Largura das bandas de Bollinger de 20", "pct"),
     "squeeze_rank120": ("Bandas estreitas? 0 = as mais estreitas em 120 dias, 1 = largas", "num"),
     "taker_buy7": ("Compras a mercado nos últimos 7 dias (% do volume)", "pct"),
-    "fear_greed": ("Índice de Medo e Ganância (0 = medo extremo, 100 = ganância)", "num"),
+    "fear_greed": ("Índice de Medo e Ganância (0 = medo extremo, 100 = ganância)", "int"),
     "stablecoins_30d": ("Dinheiro em stablecoins, variação em 30 dias", "pct"),
     "mvrv": ("MVRV (1 = preço igual ao que os donos pagaram, em média)", "num"),
     "exchange_netflow_30d": ("Moedas entrando menos saindo das corretoras, 30 dias", "pct"),
@@ -3237,7 +3237,8 @@ def _feature_text(name: str, v: float | None) -> str:
         return "n/d"
     if name.startswith("ret_"):
         v = math.exp(v) - 1  # shown as the plain price change; stored as log return
-    return pt(v * 100, 1) + "%" if FEATURE_LABELS[name][1] == "pct" else pt(v, 2)
+    kind = FEATURE_LABELS[name][1]
+    return pt(v * 100, 1) + "%" if kind == "pct" else pt(v, 0 if kind == "int" else 2)
 
 
 @research_app.command("features")

@@ -47,6 +47,12 @@ DIMENSION_NAME = {
     "exchange_flows": "Fluxo às corretoras",
 }
 
+
+def lower_name(label: str) -> str:
+    """Lower-case a dimension name inside a sentence, keeping acronyms such as MVRV."""
+    return label if label.isupper() else label.lower()
+
+
 # what "+" and "-" mean for each dimension, in words
 SIDES: dict[str, tuple[str, str]] = {
     "trend": ("de alta", "de baixa"),
@@ -255,7 +261,7 @@ def explain_asset(asset: dict[str, Any]) -> str:
         factors = _factors(dim)
         why = f": {_join(factors)}" if factors else ""
         lines.append(f"{label} {score:+.0f} ({describe_dimension(name, score)}){why}.")
-        confs.setdefault(dim["confidence_label"], []).append(label.lower())
+        confs.setdefault(dim["confidence_label"], []).append(lower_name(label))
     if confs:
         lines.append(
             "Confiança: "
