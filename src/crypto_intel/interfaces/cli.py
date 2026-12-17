@@ -3209,7 +3209,8 @@ def _sharpe(result: BenchmarkResult) -> float | None:
 
 def _l1_table(rows: list[_L1Row]) -> None:
     typer.echo(
-        f"{'':<37}{'Sharpe':>7}{'Ao ano':>8}{'Queda':>8}{'Ordens':>8}{'Rebal.':>8}{'Taxas':>9}"
+        f"{'':<37}{'Sharpe':>7}{'Ao ano':>8}{'Queda':>8}{'Ordens':>8}{'Rebal.':>8}"
+        f"{'Taxas USDT':>11}"
     )
     for row in rows:
         eq = equity_metrics(row.result.curve)
@@ -3218,7 +3219,7 @@ def _l1_table(rows: list[_L1Row]) -> None:
         typer.echo(
             f"{row.label:<37}{sharpe:>7}{pt(eq.cagr * 100, 1) + '%':>8}"
             f"{pt(eq.max_drawdown.depth * 100, 1) + '%':>8}{len(row.result.fills):>8}"
-            f"{rebal:>8}{pt(float(row.result.ledger.fees_quote)):>9}"
+            f"{rebal:>8}{pt(float(row.result.ledger.fees_quote)):>11}"
         )
 
 
@@ -3264,11 +3265,14 @@ def _l1_period(
         f" a L1 {'opera menos' if fewer else 'NÃO opera menos'}"
         f" ({len(l1.result.fills)} ordens contra {len(monthly.result.fills)})."
     )
-    st = l1.stats
+    for name, st in (("L1", l1.stats), ("mensal", monthly.stats)):
+        typer.echo(
+            f"  Peso de uma moeda ({name}): maior visto {pt(float(st.max_weight) * 100, 1)}%;"
+            f" {st.days_above_cap} de {st.days} fechamentos acima de 20%."
+        )
     typer.echo(
-        f"  Peso de cada moeda (L1): maior visto {pt(float(st.max_weight) * 100, 1)}%;"
-        f" {st.days_above_cap} de {st.days} fechamentos acima de 20% (o ajuste sai na abertura"
-        " seguinte)."
+        "  (O peso sobe sozinho quando o preço sobe; a L1 corrige na abertura seguinte,"
+        " o mensal só no começo do mês.)"
     )
     typer.echo("")
     return l1, monthly, sharpe_ok and fewer

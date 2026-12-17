@@ -56,4 +56,5 @@ Informação para o Fellipe, não critério de abandono: a maior queda da subcar
 `uv run ci backtest l1` (padrão: 2020-01 a 2026-11, metade final a partir de 2023-07, 400 USDT). A sensibilidade usa alvos 16%, 17,5% e 19% e bandas inferiores 12,5%, 14% e 15%; as 9 combinações contam como tentativas no registro (`l1-core`).
 
 ## Histórico
-- 2026-12-17: ficha v1 e código (`backtest/l1_core.py`). Teste com dados reais pendente.
+- 2026-12-17: ficha v1 e código (`backtest/l1_core.py`).
+- 2026-12-17: **reprovada** com dados reais (2020-01 a 2026-11). Sharpe 0,88 contra 0,90 do mensal (dentro da margem), mas 177 ordens contra 149: no período inteiro opera mais, não menos. Na metade final operou menos (42 contra 50). Peso máximo visto: 22,3%. Abandonada na versão 1. Uma v2 (por exemplo, banda inferior mais larga) só com ficha nova escrita antes do teste e contando como novas tentativas; a sensibilidade desta rodada já foi vista, então qualquer v2 parte com essa desvantagem.
