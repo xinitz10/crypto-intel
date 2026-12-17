@@ -88,6 +88,10 @@
       "detail": "quando você criar a chave gratuita do FRED, baixamos juros e o índice do dólar e medimos do mesmo jeito, antes de pensar em estratégia"
     },
     {
+      "title": "Ligar o agendador depois do treino",
+      "detail": "depois de 29/12, colocar o agendador para rodar junto com o robô, para o relatório diário e o semanal saírem sozinhos"
+    },
+    {
       "title": "Relatório final do treino",
       "detail": "o comando já está pronto (ci paper relatorio); no fim dos 14 dias ele mostra o que o robô fez, as falhas e se a Fase 4 pode ser fechada; depois dele, a correção do simulador entra também no robô de treino"
     }
@@ -96,7 +100,7 @@
     {
       "date": "2026-12-17",
       "title": "Relatório semanal",
-      "detail": "um resumo da semana em português: como foi o treino, o que o mercado fez, se o USDT ficou perto de 1 dólar, que testes fizemos e o que depende de você. Sai sozinho às segundas, 08:15, ou com o comando ci report semanal"
+      "detail": "um resumo da semana em português: como foi o treino, o que o mercado fez, se o USDT ficou perto de 1 dólar, que testes fizemos e o que depende de você. Por enquanto sai com o comando ci report semanal; sair sozinho às segundas fica para depois do treino"
     },
     {
       "date": "2026-12-17",
