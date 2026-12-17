@@ -153,3 +153,26 @@ def test_validate_counts_every_idea_of_the_project(
     assert (
         "desta estratégia: 18; outras ideias, com as variações das validações: 192" in result.output
     )
+
+
+def test_old_factor_studies_count_one_attempt_per_horizon(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Studies recorded before 17/12 23h kept 3 horizons in one line: they count as 3."""
+    monkeypatch.setenv("CI_DATA_DIR", str(tmp_path))
+    monkeypatch.chdir(ROOT)
+    setup_data(tmp_path)
+    for par in ("BTCUSDT", "ETHUSDT"):
+        record_run(
+            Entry(
+                datetime(2026, 12, 17, tzinfo=UTC),
+                "fator:mvrv",
+                {"fator": "mvrv", "par": par, "horizontes": "1,7,30"},
+                "ok",
+            ),
+            tmp_path / "research",
+        )
+    args = ["research", "validate", "--start", "2024-07", "--end", "2025-04"]
+    result = CliRunner().invoke(cli.app, args)
+    assert result.exit_code == 0, result.output
+    assert "Tentativas consideradas: 186," in result.output  # 18 + 6 x 27 grids + 2 x 3

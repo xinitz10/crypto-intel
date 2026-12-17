@@ -2602,7 +2602,14 @@ def _registry_sharpes(name: str) -> tuple[dict[str, int], list[float]]:
     the project together) and this strategy's recorded Sharpes."""
     entries = verify_registry(data_dir() / "research")
     values = [registry_metric(e, "sharpe") for e in entries if e["strategy"] == name]
-    return trial_counts(entries), [v / math.sqrt(365) for v in values if v is not None]
+    counts = trial_counts(entries)
+    for e in entries:  # factor studies of 17/12 recorded several horizons as one line
+        params = e.get("params")
+        if str(e["strategy"]).startswith("fator:") and isinstance(params, dict):
+            looked = str(params.get("horizontes", ""))  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
+            if looked:
+                counts[str(e["strategy"])] += looked.count(",")
+    return counts, [v / math.sqrt(365) for v in values if v is not None]
 
 
 def _other_trials(name: str, counts: dict[str, int]) -> int:
