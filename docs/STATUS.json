@@ -99,8 +99,13 @@
   "recent": [
     {
       "date": "2026-12-17",
+      "title": "Defasagem entre mercados",
+      "detail": "um comando novo mede se o movimento de uma moeda costuma vir antes do de outra (por exemplo, se o Bitcoin sobe e o Ethereum sobe no dia seguinte). Se vier, dá uma pista para estratégia; cada olhada conta no teste de sorte"
+    },
+    {
+      "date": "2026-12-17",
       "title": "Estudo de eventos",
-      "detail": "um comando novo mede o que o preço costuma fazer em 1, 7 e 30 dias depois de um dia de queda, alta ou volume muito fora do normal, ou do primeiro dia de Medo Extremo ou Ganância Extrema, comparando com um período comum. Cada estudo conta no teste de sorte"
+      "detail": "um comando novo mede o que o preço fez em 1, 7 e 30 dias depois de um dia de queda, alta ou volume muito fora do normal, ou do primeiro dia de Medo Extremo ou Ganância Extrema. Nos seus dados, depois do Medo Extremo o preço caiu mais que o normal na semana seguinte, mas a evidência ainda é fraca para virar estratégia"
     },
     {
       "date": "2026-12-17",
@@ -116,11 +121,6 @@
       "date": "2026-12-17",
       "title": "Relatório semanal",
       "detail": "um resumo da semana em português: como foi o treino, o que o mercado fez, se o USDT ficou perto de 1 dólar, que testes fizemos e o que depende de você. Por enquanto sai com o comando ci report semanal; sair sozinho às segundas fica para depois do treino"
-    },
-    {
-      "date": "2026-12-17",
-      "title": "Dados novos medidos: sem sinal",
-      "detail": "Medo e Ganância, dinheiro em stablecoins e MVRV não mostraram antecipar a alta ou a queda do BTC e do ETH em 1, 7 ou 30 dias. Por isso não vamos criar estratégia com eles sozinhos. Também deixamos o estudo mais rigoroso"
     }
   ]
 }
