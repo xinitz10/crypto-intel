@@ -4119,37 +4119,43 @@ def research_factor(
     typer.echo(
         "de 0 = não antecipa nada). t usa só dias sem sobreposição; |t| < 2 = pode ser acaso."
     )
+    typer.echo("A faixa mostra o menor e o maior t conforme o dia em que a amostra começa.")
     typer.echo("")
     typer.echo(
-        "Horizonte   Dias    IC  IC postos  Dias indep.     t"
+        "Horizonte   Dias    IC  IC postos  Dias indep.     t   faixa do t"
         "   Q1 (fator baixo) ... Q5 (alto)   Q5-Q1"
     )
     for h in rep.horizons:
         qs = " ".join(f"{_fmt_pct(q):>7}" for q in h.quantile_means)
         typer.echo(
             f"{h.horizon:>6} d {h.n:>7} {_fmt(h.ic):>5} {_fmt(h.rank_ic):>10} {h.n_independent:>12}"
-            f" {_fmt(h.t_stat):>5}   {qs}  {_fmt_pct(h.spread):>7}"
+            f" {_fmt(h.t_stat):>5} {_fmt(h.t_min):>6} a {_fmt(h.t_max):<5}"
+            f"   {qs}  {_fmt_pct(h.spread):>7}"
         )
     typer.echo("")
     typer.echo(
         "Atenção: olhar fatores também é uma tentativa. Este estudo fica no registro e entra"
         " na conta do teste de sorte de toda estratégia nova."
     )
-    params = {
-        "fator": name,
-        "par": symbol,
-        "inicio": start,
-        "fim": end,
-        "horizontes": ",".join(map(str, hs)),
-    }
-    trials = record_run(
-        Entry(
-            recorded_at=SystemClock().now(),
-            strategy=f"fator:{name}",
-            params=params,
-            status="ok",
-            metrics={f"rank_ic_{h.horizon}d": h.rank_ic for h in rep.horizons},
-        ),
-        data_dir() / "research",
+    trials = 0
+    for h in rep.horizons:  # each horizon looked at is one attempt
+        trials = record_run(
+            Entry(
+                recorded_at=SystemClock().now(),
+                strategy=f"fator:{name}",
+                params={
+                    "fator": name,
+                    "par": symbol,
+                    "inicio": start,
+                    "fim": end,
+                    "horizonte": str(h.horizon),
+                },
+                status="ok",
+                metrics={"rank_ic": h.rank_ic, "t": h.t_stat},
+            ),
+            data_dir() / "research",
+        )
+    typer.echo(
+        f"Registro de experimentos: {len(rep.horizons)} tentativas (uma por horizonte);"
+        f" o fator '{name}' soma {trials}"
     )
-    typer.echo(f"Registro de experimentos: estudo nº {trials} do fator '{name}'")

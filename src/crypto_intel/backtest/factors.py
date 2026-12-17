@@ -1,12 +1,14 @@
 """Factor analysis (SPEC 10.4): how well a daily value anticipates future returns.
 
 For each daily candle the factor is read **as of the candle close** (only points whose
-``available_time`` is not after it, and not older than ``max_age``); the future return is
+``available_time`` is not after it, and whose measured day is not older than ``max_age``);
+the future return is
 ``ln(close[t+h] / close[t])``. For each horizon ``h`` the report gives:
 
 * IC (Pearson correlation) and rank IC (Spearman) between factor and future return;
 * a t statistic of the rank IC measured on **non-overlapping** points only (every h-th day),
-  because overlapping returns make the usual t far too optimistic;
+  because overlapping returns make the usual t far too optimistic; as the result depends on
+  which day the sampling starts, the range of t over all h possible starts is shown too;
 * the mean future return in each quintile of the factor and the top-minus-bottom spread;
 * the factor's turnover: 1 - autocorrelation of its ranks from one day to the next.
 
@@ -30,6 +32,7 @@ MIN_POINTS = 30
 class Point:
     available: datetime
     value: float
+    event: datetime  # the day the value measures (its age counts from here)
 
 
 @dataclass(frozen=True)
@@ -40,6 +43,8 @@ class HorizonResult:
     rank_ic: float
     n_independent: int
     t_stat: float
+    t_min: float  # range of t over every possible first day of the non-overlapping sample
+    t_max: float
     quantile_means: tuple[float, ...]  # mean future log return, lowest quintile first
 
     @property
@@ -59,16 +64,20 @@ class FactorReport:
 def as_of(
     points: Sequence[Point], at: Sequence[datetime], max_age: timedelta
 ) -> list[float | None]:
-    """Latest factor value available at each moment of ``at`` (None if none or too old)."""
+    """Value of the most recent measured day already published at each moment of ``at``;
+    None when nothing was published yet or that day is older than ``max_age``."""
     pts = sorted(points, key=lambda p: p.available)
     times = [p.available for p in pts]
+    newest: list[Point] = []  # newest measured day among the first k+1 published points
+    for p in pts:
+        newest.append(p if not newest or p.event >= newest[-1].event else newest[-1])
     out: list[float | None] = []
     for t in at:
         k = bisect_right(times, t)
-        if k == 0 or t - pts[k - 1].available > max_age:
+        if k == 0 or t - newest[k - 1].event > max_age:
             out.append(None)
         else:
-            out.append(pts[k - 1].value)
+            out.append(newest[k - 1].value)
     return out
 
 
@@ -145,10 +154,9 @@ def analyze(
             raise ValueError(f"período curto demais para o horizonte de {h} dias")
         xs = [fv[i] for i in idx]
         ys = [math.log(closes[i + h] / closes[i]) for i in idx]
+        ts = [_sparse_t(idx[o::h], fv, closes, h) for o in range(h)]
+        valid = [t for t in ts if not math.isnan(t)]
         sparse = idx[::h]
-        sx = [fv[i] for i in sparse]
-        sy = [math.log(closes[i + h] / closes[i]) for i in sparse]
-        r_sparse = spearman(sx, sy)
         results.append(
             HorizonResult(
                 horizon=h,
@@ -156,7 +164,9 @@ def analyze(
                 ic=pearson(xs, ys),
                 rank_ic=spearman(xs, ys),
                 n_independent=len(sparse),
-                t_stat=t_of_correlation(r_sparse, len(sparse)),
+                t_stat=ts[0],
+                t_min=min(valid) if valid else math.nan,
+                t_max=max(valid) if valid else math.nan,
                 quantile_means=quantile_means(xs, ys),
             )
         )
@@ -174,3 +184,9 @@ def analyze(
         turnover=1 - auto if not math.isnan(auto) else math.nan,
         horizons=tuple(results),
     )
+
+
+def _sparse_t(sample: Sequence[int], fv: Sequence[float], closes: Sequence[float], h: int) -> float:
+    xs = [fv[i] for i in sample]
+    ys = [math.log(closes[i + h] / closes[i]) for i in sample]
+    return t_of_correlation(spearman(xs, ys), len(sample))

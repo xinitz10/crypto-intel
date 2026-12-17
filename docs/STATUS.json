@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-17",
-  "headline": "O treino sem dinheiro segue no seu PC (dia 3 de 14, nenhuma falha). Agora há um estudo que mede, antes de qualquer estratégia, se um dado novo antecipa os preços.",
+  "headline": "O treino sem dinheiro segue no seu PC (dia 3 de 14, nenhuma falha). Medimos os três dados novos e nenhum avisa antes quando o preço vai subir ou cair.",
   "current": 4,
   "phases": [
     {
@@ -84,8 +84,8 @@
       "detail": "uma rodada por hora com M1 e C1 (nenhuma aprovada para dinheiro real) e T1, um exercitador que opera várias vezes por semana para testar as ordens. Aprovado com 14 dias completos (29/12 07:00) e nenhuma falha grave"
     },
     {
-      "title": "Medir os dados novos antes de criar estratégias",
-      "detail": "rodar o estudo de fatores no seu PC com os três dados novos; só vira estratégia o que mostrar sinal forte. Os dados de juros e do dólar (FRED) entram quando você criar a chave gratuita"
+      "title": "Próximos dados: juros e dólar",
+      "detail": "quando você criar a chave gratuita do FRED, baixamos juros e o índice do dólar e medimos do mesmo jeito, antes de pensar em estratégia"
     },
     {
       "title": "Relatório final do treino",
@@ -93,6 +93,11 @@
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-17",
+      "title": "Dados novos medidos: sem sinal",
+      "detail": "Medo e Ganância, dinheiro em stablecoins e MVRV não mostraram antecipar a alta ou a queda do BTC e do ETH em 1, 7 ou 30 dias. Por isso não vamos criar estratégia com eles sozinhos. Também deixamos o estudo mais rigoroso"
+    },
     {
       "date": "2026-12-17",
       "title": "Estudo de fatores",
@@ -112,11 +117,6 @@
       "date": "2026-12-16",
       "title": "M5 testada e abandonada",
       "detail": "a ideia de comprar BTC ou ETH só quando entra dinheiro novo em stablecoins e sem euforia ganhou pouco: Sharpe (retorno pelo risco) 0,30 contra 0,92 da M1, e o teste de sorte não passou. Também corrigimos o teste de sorte para somar as tentativas de todas as ideias"
-    },
-    {
-      "date": "2026-12-16",
-      "title": "M5 programada",
-      "detail": "a primeira estratégia com os dados novos: compra BTC ou ETH em alta só quando entra dinheiro novo em stablecoins e o mercado não está eufórico (MVRV, uma medida de quanto o preço está acima do custo médio de quem tem a moeda). Falta o teste com dados reais"
     }
   ]
 }
