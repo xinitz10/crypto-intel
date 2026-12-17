@@ -4351,16 +4351,23 @@ def research_lead_lag(
     typer.echo("Correlação entre a variação de um par e a do outro algumas velas depois (de -1 a")
     typer.echo("1; perto de 0 = um não antecipa o outro). |t| < 2 = pode ser acaso. Defasagem 0 é")
     typer.echo("a mesma vela (só referência: não dá para operar). Positiva = o líder vem antes.")
+    typer.echo("Postos = a mesma conta pela ordem dos valores (dias extremos pesam menos).")
+    typer.echo("t limpo = o t de quem vem antes descontando o próprio passado de quem vem depois:")
+    typer.echo("se duas moedas andam juntas e cada uma devolve parte do dia anterior, a comum")
+    typer.echo("parece mostrar um líder, e o limpo não. É ele que decide.")
     typer.echo("")
-    typer.echo("Defasagem  Quem vem antes      Pares  Correlação      t")
+    typer.echo("Defasagem  Quem vem antes      Pares  Correlação  Postos      t  t limpo")
     for r in rep.lags:
         who = "mesma vela" if r.lag == 0 else (leader if r.lag > 0 else follower)
-        typer.echo(f"{r.lag:>9}  {who:<16} {r.n:>8} {_fmt(r.corr, 3):>11} {_fmt(r.t_stat):>6}")
+        typer.echo(
+            f"{r.lag:>9}  {who:<16} {r.n:>8} {_fmt(r.corr, 3):>11} {_fmt(r.rank_corr, 3):>7}"
+            f" {_fmt(r.t_stat):>6} {_fmt(r.t_own):>8}"
+        )
     tested = [r for r in rep.lags if r.lag != 0]
-    strong = [r for r in tested if not math.isnan(r.t_stat) and abs(r.t_stat) >= LEADLAG_T]
+    strong = [r for r in tested if not math.isnan(r.t_own) and abs(r.t_own) >= LEADLAG_T]
     typer.echo("")
     typer.echo(
-        f"Defasagens com |t| ≥ {pt(LEADLAG_T, 1)}: {len(strong)} de {len(tested)}"
+        f"Defasagens com |t limpo| ≥ {pt(LEADLAG_T, 1)}: {len(strong)} de {len(tested)}"
         " (com tantas olhadas, uma ou outra passa de 2 por acaso; por isso a régua é 3)"
     )
     typer.echo(
@@ -4376,7 +4383,7 @@ def research_lead_lag(
                 strategy=name,
                 params={"inicio": start, "fim": end, "defasagem": str(r.lag)},
                 status="ok",
-                metrics={"correlacao": r.corr, "t": r.t_stat},
+                metrics={"correlacao": r.corr, "t": r.t_stat, "t_limpo": r.t_own},
             ),
             data_dir() / "research",
         )

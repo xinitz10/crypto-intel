@@ -100,7 +100,7 @@
     {
       "date": "2026-12-17",
       "title": "Defasagem entre mercados",
-      "detail": "um comando novo mede se o movimento de uma moeda costuma vir antes do de outra (por exemplo, se o Bitcoin sobe e o Ethereum sobe no dia seguinte). Se vier, dá uma pista para estratégia; cada olhada conta no teste de sorte"
+      "detail": "um comando novo mede se o movimento de uma moeda costuma vir antes do de outra. Nos seus dados, o Bitcoin não puxa o Ethereum: o que parecia isso era cada moeda devolvendo parte do dia anterior. O comando agora desconta esse efeito sozinho"
     },
     {
       "date": "2026-12-17",
