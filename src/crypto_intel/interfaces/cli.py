@@ -39,6 +39,7 @@ from crypto_intel.backtest.factors import MAX_AGE as FACTOR_MAX_AGE
 from crypto_intel.backtest.factors import analyze as analyze_factor
 from crypto_intel.backtest.factors import as_of as factor_as_of
 from crypto_intel.backtest.l2_dca import L2Params, L2Result, run_l2
+from crypto_intel.backtest.leadlag import lead_lag
 from crypto_intel.backtest.leakage import (
     LeakResult,
     Trace,
@@ -4200,6 +4201,7 @@ def research_factor(
     )
 
 
+LEADLAG_T = 3.0  # many lags are looked at: |t| of 2 happens by chance
 EVENT_WARM_UP = timedelta(days=120)  # the anomaly detector needs 90 past days
 
 
@@ -4305,6 +4307,82 @@ def research_event(
     typer.echo(
         f"Registro de experimentos: {len(rep.horizons)} tentativas (uma por horizonte);"
         f" o evento '{kind}' soma {trials}"
+    )
+
+
+@research_app.command("defasagem")
+def research_lead_lag(
+    leader: str = typer.Option("BTCUSDT", "--lider", help="Par que viria antes"),
+    follower: str = typer.Option("ETHUSDT", "--seguidor", help="Par que viria depois"),
+    interval_text: str = typer.Option("1d", "--interval", help="Vela já baixada: 1d, 4h, 1h"),
+    start: str = typer.Option("2020-01", help="Primeiro mês, formato AAAA-MM"),
+    end: str = typer.Option("2026-11", help="Último mês (inclusive), formato AAAA-MM"),
+    max_lag: int = typer.Option(3, "--defasagens", min=1, max=48, help="Até quantas velas"),
+) -> None:
+    """Se o movimento de um par vem antes do de outro (lead-lag). Conta como tentativa."""
+    try:
+        interval = BarInterval(interval_text)
+    except ValueError as exc:
+        raise typer.BadParameter(f"vela desconhecida '{interval_text}'") from exc
+    t0, t1 = _period(start, end)
+    leader, follower = leader.strip().upper(), follower.strip().upper()
+    series: list[tuple[list[datetime], list[float]]] = []
+    for sym in (leader, follower):
+        bars = load_bars(instrument_id(EXCHANGE, sym), interval)
+        if not bars.is_empty():
+            bars = bars.filter((pl.col("open_time") >= t0) & (pl.col("open_time") < t1))
+        if bars.is_empty():
+            typer.echo(
+                f"ERRO: sem velas {interval.value} de {sym} no período. Rode antes:"
+                f" uv run ci data download {sym} --interval {interval.value}"
+                f" --start {start} --end {end}"
+            )
+            raise typer.Exit(code=1)
+        series.append((bars["open_time"].to_list(), [float(c) for c in bars["close"].to_list()]))
+    try:
+        rep = lead_lag(series[0], series[1], max_lag, interval.duration)
+    except ValueError as exc:
+        typer.echo(f"ERRO: {exc}.")
+        raise typer.Exit(code=1) from exc
+    unit = f"velas de {interval.value}"
+    typer.echo(f"Defasagem: {leader} (líder) e {follower} (seguidor), {unit}")
+    typer.echo(f"Período em comum: {rep.first:%Y-%m-%d} a {rep.last:%Y-%m-%d} ({rep.bars} velas)")
+    typer.echo("")
+    typer.echo("Correlação entre a variação de um par e a do outro algumas velas depois (de -1 a")
+    typer.echo("1; perto de 0 = um não antecipa o outro). |t| < 2 = pode ser acaso. Defasagem 0 é")
+    typer.echo("a mesma vela (só referência: não dá para operar). Positiva = o líder vem antes.")
+    typer.echo("")
+    typer.echo("Defasagem  Quem vem antes      Pares  Correlação      t")
+    for r in rep.lags:
+        who = "mesma vela" if r.lag == 0 else (leader if r.lag > 0 else follower)
+        typer.echo(f"{r.lag:>9}  {who:<16} {r.n:>8} {_fmt(r.corr, 3):>11} {_fmt(r.t_stat):>6}")
+    tested = [r for r in rep.lags if r.lag != 0]
+    strong = [r for r in tested if not math.isnan(r.t_stat) and abs(r.t_stat) >= LEADLAG_T]
+    typer.echo("")
+    typer.echo(
+        f"Defasagens com |t| ≥ {pt(LEADLAG_T, 1)}: {len(strong)} de {len(tested)}"
+        " (com tantas olhadas, uma ou outra passa de 2 por acaso; por isso a régua é 3)"
+    )
+    typer.echo(
+        "Atenção: olhar defasagens também é uma tentativa. Este estudo fica no registro e entra"
+        " na conta do teste de sorte de toda estratégia nova."
+    )
+    name = f"defasagem:{leader}>{follower}:{interval.value}"
+    trials = 0
+    for r in tested:  # each lag looked at is one attempt
+        trials = record_run(
+            Entry(
+                recorded_at=SystemClock().now(),
+                strategy=name,
+                params={"inicio": start, "fim": end, "defasagem": str(r.lag)},
+                status="ok",
+                metrics={"correlacao": r.corr, "t": r.t_stat},
+            ),
+            data_dir() / "research",
+        )
+    typer.echo(
+        f"Registro de experimentos: {len(tested)} tentativas (uma por defasagem); '{name}'"
+        f" soma {trials}"
     )
 
 
