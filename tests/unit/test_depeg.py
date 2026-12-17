@@ -11,12 +11,14 @@ import pytest
 
 from crypto_intel.data.connectors.binance_market import BinanceMarketClient
 from crypto_intel.data.connectors.defillama import DefiLlamaClient
+from crypto_intel.data.connectors.kraken import KrakenClient
 from crypto_intel.risk.depeg import (
     PegFormatError,
     PegLevel,
     PegQuote,
     assess_peg,
     book_mid,
+    kraken_mid,
     llama_prices,
     quotes_from,
 )
@@ -165,3 +167,52 @@ def test_odd_defillama_answers_are_errors(payload: object) -> None:
 def test_odd_binance_answers_are_errors(payload: object) -> None:
     with pytest.raises(PegFormatError):
         book_mid(payload)
+
+
+# shape of the live answer seen on 16/12 (api.kraken.com/0/public/Ticker?pair=USDTUSD)
+KRAKEN: dict[str, object] = {
+    "error": [],
+    "result": {
+        "USDTZUSD": {"a": ["0.99866000", "295805", "1"], "b": ["0.99865000", "152391", "1"]}
+    },
+}
+
+
+def test_kraken_mid_is_a_third_estimate() -> None:
+    mid = kraken_mid(KRAKEN)
+    assert mid == Decimal("0.998655")
+    (quote,) = quotes_from({}, None, NOW, mid)
+    assert quote.usd == mid and quote.as_of == NOW
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        [],
+        {"error": ["EAPI:Rate limit exceeded"]},
+        {"error": [], "result": {}},
+        {"error": [], "result": []},
+        {"error": [], "result": {"USDTZUSD": []}},
+        {"error": [], "result": {"USDTZUSD": {"a": ["1.0"]}}},
+        {"error": [], "result": {"USDTZUSD": {"a": ["1.0"], "b": []}}},
+        {"error": [], "result": {"USDTZUSD": {"a": ["0.9"], "b": ["1.0"]}}},
+        {"error": [], "result": {"USDTZUSD": {"a": ["1.0"], "b": ["nan"]}}},
+        {"error": [], "result": {"A": {"a": ["1"], "b": ["1"]}, "B": {"a": ["1"], "b": ["1"]}}},
+    ],
+)
+def test_bad_kraken_answers_are_refused(payload: object) -> None:
+    with pytest.raises(PegFormatError):
+        kraken_mid(payload)
+
+
+def test_kraken_client_makes_one_call_and_never_retries() -> None:
+    calls: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url))
+        return httpx.Response(500)
+
+    client = KrakenClient(httpx.Client(transport=httpx.MockTransport(answer)), "https://k.test")
+    with pytest.raises(httpx.HTTPStatusError):
+        client.ticker_raw("USDTUSD")
+    assert calls == ["https://k.test/0/public/Ticker?pair=USDTUSD"]
