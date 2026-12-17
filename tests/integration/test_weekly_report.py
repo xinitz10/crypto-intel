@@ -22,7 +22,7 @@ from crypto_intel.interfaces.weekly_report import (
 from crypto_intel.reporting.registry import Entry, record
 from tests.integration.test_factor_cli import write_fear_greed
 from tests.integration.test_m1 import END, ROOT, setup_data
-from tests.integration.test_m5 import write_macro
+from tests.integration.test_m5 import DAY0, N, write_macro
 
 NOW = END  # the synthetic candles end here
 STATUS = {"waiting": [{"title": "Chave do FRED", "detail": "sem pressa"}]}
@@ -73,20 +73,28 @@ def test_full_report(tmp_path: Path) -> None:
     status.write_text(json.dumps(STATUS))
     rep = build_weekly_report(tmp_path, NOW, status)
     text = rep.text
-    assert rep.week.startswith("2025-W")
+    assert rep.week == "2025-04-24"  # last day covered, Brasília
+    assert "# Relatório da semana de 17/04 a 24/04" in text
+    assert "Atenção: 1 rodadas do treino com problema." in text
+    assert "Você tem 1 pendência(s)" in text
     assert "Rodadas: 28 (27 ok, 1 com problema)" in text  # only the last 7 days
-    assert "- t1:" in text and "operações fechadas na semana: 6" in text
+    assert "- T1, exercitador: só testa as ordens" in text
+    assert "operações fechadas na semana: 6" in text
     assert "- BTCUSDT: " in text and "BTCUSDT: sem dado" not in text
-    assert "Medo e Ganância: " in text and "MVRV do BTC: " in text
+    assert "Medo e Ganância (0 = pânico, 100 = euforia): " in text
+    assert "  - BTC: " in text and "VELHO" not in text
     assert "Conferências: 2; com problema ou sem dado: 0." in text  # the old one is out
     assert "Maior distância de 1 dólar: 1,20%" in text
-    assert "- fator:mvrv: 1" in text and "m5" not in text.split("Pesquisa")[1].split("##")[0]
+    research = text.split("## Pesquisa")[1].split("##")[0]
+    assert "estudo do dado mvrv (uma tentativa por horizonte): 1" in research
+    assert "m5" not in research
     assert "- Chave do FRED: sem pressa" in text
 
 
 def test_empty_folder_says_no_data(tmp_path: Path) -> None:
     text = build_weekly_report(tmp_path, NOW, tmp_path / "missing.json").text
     assert "Nenhuma rodada nesta semana" in text
+    assert "Atenção: o treino não rodou nesta semana; o USDT não foi conferido" in text
     assert "BTCUSDT: sem dado" in text and "Medo e Ganância: sem dado" in text
     assert "Rode: ci monitor usdt" in text
     assert "Nenhuma tentativa nova." in text
@@ -98,7 +106,7 @@ def test_cli_saves_the_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.chdir(ROOT)
     result = CliRunner().invoke(cli.app, ["report", "semanal"])
     assert result.exit_code == 0, result.output
-    assert "# Relatório semanal" in result.output and "Relatório salvo em" in result.output
+    assert "# Relatório da semana de" in result.output and "Relatório salvo em" in result.output
     assert list((tmp_path / "reports" / "weekly").glob("*.md"))
     assert weekly_report_path(tmp_path, "2026-W51").name == "2026-W51.md"
 
@@ -109,3 +117,16 @@ def test_scheduled_on_mondays_0815_sao_paulo() -> None:
     assert nxt.astimezone(UTC) == datetime(2026, 12, 21, 11, 15, tzinfo=UTC)
     job: Any = build_scheduler(SimulatedClock(sunday)).get_job("weekly_report")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
     assert job is not None and job.max_instances == 1
+
+
+def test_old_factor_study_counts_per_horizon_and_old_values_are_flagged(tmp_path: Path) -> None:
+    write_fear_greed(tmp_path)
+    record(
+        Entry(NOW - timedelta(days=1), "fator:mvrv", {"horizontes": "1,7,30"}, "ok"),
+        tmp_path / "research",
+    )
+    text = build_weekly_report(tmp_path, NOW, tmp_path / "x.json").text
+    assert "Tentativas registradas: 3" in text
+    late = DAY0 + timedelta(days=N + 30)  # the synthetic Fear & Greed stopped a month ago
+    old = build_weekly_report(tmp_path, late, tmp_path / "x.json").text
+    assert "VELHO, dia" in old and "rode ci data" in old

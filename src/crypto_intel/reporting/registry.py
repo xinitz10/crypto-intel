@@ -169,6 +169,20 @@ def trial_counts(entries: Sequence[Mapping[str, object]]) -> dict[str, int]:
     return {name: len(keys) for name, keys in sorted(seen.items())}
 
 
+def attempts(entries: Sequence[Mapping[str, object]]) -> dict[str, int]:
+    """Distinct attempts per name, where a factor study recorded before 17/12/2026 with
+    several horizons in one line (``params["horizontes"] = "1,7,30"``) counts one attempt
+    per horizon (each horizon looked at is a look at the data)."""
+    counts = trial_counts(entries)
+    for e in entries:
+        params = e.get("params")
+        if str(e["strategy"]).startswith("fator:") and isinstance(params, Mapping):
+            looked = str(params.get("horizontes", ""))  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
+            if looked:
+                counts[str(e["strategy"])] += looked.count(",")
+    return counts
+
+
 def metric(entry: Mapping[str, object], name: str) -> float | None:
     """Numeric metric of a loaded entry (None when absent)."""
     metrics = entry.get("metrics")

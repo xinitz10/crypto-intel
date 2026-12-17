@@ -193,6 +193,7 @@ from crypto_intel.reporting.metrics import (
     years_between,
 )
 from crypto_intel.reporting.registry import Entry, RegistryError, repeats, trial_counts
+from crypto_intel.reporting.registry import attempts as registry_attempts
 from crypto_intel.reporting.registry import metric as registry_metric
 from crypto_intel.reporting.registry import record as record_run
 from crypto_intel.reporting.registry import verify as verify_registry
@@ -2602,13 +2603,7 @@ def _registry_sharpes(name: str) -> tuple[dict[str, int], list[float]]:
     the project together) and this strategy's recorded Sharpes."""
     entries = verify_registry(data_dir() / "research")
     values = [registry_metric(e, "sharpe") for e in entries if e["strategy"] == name]
-    counts = trial_counts(entries)
-    for e in entries:  # factor studies of 17/12 recorded several horizons as one line
-        params = e.get("params")
-        if str(e["strategy"]).startswith("fator:") and isinstance(params, dict):
-            looked = str(params.get("horizontes", ""))  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
-            if looked:
-                counts[str(e["strategy"])] += looked.count(",")
+    counts = registry_attempts(entries)
     return counts, [v / math.sqrt(365) for v in values if v is not None]
 
 
