@@ -100,7 +100,7 @@
     {
       "date": "2026-12-17",
       "title": "Detector de dias anormais",
-      "detail": "um comando novo marca os dias em que o preço ou o volume de negociação ficaram muito fora do normal, comparando cada dia só com os 90 dias anteriores, e confere se as crises do passado (COVID, LUNA, FTX, USDC) aparecem. Para o USDC, marca quando ele se afasta de 1 dólar"
+      "detail": "um comando novo marca os dias em que o preço ou o volume de negociação ficaram muito fora do normal, comparando cada dia só com os 90 dias anteriores. Nos seus dados de 2020 a 2026 ele reconheceu as 7 crises conhecidas no Bitcoin (COVID, LUNA, FTX, USDC e outras). Ele não prevê: avisa no fim do dia em que algo estranho aconteceu"
     },
     {
       "date": "2026-12-17",
