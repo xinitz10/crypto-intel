@@ -2,7 +2,7 @@
   "version": 1,
   "title": "Robô de trading",
   "updated": "2026-12-17",
-  "headline": "O treino sem dinheiro segue no seu PC (dia 3 de 14, nenhuma falha). Agora estamos testando a L1, a regra de como guardar a parte de longo prazo em BTC e ETH.",
+  "headline": "O treino sem dinheiro segue no seu PC (dia 3 de 14, nenhuma falha). A L1, regra de longo prazo com faixas, foi reprovada: ajustar os mesmos pesos uma vez por mês é tão bom e mais simples.",
   "current": 4,
   "phases": [
     {
@@ -80,10 +80,6 @@
   ],
   "next": [
     {
-      "title": "Teste da L1 com os preços reais",
-      "detail": "rodar no seu PC de 2020 a 2026 e comparar com a mesma divisão ajustada todo mês. Pela ficha, só fica se der o mesmo risco e retorno operando menos vezes"
-    },
-    {
       "title": "Acompanhar os 14 dias do treino",
       "detail": "uma rodada por hora com M1, C1 e T1, só com dinheiro de mentira. Aprovado com 14 dias completos (29/12 07:00) e nenhuma falha grave"
     },
@@ -103,8 +99,8 @@
   "recent": [
     {
       "date": "2026-12-17",
-      "title": "Estratégia L1 programada",
-      "detail": "regra para a parte de longo prazo: 17,5% em Bitcoin, 17,5% em Ethereum e o resto em dólar digital (USDT), mexendo só quando uma moeda sai da faixa de 15% a 20%. Respeita o seu limite de 20% por moeda. Falta o teste com os preços reais desde 2020"
+      "title": "Estratégia L1 reprovada",
+      "detail": "testada com os preços de 2020 a 2026: rendeu quase o mesmo que ajustar 17,5% em Bitcoin e 17,5% em Ethereum uma vez por mês, mas fez mais operações (177 contra 149), e a ficha pedia menos. Conclusão para a parte de longo prazo: o ajuste mensal simples basta"
     },
     {
       "date": "2026-12-17",
