@@ -81,7 +81,7 @@ def test_page_runs_headless(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     assert not app.exception, app.exception
     assert any("Estado do mercado" in s.value for s in app.subheader)
     assert any(s.value == "Saúde dos dados" for s in app.subheader)
-    assert len(app.metric) == 9  # 3 dimensions x (2 assets + market)
+    assert len(app.metric) == 21  # 7 dimensions x (2 assets + market)
 
 
 def test_cli_ui(monkeypatch: pytest.MonkeyPatch) -> None:

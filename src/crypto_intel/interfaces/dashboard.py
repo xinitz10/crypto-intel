@@ -36,6 +36,10 @@ DIMENSIONS = {
     "trend": "Tendência",
     "volatility": "Volatilidade",
     "buy_pressure": "Pressão compradora",
+    "sentiment": "Humor (Medo e Ganância)",
+    "liquidity": "Dinheiro em stablecoins",
+    "valuation": "MVRV",
+    "exchange_flows": "Fluxo às corretoras",
 }
 # Fixed colour per regime (validated for colour-blind separation); names on hover + legend.
 DATE_AXIS = alt.Axis(format="%m/%Y", labelAngle=0)

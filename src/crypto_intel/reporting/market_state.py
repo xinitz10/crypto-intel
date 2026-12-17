@@ -18,6 +18,7 @@ from crypto_intel.features.engine import FeatureEngine, FeatureRow
 from crypto_intel.intelligence.regimes import RegimeRow, regime_rows
 from crypto_intel.intelligence.scores import ScoreParams, ScoreRow, score_rows
 from crypto_intel.intelligence.snapshot import MarketStateSnapshot, build_snapshot, with_chain
+from crypto_intel.reporting.external_features import attach_external
 
 DAY_SECONDS = 86_400
 STALE_AFTER = timedelta(hours=48)  # a daily candle older than this means the data stopped
@@ -40,7 +41,7 @@ def load_market(
         instruments, BarInterval.D1, datetime(2010, 1, 1, tzinfo=UTC), stop, root=root
     )
     engine = FeatureEngine()
-    feats = [engine.on_bar(b) for b in source.events()]
+    feats = attach_external([engine.on_bar(b) for b in source.events()], root)
     scored = score_rows(feats, ScoreParams())
     return MarketData(source.frame(), feats, scored, regime_rows(scored))
 

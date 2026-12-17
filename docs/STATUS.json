@@ -99,6 +99,11 @@
   "recent": [
     {
       "date": "2026-12-17",
+      "title": "Notas com dados de fora do preço",
+      "detail": "o estado do mercado, o relatório diário e o painel ganharam quatro notas novas: humor do mercado (Medo e Ganância), dinheiro novo em stablecoins, MVRV (se o preço está caro em relação ao que os donos pagaram) e moedas indo para as corretoras. Cada nota usa só o que já era conhecido naquele dia"
+    },
+    {
+      "date": "2026-12-17",
       "title": "Defasagem entre mercados",
       "detail": "um comando novo mede se o movimento de uma moeda costuma vir antes do de outra. Nos seus dados, o Bitcoin não puxa o Ethereum: o que parecia isso era cada moeda devolvendo parte do dia anterior. O comando agora desconta esse efeito sozinho"
     },
@@ -116,11 +121,6 @@
       "date": "2026-12-17",
       "title": "Monitor do USDT com 3 fontes",
       "detail": "como você pediu, a corretora Kraken virou a terceira fonte do preço do USDT, com uma consulta por conferência e só para uso pessoal. Agora o monitor compara DefiLlama, Binance e Kraken, e vale o pior valor"
-    },
-    {
-      "date": "2026-12-17",
-      "title": "Relatório semanal",
-      "detail": "um resumo da semana em português: como foi o treino, o que o mercado fez, se o USDT ficou perto de 1 dólar, que testes fizemos e o que depende de você. Por enquanto sai com o comando ci report semanal; sair sozinho às segundas fica para depois do treino"
     }
   ]
 }

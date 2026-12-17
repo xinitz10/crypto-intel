@@ -186,6 +186,7 @@ from crypto_intel.interfaces.paper_cli import paper_app
 from crypto_intel.interfaces.telegram import TelegramBot
 from crypto_intel.portfolio.sizing import SizingConfig, SizingError, size_signal
 from crypto_intel.reporting.daily import DISPLAY_TZ
+from crypto_intel.reporting.external_features import attach_external
 from crypto_intel.reporting.html_report import (
     Fingerprints,
     Report,
@@ -3200,6 +3201,10 @@ FEATURE_LABELS: dict[str, tuple[str, str]] = {
     "bb_width20": ("Largura das bandas de Bollinger de 20", "pct"),
     "squeeze_rank120": ("Bandas estreitas? 0 = as mais estreitas em 120 dias, 1 = largas", "num"),
     "taker_buy7": ("Compras a mercado nos últimos 7 dias (% do volume)", "pct"),
+    "fear_greed": ("Índice de Medo e Ganância (0 = medo extremo, 100 = ganância)", "num"),
+    "stablecoins_30d": ("Dinheiro em stablecoins, variação em 30 dias", "pct"),
+    "mvrv": ("MVRV (1 = preço igual ao que os donos pagaram, em média)", "num"),
+    "exchange_netflow_30d": ("Moedas entrando menos saindo das corretoras, 30 dias", "pct"),
 }
 
 
@@ -3220,7 +3225,7 @@ def _feature_history(day: str, symbols: str) -> tuple[list[str], list[str], list
     source = HistoricalBarSource(insts, BarInterval.D1, datetime(2010, 1, 1, tzinfo=UTC), end)
     try:
         engine = FeatureEngine()
-        history = [engine.on_bar(bar) for bar in source.events()]
+        history = attach_external([engine.on_bar(bar) for bar in source.events()])
     except MissingDataError as exc:
         typer.echo(f"ERRO: {exc}.")
         raise typer.Exit(code=1) from exc
@@ -3268,6 +3273,10 @@ DIMENSION_LABELS: dict[str, str] = {
     "trend": "Tendência (+ = alta, - = baixa)",
     "volatility": "Volatilidade (+ = agitado, - = calmo)",
     "buy_pressure": "Pressão compradora (+ = mais compras)",
+    "sentiment": "Humor (Medo e Ganância; + = ganância)",
+    "liquidity": "Stablecoins (dinheiro novo em 30 dias; + = entrando)",
+    "valuation": "MVRV (preço x o que os donos pagaram; + = caro)",
+    "exchange_flows": "Fluxo às corretoras (+ = mais moedas entrando)",
 }
 
 
@@ -3302,9 +3311,9 @@ def research_scores(
         " nessa janela, 0 = normal, +100 = o maior."
     )
     typer.echo("")
-    typer.echo(f"{'':<40}" + "".join(f"{p:>20}" for p in pairs))
+    typer.echo(f"{'':<54}" + "".join(f"{p:>20}" for p in pairs))
     for name, label in DIMENSION_LABELS.items():
-        typer.echo(f"{label:<40}" + "".join(f"{_score_cell(r.dimensions[name]):>20}" for r in rows))
+        typer.echo(f"{label:<54}" + "".join(f"{_score_cell(r.dimensions[name]):>20}" for r in rows))
     raw = {r.instrument: r.values for r in history}
     for r in rows:
         typer.echo("")

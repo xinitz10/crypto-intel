@@ -41,6 +41,24 @@ DIMENSION_NAME = {
     "trend": "Tendência",
     "volatility": "Volatilidade",
     "buy_pressure": "Pressão compradora",
+    "sentiment": "Humor do mercado",
+    "liquidity": "Dinheiro em stablecoins",
+    "valuation": "MVRV",
+    "exchange_flows": "Fluxo às corretoras",
+}
+
+# what "+" and "-" mean for each dimension, in words
+SIDES: dict[str, tuple[str, str]] = {
+    "trend": ("de alta", "de baixa"),
+    "volatility": ("acima do normal", "abaixo do normal"),
+    "buy_pressure": ("mais compras a mercado que o normal", "mais vendas que o normal"),
+    "sentiment": ("mais ganância que o normal", "mais medo que o normal"),
+    "liquidity": ("mais dinheiro entrando que o normal", "menos dinheiro entrando que o normal"),
+    "valuation": ("preço caro em relação ao normal", "preço barato em relação ao normal"),
+    "exchange_flows": (
+        "mais moedas indo para as corretoras que o normal",
+        "mais moedas saindo das corretoras que o normal",
+    ),
 }
 
 VOL_NAME = {
@@ -77,13 +95,8 @@ def describe_dimension(name: str, score: float) -> str:
     s = _strength(score)
     if not s:
         return "dentro do normal"
-    if name == "trend":
-        side = "de alta" if score > 0 else "de baixa"
-    elif name == "volatility":
-        side = "acima do normal" if score > 0 else "abaixo do normal"
-    else:
-        side = "mais compras a mercado que o normal" if score > 0 else "mais vendas que o normal"
-    return f"{side}, {s}"
+    up, down = SIDES.get(name, SIDES["buy_pressure"])
+    return f"{up if score > 0 else down}, {s}"
 
 
 def _buy_clause(value: float) -> str:
@@ -127,6 +140,21 @@ def describe_feature(feature: str, value: float | None) -> str | None:  # noqa: 
         return f"a faixa das bandas de Bollinger mede {_pct(value)} do preço"
     if feature == "taker_buy7":
         return _buy_clause(value)
+    return _external_clause(feature, value)
+
+
+def _external_clause(feature: str, value: float) -> str | None:
+    """Clauses for the data from outside the price (F5.02)."""
+    if feature == "fear_greed":
+        return f"o índice de Medo e Ganância está em {value:.0f} (0 = medo extremo, 100 = ganância)"
+    if feature == "stablecoins_30d":
+        verb = "cresceu" if value >= 0 else "encolheu"
+        return f"o dinheiro em stablecoins {verb} {_pct(value)} em 30 dias"
+    if feature == "mvrv":
+        return f"o MVRV está em {_pt(value, 2)} (1 = preço igual ao que os donos pagaram)"
+    if feature == "exchange_netflow_30d":
+        side = "entraram nas" if value >= 0 else "saíram das"
+        return f"em 30 dias, {_pct(value)} das moedas {side} corretoras (em termos líquidos)"
     return None
 
 

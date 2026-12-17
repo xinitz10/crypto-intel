@@ -145,6 +145,11 @@ Dados da blockchain do BTC e do ETH, dia a dia (fonte: Coin Metrics, plano gratu
 uv run ci data blockchain
 ```
 
+Com esses três baixados, o estado do mercado (`ci research scores`, relatório diário e painel) ganha quatro notas novas, de -100 a +100 comparando com o passado: **Humor** (+ = mais ganância que o normal), **Stablecoins** (+ = mais dinheiro novo entrando), **MVRV** (+ = preço caro em relação ao que os donos pagaram) e **Fluxo às corretoras** (+ = mais moedas indo para as corretoras, muitas vezes para serem vendidas). Sem os dados, aparece "n/d":
+```bash
+uv run ci research scores --symbols BTCUSDT,ETHUSDT
+```
+
 O primeiro comando baixa os candles do arquivo gratuito da Binance, confere a "impressão digital" (checksum) de cada arquivo e guarda tudo na pasta `data/` (que nunca vai para o GitHub). Rodar de novo não baixa nada repetido.
 
 ### Universo de ativos (quais moedas o sistema acompanha)
