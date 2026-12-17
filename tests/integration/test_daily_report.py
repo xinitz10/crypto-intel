@@ -15,6 +15,8 @@ from crypto_intel.interfaces.scheduler import (
     daily_job,
     missed_today,
     next_report_time,
+    refresh_external,
+    run_steps,
 )
 from crypto_intel.reporting.daily import (
     _changes,  # pyright: ignore[reportPrivateUsage]
@@ -161,3 +163,35 @@ def test_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "banco não configurado" in run.invoke(cli.app, ["scheduler"]).output
     jobs = run.invoke(cli.app, ["jobs"])
     assert jobs.exit_code == 1 and "Copie .env.example para .env" in jobs.output
+
+
+def test_daily_job_refreshes_outside_price_data_first(tmp_path: Path) -> None:
+    setup_data(tmp_path)
+    calls: list[Path] = []
+
+    def refresh(clock: object, root: Path) -> list[str]:
+        calls.append(root)
+        return []
+
+    clock = SimulatedClock(NOW)
+    assert daily_job(clock, FailingClient(), root=tmp_path, refresh=refresh).exists()
+    assert calls == [tmp_path]
+    daily_job(clock, FailingClient(), root=tmp_path, download=False, refresh=refresh)
+    assert calls == [tmp_path]  # no download, no refresh
+
+
+def test_a_failing_source_does_not_stop_the_others() -> None:
+    done: list[str] = []
+
+    def boom() -> object:
+        raise RuntimeError("network down")
+
+    steps = (("a", lambda: done.append("a")), ("b", boom), ("c", lambda: done.append("c")))
+    assert run_steps(steps) == ["b"]
+    assert done == ["a", "c"]
+
+
+def test_scheduler_daily_job_refreshes_outside_price_data(tmp_path: Path) -> None:
+    sched = build_scheduler(SimulatedClock(NOW), tmp_path)
+    job = sched.get_job("daily_report")
+    assert job is not None and job.kwargs["refresh"] is refresh_external

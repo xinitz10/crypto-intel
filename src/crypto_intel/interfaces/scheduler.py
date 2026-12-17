@@ -2,8 +2,9 @@
 # pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false
 """Scheduled jobs (F3.07, ADR-0004): APScheduler in a long-running process.
 
-At 08:00 America/Sao_Paulo, fetch the new daily candles, then write the daily report and
-save the day's snapshot. On Mondays at 08:15, write the weekly report (F5.06) from the
+At 08:00 America/Sao_Paulo, fetch the new daily candles and the data from outside the price
+(Fear & Greed, stablecoins, Coin Metrics; F5.02), then write the daily report and save the
+day's snapshot. On Mondays at 08:15, write the weekly report (F5.06) from the
 stored files. A failed download never stops the
 report: the report's data-health section says the data is late. Every run is written
 to ``job_runs`` in Postgres when a store is given (F1.13).
@@ -12,6 +13,7 @@ to ``job_runs`` in Postgres when a store is given (F1.13).
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, cast
@@ -50,15 +52,47 @@ def _months_to_fetch(today: date) -> tuple[date, date]:
     return prev, first
 
 
+def refresh_external(clock: Clock, root: Path) -> list[str]:
+    """Download the data from outside the price; returns the sources that failed (a failure
+    keeps the stored data as it was, and the report then shows older values or n/d)."""
+    from crypto_intel.data.connectors.alternative_me import AlternativeMeClient  # noqa: PLC0415
+    from crypto_intel.data.connectors.coinmetrics import CoinMetricsClient  # noqa: PLC0415
+    from crypto_intel.data.connectors.defillama import DefiLlamaClient  # noqa: PLC0415
+    from crypto_intel.data.ingest.liquidity import ingest_stablecoin_supply  # noqa: PLC0415
+    from crypto_intel.data.ingest.onchain import ingest_onchain  # noqa: PLC0415
+    from crypto_intel.data.ingest.sentiment import ingest_fear_greed  # noqa: PLC0415
+
+    steps: tuple[tuple[str, Callable[[], object]], ...] = (
+        ("medo-ganancia", lambda: ingest_fear_greed(AlternativeMeClient(), clock, root)),
+        ("stablecoins", lambda: ingest_stablecoin_supply(DefiLlamaClient(), clock, root)),
+        ("blockchain", lambda: ingest_onchain(CoinMetricsClient(), clock, root)),
+    )
+    return run_steps(steps)
+
+
+def run_steps(steps: tuple[tuple[str, Callable[[], object]], ...]) -> list[str]:
+    failed: list[str] = []
+    for name, step in steps:
+        try:
+            step()
+        except Exception as exc:
+            log.error("external_download_failed", source=name, error=str(exc))
+            failed.append(name)
+    return failed
+
+
 def daily_job(
     clock: Clock,
     client: Any,
     root: Path | None = None,
     symbols: tuple[str, ...] = SYMBOLS,
     download: bool = True,
+    refresh: Callable[[Clock, Path], list[str]] | None = None,
 ) -> Path:
     root = root or data_dir()
     now = clock.now()
+    if download and refresh is not None:
+        refresh(clock, root)
     if download:
         start, end = _months_to_fetch(now.date())
         for sym in symbols:
@@ -87,10 +121,16 @@ def daily_job(
 
 
 def recorded_daily_job(
-    store: JobRunStore | None, clock: Clock, client: Any, root: Path | None = None
+    store: JobRunStore | None,
+    clock: Clock,
+    client: Any,
+    root: Path | None = None,
+    refresh: Callable[[Clock, Path], list[str]] | None = None,
 ) -> Path:
     """The daily job with its run written to ``job_runs`` (F1.13)."""
-    return run_recorded(store, clock, "daily_report", lambda: daily_job(clock, client, root))
+    return run_recorded(
+        store, clock, "daily_report", lambda: daily_job(clock, client, root, refresh=refresh)
+    )
 
 
 def weekly_job(clock: Clock, root: Path | None = None) -> Path:
@@ -139,7 +179,13 @@ def build_scheduler(
     scheduler.add_job(
         recorded_daily_job,
         report_trigger(),
-        kwargs={"store": store, "clock": clock, "client": BinanceVisionClient(), "root": root},
+        kwargs={
+            "store": store,
+            "clock": clock,
+            "client": BinanceVisionClient(),
+            "root": root,
+            "refresh": refresh_external,
+        },
         id="daily_report",
         coalesce=True,
         max_instances=1,
@@ -157,7 +203,13 @@ def build_scheduler(
     if missed_today(clock.now(), root):  # started after 08:00 without today's report
         scheduler.add_job(
             recorded_daily_job,
-            kwargs={"store": store, "clock": clock, "client": BinanceVisionClient(), "root": root},
+            kwargs={
+                "store": store,
+                "clock": clock,
+                "client": BinanceVisionClient(),
+                "root": root,
+                "refresh": refresh_external,
+            },
             id="daily_report_catch_up",
         )
     return scheduler
