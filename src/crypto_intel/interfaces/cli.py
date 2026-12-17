@@ -38,6 +38,7 @@ from crypto_intel.backtest.factor_data import FACTORS, FactorDataError, factor_p
 from crypto_intel.backtest.factors import MAX_AGE as FACTOR_MAX_AGE
 from crypto_intel.backtest.factors import analyze as analyze_factor
 from crypto_intel.backtest.factors import as_of as factor_as_of
+from crypto_intel.backtest.l1_core import L1Params, L1Run, run_l1, run_monthly
 from crypto_intel.backtest.l2_dca import L2Params, L2Result, run_l2
 from crypto_intel.backtest.leadlag import lead_lag
 from crypto_intel.backtest.leakage import (
@@ -2070,7 +2071,7 @@ def backtest_leakage(
         "",
         "--cases",
         help="Só estes casos, separados por vírgula: demo, bh-btc, dca-btc, 5050-btc-eth,"
-        " m1, c1, l2",
+        " m1, c1, l2, l1",
     ),
 ) -> None:
     """Teste anti-vazamento: bagunça os preços do futuro e confere que o passado não muda."""
@@ -2115,7 +2116,12 @@ def backtest_leakage(
         r = run_l2(source=src, rules=rules, costs=costs, capital=capital, invest_from=src.start)
         return Trace(r.result.intents, r.result.fills, r.result.curve)
 
+    def l1(src: HistoricalBarSource) -> Trace:
+        r = run_l1(source=src, rules=rules, costs=costs, capital=capital).result
+        return Trace(r.intents, r.fills, r.curve)
+
     btc = [instrument_id(EXCHANGE, "BTCUSDT")]
+    pair = [instrument_id(EXCHANGE, s) for s in ("BTCUSDT", "ETHUSDT")]
     all_cases: list[
         tuple[str, str, list[str], BarInterval, Callable[[HistoricalBarSource], Trace]]
     ] = [
@@ -2135,6 +2141,7 @@ def backtest_leakage(
             for key, info in STRATEGIES.items()
         ),
         ("l2", "Estratégia L2 DCA inteligente (velas de 1d)", btc, BarInterval.D1, l2),
+        ("l1", "Estratégia L1 BTC e ETH com bandas (velas de 1d)", pair, BarInterval.D1, l1),
     ]
     wanted = {w.strip() for w in only.split(",") if w.strip()}
     unknown = wanted - {c[0] for c in all_cases}
@@ -3182,6 +3189,206 @@ def _l2_report(res: L2Result, dca: BenchmarkResult) -> None:
         " dinheiro aportado, levando em conta quando cada aporte entrou: é a medida principal"
         " para estratégias de aporte."
     )
+
+
+L1_TARGETS = (Decimal("0.16"), Decimal("0.175"), Decimal("0.19"))
+L1_LOWERS = (Decimal("0.125"), Decimal("0.14"), Decimal("0.15"))
+L1_SHARPE_GAP = 0.10  # card: abandon if the Sharpe is this much below the monthly rule
+
+
+@dataclass(frozen=True)
+class _L1Row:
+    label: str
+    result: BenchmarkResult
+    rebalances: int | None = None
+
+
+def _sharpe(result: BenchmarkResult) -> float | None:
+    return equity_metrics(result.curve).sharpe
+
+
+def _l1_table(rows: list[_L1Row]) -> None:
+    typer.echo(
+        f"{'':<37}{'Sharpe':>7}{'Ao ano':>8}{'Queda':>8}{'Ordens':>8}{'Rebal.':>8}{'Taxas':>9}"
+    )
+    for row in rows:
+        eq = equity_metrics(row.result.curve)
+        sharpe = "n/d" if eq.sharpe is None else pt(eq.sharpe, 2)
+        rebal = "-" if row.rebalances is None else str(row.rebalances)
+        typer.echo(
+            f"{row.label:<37}{sharpe:>7}{pt(eq.cagr * 100, 1) + '%':>8}"
+            f"{pt(eq.max_drawdown.depth * 100, 1) + '%':>8}{len(row.result.fills):>8}"
+            f"{rebal:>8}{pt(float(row.result.ledger.fees_quote)):>9}"
+        )
+
+
+def _l1_period(
+    t0: datetime, t1: datetime, capital: Decimal, label: str
+) -> tuple[L1Run, L1Run, bool]:
+    """Print one period and return (L1, monthly, passed the card's criteria)."""
+    rules = latest_symbol_rules()
+    costs = CostModel(load_fee_schedule(DEFAULT_FEES))
+    pair = [instrument_id(EXCHANGE, s) for s in ("BTCUSDT", "ETHUSDT")]
+    src = HistoricalBarSource(pair, BarInterval.D1, t0, t1)
+    l1 = run_l1(source=src, rules=rules, costs=costs, capital=capital)
+    monthly = run_monthly(source=src, rules=rules, costs=costs, capital=capital)
+    benches = [
+        _L1Row(
+            b.label,
+            run_benchmark(
+                b,
+                source=HistoricalBarSource(
+                    list(instruments_for(b, EXCHANGE)), BarInterval.D1, t0, t1
+                ),
+                rules=rules,
+                costs=costs,
+                capital=capital,
+            ),
+        )
+        for b in (Benchmark.BUY_AND_HOLD_BTC, Benchmark.FIFTY_FIFTY)
+    ]
+    typer.echo(f"{label}: {t0:%d/%m/%Y} a {t1 - timedelta(days=1):%d/%m/%Y}")
+    _l1_table(
+        [
+            _L1Row("L1 (bandas 15% a 20%)", l1.result, len(l1.stats.triggers)),
+            _L1Row("Mesmos pesos, todo mês", monthly.result, monthly.result.rebalances - 1),
+            *benches,
+        ]
+    )
+    s_l1, s_m = _sharpe(l1.result), _sharpe(monthly.result)
+    sharpe_ok = s_l1 is not None and s_m is not None and s_l1 >= s_m - L1_SHARPE_GAP
+    fewer = len(l1.result.fills) < len(monthly.result.fills)
+    typer.echo(
+        f"  Sharpe da L1 {'não fica' if sharpe_ok else 'FICA'} mais de"
+        f" {pt(L1_SHARPE_GAP, 2)} abaixo do mensal;"
+        f" a L1 {'opera menos' if fewer else 'NÃO opera menos'}"
+        f" ({len(l1.result.fills)} ordens contra {len(monthly.result.fills)})."
+    )
+    st = l1.stats
+    typer.echo(
+        f"  Peso de cada moeda (L1): maior visto {pt(float(st.max_weight) * 100, 1)}%;"
+        f" {st.days_above_cap} de {st.days} fechamentos acima de 20% (o ajuste sai na abertura"
+        " seguinte)."
+    )
+    typer.echo("")
+    return l1, monthly, sharpe_ok and fewer
+
+
+def _l1_sensitivity(
+    t0: datetime, t1: datetime, capital: Decimal, data: str, start: str, end: str
+) -> int:
+    """Grid of the card's ranges; every variation looked at is one registry attempt."""
+    rules = latest_symbol_rules()
+    costs = CostModel(load_fee_schedule(DEFAULT_FEES))
+    pair = [instrument_id(EXCHANGE, s) for s in ("BTCUSDT", "ETHUSDT")]
+    src = HistoricalBarSource(pair, BarInterval.D1, t0, t1)
+    typer.echo(
+        "Sensibilidade (período inteiro): Sharpe e ordens da L1 com outros alvos e bandas,"
+        " contra o mensal com o mesmo alvo"
+    )
+    typer.echo(
+        f"{'Alvo':>6}{'Banda inf.':>11}{'Sharpe L1':>11}{'Mensal':>8}{'Ordens L1':>11}{'Mensal':>8}"
+    )
+    v1 = L1Params()
+    trials = 0
+    for target in L1_TARGETS:
+        monthly = run_monthly(source=src, rules=rules, costs=costs, capital=capital, target=target)
+        s_m = _sharpe(monthly.result)
+        for lower in L1_LOWERS:
+            params = L1Params(target=target, lower=lower)
+            res = run_l1(source=src, rules=rules, costs=costs, capital=capital, params=params)
+            s = _sharpe(res.result)
+            typer.echo(
+                f"{pt(float(target) * 100, 1) + '%':>6}{pt(float(lower) * 100, 1) + '%':>11}"
+                f"{'n/d' if s is None else pt(s, 2):>11}{'n/d' if s_m is None else pt(s_m, 2):>8}"
+                f"{len(res.result.fills):>11}{len(monthly.result.fills):>8}"
+            )
+            if params == v1:
+                continue  # recorded with its report below
+            trials = record_run(
+                Entry(
+                    recorded_at=SystemClock().now(),
+                    strategy="l1-core",
+                    params=_l1_params(start, end, capital, params),
+                    status="ok",
+                    fingerprints={"data_hash": data},
+                    metrics={"sharpe": s, "trades": len(res.result.fills)},
+                ),
+                data_dir() / "research",
+            )
+    typer.echo("")
+    return trials
+
+
+def _l1_params(start: str, end: str, capital: Decimal, params: L1Params) -> dict[str, str]:
+    return {
+        "estratégia": "l1-core v1",
+        "pares": "BTCUSDT,ETHUSDT",
+        "intervalo": "1d",
+        "início": start,
+        "fim": end,
+        "capital": str(capital),
+        "alvo": f"{params.target}",
+        "banda inferior": f"{params.lower}",
+        "banda superior": f"{params.upper}",
+    }
+
+
+@backtest_app.command("l1")
+def backtest_l1(
+    start: str = typer.Option("2020-01", help="Primeiro mês, formato AAAA-MM"),
+    end: str = typer.Option("2026-11", help="Último mês (inclusive), formato AAAA-MM"),
+    half: str = typer.Option("2023-07", "--metade", help="Início da metade final, AAAA-MM"),
+    capital: str = typer.Option("400", help="Capital da subcarteira em USDT"),
+) -> None:
+    """Estratégia L1 (BTC e ETH com bandas) contra os mesmos pesos todo mês e as referências."""
+    t0, t1 = _period(start, end)
+    h0, _ = _period(half, end)
+    money = Decimal(capital)
+    typer.echo(
+        "L1: 17,5% em BTC, 17,5% em ETH e o resto em USDT. Só rebalanceia quando uma moeda"
+        " passa de 20% ou cai abaixo de 15% (Rebal. = vezes que isso aconteceu)."
+    )
+    typer.echo(
+        "Comparação justa: os mesmos pesos ajustados todo mês. Comprar e segurar BTC e o"
+        " 50/50 ficam 100% investidos: mostram o que a regra de 20% por moeda troca."
+    )
+    typer.echo("")
+    try:
+        full_l1, _, full_ok = _l1_period(t0, t1, money, "Período inteiro")
+        _, _, half_ok = _l1_period(h0, t1, money, "Metade final")
+        pair = [instrument_id(EXCHANGE, s) for s in ("BTCUSDT", "ETHUSDT")]
+        source = HistoricalBarSource(pair, BarInterval.D1, t0, t1)
+        data = data_hash(_bars_bytes(source))
+        grid = _l1_sensitivity(t0, t1, money, data, start, end)
+    except (MissingDataError, ValueError) as exc:
+        typer.echo(f"ERRO: {exc}.")
+        typer.echo("Rode antes: ci data download BTCUSDT e ETHUSDT --interval 1d")
+        raise typer.Exit(code=1) from exc
+    if full_ok and half_ok:
+        typer.echo(
+            "Conclusão: a L1 passou nos critérios da ficha (mesmo risco e retorno do mensal,"
+            " operando menos) nos dois períodos."
+        )
+    else:
+        typer.echo(
+            "Conclusão: a L1 NÃO passou nos critérios da ficha; pela regra escrita antes do"
+            " teste, ela deve ser abandonada ou reformulada."
+        )
+    page, trials = _save_flow_run(
+        "l1-core",
+        "Estratégia L1 (BTC e ETH com bandas)",
+        _l1_params(start, end, money, L1Params()),
+        full_l1.result,
+        source,
+    )
+    typer.echo(f"Relatório: {page}")
+    typer.echo(
+        f"Registro de experimentos: 'l1-core' soma {max(trials, grid)} tentativas"
+        f" (a versão 1 e as {len(L1_TARGETS) * len(L1_LOWERS) - 1} variações da sensibilidade)."
+    )
+    if full_l1.result.same_bar_fills or full_l1.result.ledger.reconcile():
+        raise typer.Exit(code=2)
 
 
 FEATURE_LABELS: dict[str, tuple[str, str]] = {

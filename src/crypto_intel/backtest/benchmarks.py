@@ -106,6 +106,7 @@ class _Runner:
         capital: Decimal,
     ) -> None:
         self.benchmark = benchmark
+        self.tag = benchmark.value  # names the orders; subclasses give their own
         self.source = source
         self.rules = rules
         self.broker = SimBroker(costs, rules)
@@ -157,7 +158,7 @@ class _Runner:
     def _intent(self, time: datetime, inst: str, side: OrderSide, qty: Decimal) -> OrderIntent:
         self.state.orders += 1
         n = self.state.orders
-        coid = f"{SLEEVE.value}-{self.benchmark.value}-{n}"
+        coid = f"{SLEEVE.value}-{self.tag}-{n}"
         self.decided_at[coid] = time
         self.outstanding.add(coid)
         intent = OrderIntent(
@@ -179,11 +180,15 @@ class _Runner:
         rules = self.rules[self.symbols[inst]]
         return qty >= rules.min_qty and qty * self.state.closes[inst] >= rules.min_notional
 
+    def _target(self, symbol: str) -> Decimal:
+        """Fraction of the equity this symbol should hold after a rebalance."""
+        return INVEST_FRACTION * self.benchmark.weights[symbol]
+
     def _sells(self, time: datetime) -> list[Event]:
         equity = self.ledger.equity(self._prices())
         out: list[Event] = []
         for inst, symbol in self.symbols.items():
-            target = equity * INVEST_FRACTION * self.benchmark.weights[symbol]
+            target = equity * self._target(symbol)
             held = self.ledger.balance(self.ledger.base_asset(inst))
             excess = held * self.state.closes[inst] - target
             if excess <= 0:
@@ -198,7 +203,7 @@ class _Runner:
         equity = self.ledger.equity(prices)
         wants: dict[str, Decimal] = {}
         for inst, symbol in self.symbols.items():
-            target = equity * INVEST_FRACTION * self.benchmark.weights[symbol]
+            target = equity * self._target(symbol)
             held = self.ledger.balance(self.ledger.base_asset(inst)) * self.state.closes[inst]
             if target > held:
                 wants[inst] = target - held
