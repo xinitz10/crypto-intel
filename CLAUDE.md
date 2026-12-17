@@ -55,6 +55,7 @@ docker compose up -d postgres
 - Isolar o capital (F0.23) vai para o portão da Fase 8: Binance Brasil não tem subconta; antes do real, chave só para negociar e sem saque (DECISIONS_LOG #16). Fase 0 fechada.
 - F4.12 decidido (2026-12-15, DECISIONS_LOG #18): 2 semanas de paper no PC do Fellipe; VPS só antes do pré-real, com nova aprovação de custo. Desligar o PC: volta certo segue a contagem, volta errado reinicia no dia 1 (#17).
 - Fellipe autorizou construir sem pedir permissão a cada passo (2026-12-13); continuam valendo as perguntas obrigatórias acima (dinheiro, limites de risco, real).
+- Autorização permanente (2026-12-16, DECISIONS_LOG #19): seguir sempre com o recomendado, inclusive juntar PRs e aprovar fichas; perguntar só o imprescindível (dinheiro, risco, real, apagar dados, arquitetura grande, contas/chaves/termos).
 
 ## Status
 Ver `docs/PROGRESS.md`.

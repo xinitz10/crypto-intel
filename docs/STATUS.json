@@ -1,8 +1,8 @@
 {
   "version": 1,
   "title": "Robô de trading",
-  "updated": "2026-12-16",
-  "headline": "O treino sem dinheiro segue no seu PC (dia 2 de 14, nenhuma falha). A primeira ideia com os dados novos (M5) foi testada de 2021 a 2026 e não passou: ficou bem atrás da M1.",
+  "updated": "2026-12-17",
+  "headline": "O treino sem dinheiro segue no seu PC (dia 3 de 14, nenhuma falha). Agora há um estudo que mede, antes de qualquer estratégia, se um dado novo antecipa os preços.",
   "current": 4,
   "phases": [
     {
@@ -70,6 +70,10 @@
   ],
   "waiting": [
     {
+      "title": "Chave gratuita do FRED (sem pressa)",
+      "detail": "para baixar juros e dólar do banco central americano. Crie a conta e a chave no site do FRED, coloque no arquivo .env como CI_FRED_API_KEY e avise só com \"chave do FRED feita\". Nunca cole a chave no chat"
+    },
+    {
       "title": "Só antes do dinheiro real: licença da Coin Metrics",
       "detail": "os dados da blockchain que baixamos de graça são liberados só para uso não comercial. Para pesquisa está ok; antes de operar com dinheiro real, você decide se usa ou não. Nada a fazer agora"
     }
@@ -80,8 +84,8 @@
       "detail": "uma rodada por hora com M1 e C1 (nenhuma aprovada para dinheiro real) e T1, um exercitador que opera várias vezes por semana para testar as ordens. Aprovado com 14 dias completos (29/12 07:00) e nenhuma falha grave"
     },
     {
-      "title": "Próxima fonte de dados (Fase 5)",
-      "detail": "preparar dados de juros e do dólar (gratuitos) e só depois pensar numa nova ideia; cada ideia nova conta no teste de sorte, então vamos com calma"
+      "title": "Medir os dados novos antes de criar estratégias",
+      "detail": "rodar o estudo de fatores no seu PC com os três dados novos; só vira estratégia o que mostrar sinal forte. Os dados de juros e do dólar (FRED) entram quando você criar a chave gratuita"
     },
     {
       "title": "Relatório final do treino",
@@ -89,6 +93,11 @@
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-17",
+      "title": "Estudo de fatores",
+      "detail": "um comando novo mede se um dado (Medo e Ganância, dinheiro em stablecoins ou MVRV) costuma vir antes de alta ou queda do preço, em 1, 7 e 30 dias. Assim testamos a ideia antes de gastar uma estratégia nela. Cada estudo conta no teste de sorte"
+    },
     {
       "date": "2026-12-16",
       "title": "Monitor do USDT",
@@ -108,11 +117,6 @@
       "date": "2026-12-16",
       "title": "M5 programada",
       "detail": "a primeira estratégia com os dados novos: compra BTC ou ETH em alta só quando entra dinheiro novo em stablecoins e o mercado não está eufórico (MVRV, uma medida de quanto o preço está acima do custo médio de quem tem a moeda). Falta o teste com dados reais"
-    },
-    {
-      "date": "2026-12-16",
-      "title": "Teste de sorte mais rigoroso",
-      "detail": "como você escolheu, o teste que separa resultado bom de sorte agora conta todas as ideias já tentadas no projeto juntas, não só as da estratégia testada. Também completamos um mês que faltava nos preços do ETH; a M1 deu o mesmo resultado"
     }
   ]
 }
