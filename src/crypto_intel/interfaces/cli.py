@@ -3666,8 +3666,9 @@ def report_daily(
         True, "--baixar/--sem-baixar", help="Baixar as velas novas antes (padrão: sim)"
     ),
 ) -> None:
-    """Gera agora o relatório diário (o agendador faz isso sozinho às 08:00)."""
-    from crypto_intel.interfaces.scheduler import daily_job  # noqa: PLC0415
+    """Gera agora o relatório diário (o agendador faz isso sozinho às 08:00). Com --baixar,
+    atualiza antes as velas e os dados de fora do preço."""
+    from crypto_intel.interfaces.scheduler import daily_job, refresh_external  # noqa: PLC0415
 
     configure_logging("WARNING")
     clock = SystemClock()
@@ -3677,7 +3678,9 @@ def report_daily(
             store,
             clock,
             "daily_report_manual",
-            lambda: daily_job(clock, BinanceVisionClient(), download=download),
+            lambda: daily_job(
+                clock, BinanceVisionClient(), download=download, refresh=refresh_external
+            ),
         )
     except MissingDataError as exc:
         typer.echo(f"ERRO: {exc}.")
@@ -3751,7 +3754,7 @@ def jobs(limit: int = typer.Option(10, "--ultimas", help="Quantas execuções mo
 
 @app.command("scheduler")
 def scheduler() -> None:
-    """Deixa rodando: todo dia às 08:00 (Brasília) baixa as velas e gera o relatório."""
+    """Deixa rodando: todo dia às 08:00 (Brasília) atualiza os dados e gera o relatório."""
     from crypto_intel.interfaces.scheduler import (  # noqa: PLC0415
         build_scheduler,
         missed_today,

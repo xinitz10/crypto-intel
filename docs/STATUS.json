@@ -89,7 +89,7 @@
     },
     {
       "title": "Ligar o agendador depois do treino",
-      "detail": "depois de 29/12, colocar o agendador para rodar junto com o robô, para o relatório diário e o semanal saírem sozinhos e os dados de fora do preço (humor, stablecoins, blockchain) se atualizarem todo dia"
+      "detail": "já está pronto e desligado. Depois de 29/12, um comando liga o agendador junto com o robô: o relatório diário e o semanal saem sozinhos e os dados de fora do preço (humor, stablecoins, blockchain) se atualizam todo dia"
     },
     {
       "title": "Relatório final do treino",
@@ -97,6 +97,11 @@
     }
   ],
   "recent": [
+    {
+      "date": "2026-12-17",
+      "title": "Agendador pronto",
+      "detail": "o programa que gera os relatórios e atualiza os dados todo dia sozinho está pronto para rodar no seu PC junto com o robô. Ele fica desligado até o fim do treino (29/12) e não envia ordens"
+    },
     {
       "date": "2026-12-17",
       "title": "Notas com dados de fora do preço",
@@ -116,11 +121,6 @@
       "date": "2026-12-17",
       "title": "Detector de dias anormais",
       "detail": "um comando novo marca os dias em que o preço ou o volume de negociação ficaram muito fora do normal, comparando cada dia só com os 90 dias anteriores. Nos seus dados de 2020 a 2026 ele reconheceu as 7 crises conhecidas no Bitcoin (COVID, LUNA, FTX, USDC e outras). Ele não prevê: avisa no fim do dia em que algo estranho aconteceu"
-    },
-    {
-      "date": "2026-12-17",
-      "title": "Monitor do USDT com 3 fontes",
-      "detail": "como você pediu, a corretora Kraken virou a terceira fonte do preço do USDT, com uma consulta por conferência e só para uso pessoal. Agora o monitor compara DefiLlama, Binance e Kraken, e vale o pior valor"
     }
   ]
 }
