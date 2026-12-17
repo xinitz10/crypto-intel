@@ -30,7 +30,10 @@ from crypto_intel.backtest.benchmarks import (
     run_benchmark,
 )
 from crypto_intel.backtest.demo import DemoTrade, run_buy_and_hold
+from crypto_intel.backtest.event_data import EVENTS, EventDataError, event_indices
 from crypto_intel.backtest.event_loop import EventLoop
+from crypto_intel.backtest.events import MIN_EVENTS as EVENT_MIN
+from crypto_intel.backtest.events import study as event_study
 from crypto_intel.backtest.factor_data import FACTORS, FactorDataError, factor_points
 from crypto_intel.backtest.factors import MAX_AGE as FACTOR_MAX_AGE
 from crypto_intel.backtest.factors import analyze as analyze_factor
@@ -4194,6 +4197,114 @@ def research_factor(
     typer.echo(
         f"Registro de experimentos: {len(rep.horizons)} tentativas (uma por horizonte);"
         f" o fator '{name}' soma {trials}"
+    )
+
+
+EVENT_WARM_UP = timedelta(days=120)  # the anomaly detector needs 90 past days
+
+
+@research_app.command("evento")
+def research_event(
+    kind: str = typer.Option(..., "--tipo", help=f"Evento: {', '.join(EVENTS)}"),
+    symbol: str = typer.Option("BTCUSDT", help="Par cujo retorno depois do evento é medido"),
+    start: str = typer.Option("2020-01", help="Primeiro mês, formato AAAA-MM"),
+    end: str = typer.Option("2026-11", help="Último mês (inclusive), formato AAAA-MM"),
+    horizons: str = typer.Option("1,7,30", "--horizontes", help="Dias depois, por vírgula"),
+) -> None:
+    """O que o preço costuma fazer depois de um tipo de evento. Conta como tentativa."""
+    t0, t1 = _period(start, end)
+    hs = sorted({int(h) for h in horizons.split(",") if h.strip()})
+    if not hs or hs[0] < 1:
+        raise typer.BadParameter("horizontes devem ser dias inteiros a partir de 1")
+    symbol = symbol.strip().upper()
+    if kind not in EVENTS:
+        typer.echo(f"ERRO: evento desconhecido '{kind}'. Disponíveis: {', '.join(EVENTS)}.")
+        raise typer.Exit(code=1)
+    bars = load_bars(instrument_id(EXCHANGE, symbol), BarInterval.D1)
+    if not bars.is_empty():
+        bars = bars.filter((pl.col("open_time") >= t0 - EVENT_WARM_UP) & (pl.col("open_time") < t1))
+    first = bars.filter(pl.col("open_time") < t0).height if not bars.is_empty() else 0
+    if bars.is_empty() or first >= bars.height:
+        typer.echo(
+            f"ERRO: sem velas diárias de {symbol} no período. Rode antes:"
+            f" uv run ci data download {symbol} --interval 1d --start {start} --end {end}"
+        )
+        raise typer.Exit(code=1)
+    days: list[datetime] = bars["open_time"].to_list()
+    closes = [float(c) for c in bars["close"].to_list()]
+    try:
+        idx = event_indices(
+            kind,
+            days,
+            closes,
+            [float(v) for v in bars["quote_volume"].to_list()],
+            bars["available_time"].to_list(),
+            first,
+        )
+    except EventDataError as exc:
+        typer.echo(f"ERRO: {exc}.")
+        raise typer.Exit(code=1) from exc
+    rep = event_study(days[first:], closes[first:], [i - first for i in idx], hs)
+    typer.echo(f"Evento: {kind} ({EVENTS[kind]}) e o preço de {symbol} depois")
+    typer.echo(f"Período: {rep.first:%Y-%m-%d} a {rep.last:%Y-%m-%d} ({rep.days} dias)")
+    gap = max(hs)
+    typer.echo(
+        f"Eventos: {rep.found}; contados {len(rep.kept)} (um evento a menos de {gap} dias do"
+        " anterior é ignorado, para os resultados não se repetirem)"
+    )
+    if rep.kept:
+        typer.echo("Dias: " + ", ".join(f"{d:%d/%m/%Y}" for d in rep.kept))
+    typer.echo("")
+    typer.echo(
+        "Cada evento começa no fechamento do dia em que ele ficou conhecido. 'Normal' é a média"
+    )
+    typer.echo(
+        "de todas as janelas do mesmo tamanho no período. |t| < 2 = a diferença pode ser acaso."
+    )
+    typer.echo("Volatilidade 1,00 = o sobe e desce de um dia comum; 2,00 = o dobro.")
+    typer.echo("")
+    typer.echo(
+        "Horizonte  Eventos  Depois  Normal  Diferença      t  Subiu depois  Subiu normal"
+        "  Volatilidade"
+    )
+    for h in rep.horizons:
+        typer.echo(
+            f"{h.horizon:>6} d {h.n:>8} {_fmt_pct(h.mean):>7} {_fmt_pct(h.normal):>7}"
+            f" {_fmt_pct(h.excess):>10} {_fmt(h.t_stat):>6} {_fmt_pct(h.up_share):>13}"
+            f" {_fmt_pct(h.normal_up_share):>13} {_fmt(h.vol_ratio):>13}"
+        )
+    if any(h.n < EVENT_MIN for h in rep.horizons):
+        typer.echo("")
+        typer.echo(
+            f"Atenção: com menos de {EVENT_MIN} eventos não dá para concluir nada; é só um"
+            " retrato do que aconteceu."
+        )
+    typer.echo("")
+    typer.echo(
+        "Atenção: olhar eventos também é uma tentativa. Este estudo fica no registro e entra"
+        " na conta do teste de sorte de toda estratégia nova."
+    )
+    trials = 0
+    for h in rep.horizons:  # each horizon looked at is one attempt
+        trials = record_run(
+            Entry(
+                recorded_at=SystemClock().now(),
+                strategy=f"evento:{kind}",
+                params={
+                    "evento": kind,
+                    "par": symbol,
+                    "inicio": start,
+                    "fim": end,
+                    "horizonte": str(h.horizon),
+                },
+                status="ok",
+                metrics={"excesso": h.excess, "t": h.t_stat, "eventos": float(h.n)},
+            ),
+            data_dir() / "research",
+        )
+    typer.echo(
+        f"Registro de experimentos: {len(rep.horizons)} tentativas (uma por horizonte);"
+        f" o evento '{kind}' soma {trials}"
     )
 
 

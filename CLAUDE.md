@@ -56,6 +56,7 @@ docker compose up -d postgres
 - F4.12 decidido (2026-12-15, DECISIONS_LOG #18): 2 semanas de paper no PC do Fellipe; VPS só antes do pré-real, com nova aprovação de custo. Desligar o PC: volta certo segue a contagem, volta errado reinicia no dia 1 (#17).
 - Fellipe autorizou construir sem pedir permissão a cada passo (2026-12-13); continuam valendo as perguntas obrigatórias acima (dinheiro, limites de risco, real).
 - Autorização permanente (2026-12-16, DECISIONS_LOG #19): seguir sempre com o recomendado, inclusive juntar PRs e aprovar fichas; perguntar só o imprescindível (dinheiro, risco, real, apagar dados, arquitetura grande, contas/chaves/termos).
+- Trabalho contínuo (2026-12-17, DECISIONS_LOG #21): emendar um passo no outro sem esperar "avance"; escolher sozinho o próximo passo recomendado, aprofundando com qualidade. As perguntas obrigatórias da #19 continuam.
 
 ## Status
 Ver `docs/PROGRESS.md`.
