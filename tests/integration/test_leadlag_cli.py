@@ -39,7 +39,7 @@ def test_lead_of_one_day_is_found(env: Path) -> None:
     assert "Período em comum: 2022-01-01 a 2023-01-31 (396 velas)" in out.output
     line = next(x for x in out.output.splitlines() if x.strip().startswith("1  BTCUSDT"))
     assert "0,99" in line
-    assert "Defasagens com |t| ≥ 3,0: 1 de 4" in out.output
+    assert "Defasagens com |t limpo| ≥ 3,0: 1 de 4" in out.output
     assert "Registro de experimentos: 4 tentativas (uma por defasagem)" in out.output
     assert trial_counts(verify(env / "research"))["defasagem:BTCUSDT>ETHUSDT:1d"] == 4
 
