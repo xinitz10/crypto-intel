@@ -31,6 +31,10 @@ from crypto_intel.backtest.benchmarks import (
 )
 from crypto_intel.backtest.demo import DemoTrade, run_buy_and_hold
 from crypto_intel.backtest.event_loop import EventLoop
+from crypto_intel.backtest.factor_data import FACTORS, FactorDataError, factor_points
+from crypto_intel.backtest.factors import MAX_AGE as FACTOR_MAX_AGE
+from crypto_intel.backtest.factors import analyze as analyze_factor
+from crypto_intel.backtest.factors import as_of as factor_as_of
 from crypto_intel.backtest.l2_dca import L2Params, L2Result, run_l2
 from crypto_intel.backtest.leakage import (
     LeakResult,
@@ -4055,3 +4059,97 @@ def monitor_usdt() -> None:
     if fresh < 2:
         typer.echo("Só uma estimativa valeu: resultado menos confiável (código de saída 1).")
         raise typer.Exit(code=1)
+
+
+def _fmt_pct(x: float) -> str:
+    return "-" if math.isnan(x) else f"{pt(x * 100, 2)}%"
+
+
+def _fmt(x: float, digits: int = 2) -> str:
+    return "-" if math.isnan(x) else pt(x, digits)
+
+
+@research_app.command("fator")
+def research_factor(
+    name: str = typer.Option(..., "--fator", help=f"Fator: {', '.join(FACTORS)}"),
+    symbol: str = typer.Option("BTCUSDT", help="Par cujo retorno futuro é medido"),
+    start: str = typer.Option("2021-03", help="Primeiro mês, formato AAAA-MM"),
+    end: str = typer.Option("2026-11", help="Último mês (inclusive), formato AAAA-MM"),
+    horizons: str = typer.Option("1,7,30", "--horizontes", help="Dias à frente, por vírgula"),
+) -> None:
+    """Quanto um dado diário antecipa o retorno futuro (IC, quintis). Conta como tentativa."""
+    t0, t1 = _period(start, end)
+    hs = sorted({int(h) for h in horizons.split(",") if h.strip()})
+    if not hs or hs[0] < 1:
+        raise typer.BadParameter("horizontes devem ser dias inteiros a partir de 1")
+    symbol = symbol.strip().upper()
+    try:
+        points = factor_points(name, symbol)
+    except FactorDataError as exc:
+        typer.echo(f"ERRO: {exc}.")
+        raise typer.Exit(code=1) from exc
+    bars = load_bars(instrument_id(EXCHANGE, symbol), BarInterval.D1)
+    if not bars.is_empty():
+        bars = bars.filter((pl.col("open_time") >= t0) & (pl.col("open_time") < t1))
+    if not points or bars.is_empty():
+        typer.echo(
+            f"ERRO: faltam dados do fator ou velas diárias de {symbol} no período."
+            " Rode antes: ci data medo-ganancia, ci data stablecoins ou ci data blockchain."
+        )
+        raise typer.Exit(code=1)
+    times: list[datetime] = bars["available_time"].to_list()
+    closes = [float(c) for c in bars["close"].to_list()]
+    values = factor_as_of(points, times, FACTOR_MAX_AGE)
+    try:
+        rep = analyze_factor(times, closes, values, hs)
+    except ValueError as exc:
+        typer.echo(f"ERRO: {exc}.")
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"Fator: {name} ({FACTORS[name]}) contra o retorno futuro de {symbol}")
+    typer.echo(
+        f"Período com o fator: {rep.first:%Y-%m-%d} a {rep.last:%Y-%m-%d} ({rep.days} dias;"
+        " cada valor só conta depois de publicado, e valor com mais de 3 dias é ignorado)"
+    )
+    typer.echo(
+        "Giro do fator (1 - autocorrelação dos postos de um dia para o outro):"
+        f" {_fmt(rep.turnover)}"
+    )
+    typer.echo("")
+    typer.echo("IC = correlação entre o fator hoje e o retorno dos próximos dias (de -1 a 1; perto")
+    typer.echo(
+        "de 0 = não antecipa nada). t usa só dias sem sobreposição; |t| < 2 = pode ser acaso."
+    )
+    typer.echo("")
+    typer.echo(
+        "Horizonte   Dias    IC  IC postos  Dias indep.     t"
+        "   Q1 (fator baixo) ... Q5 (alto)   Q5-Q1"
+    )
+    for h in rep.horizons:
+        qs = " ".join(f"{_fmt_pct(q):>7}" for q in h.quantile_means)
+        typer.echo(
+            f"{h.horizon:>6} d {h.n:>7} {_fmt(h.ic):>5} {_fmt(h.rank_ic):>10} {h.n_independent:>12}"
+            f" {_fmt(h.t_stat):>5}   {qs}  {_fmt_pct(h.spread):>7}"
+        )
+    typer.echo("")
+    typer.echo(
+        "Atenção: olhar fatores também é uma tentativa. Este estudo fica no registro e entra"
+        " na conta do teste de sorte de toda estratégia nova."
+    )
+    params = {
+        "fator": name,
+        "par": symbol,
+        "inicio": start,
+        "fim": end,
+        "horizontes": ",".join(map(str, hs)),
+    }
+    trials = record_run(
+        Entry(
+            recorded_at=SystemClock().now(),
+            strategy=f"fator:{name}",
+            params=params,
+            status="ok",
+            metrics={f"rank_ic_{h.horizon}d": h.rank_ic for h in rep.horizons},
+        ),
+        data_dir() / "research",
+    )
+    typer.echo(f"Registro de experimentos: estudo nº {trials} do fator '{name}'")
