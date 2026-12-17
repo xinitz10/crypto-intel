@@ -2,8 +2,9 @@
 # pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false
 """Scheduled jobs (F3.07, ADR-0004): APScheduler in a long-running process.
 
-One job for now: at 08:00 America/Sao_Paulo, fetch the new daily candles, then write
-the daily report and save the day's snapshot. A failed download never stops the
+At 08:00 America/Sao_Paulo, fetch the new daily candles, then write the daily report and
+save the day's snapshot. On Mondays at 08:15, write the weekly report (F5.06) from the
+stored files. A failed download never stops the
 report: the report's data-health section says the data is late. Every run is written
 to ``job_runs`` in Postgres when a store is given (F1.13).
 """
@@ -37,6 +38,7 @@ from crypto_intel.reporting.market_state import load_market
 EXCHANGE = "BINANCE"
 SYMBOLS = ("BTCUSDT", "ETHUSDT")
 REPORT_HOUR = 8
+STATUS_JSON = Path("docs/STATUS.json")
 
 log = get_logger("scheduler")
 
@@ -91,6 +93,27 @@ def recorded_daily_job(
     return run_recorded(store, clock, "daily_report", lambda: daily_job(clock, client, root))
 
 
+def weekly_job(clock: Clock, root: Path | None = None) -> Path:
+    from crypto_intel.interfaces.weekly_report import (  # noqa: PLC0415
+        build_weekly_report,
+        save_weekly_report,
+    )
+
+    root = root or data_dir()
+    report = build_weekly_report(root, clock.now(), STATUS_JSON)
+    path = save_weekly_report(report, root)
+    log.info("weekly_report_written", path=str(path), week=report.week)
+    return path
+
+
+def recorded_weekly_job(store: JobRunStore | None, clock: Clock, root: Path | None = None) -> Path:
+    return run_recorded(store, clock, "weekly_report", lambda: weekly_job(clock, root))
+
+
+def weekly_trigger() -> CronTrigger:
+    return CronTrigger(day_of_week="mon", hour=REPORT_HOUR, minute=15, timezone=DISPLAY_TZ)
+
+
 def report_trigger() -> CronTrigger:
     return CronTrigger(hour=REPORT_HOUR, minute=0, timezone=DISPLAY_TZ)
 
@@ -121,6 +144,15 @@ def build_scheduler(
         coalesce=True,
         max_instances=1,
         misfire_grace_time=3600,  # PC asleep at 08:00: still run if it wakes within 1 h
+    )
+    scheduler.add_job(
+        recorded_weekly_job,
+        weekly_trigger(),
+        kwargs={"store": store, "clock": clock, "root": root},
+        id="weekly_report",
+        coalesce=True,
+        max_instances=1,
+        misfire_grace_time=3600,
     )
     if missed_today(clock.now(), root):  # started after 08:00 without today's report
         scheduler.add_job(

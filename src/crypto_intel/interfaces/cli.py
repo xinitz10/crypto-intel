@@ -240,6 +240,7 @@ app.add_typer(testnet_app, name="testnet")
 telegram_app = typer.Typer(help="Alertas no Telegram (bot próprio).")
 app.add_typer(telegram_app, name="telegram")
 
+STATUS_JSON = Path("docs/STATUS.json")
 DEFAULT_CONFIG = Path("configs/base.yaml")
 DEFAULT_UNIVERSE_CONFIG = Path("configs/universe.yaml")
 DEFAULT_FEES = Path("configs/fees/binance.yaml")
@@ -3656,6 +3657,20 @@ def report_daily(
         raise typer.Exit(code=1) from exc
     typer.echo(path.read_text(encoding="utf-8"))
     typer.echo(f"Relatório salvo em {path}")
+
+
+@report_app.command("semanal")
+def report_weekly() -> None:
+    """Gera agora o relatório semanal (o agendador faz isso sozinho às segundas, 08:15)."""
+    from crypto_intel.interfaces.weekly_report import (  # noqa: PLC0415
+        build_weekly_report,
+        save_weekly_report,
+    )
+
+    report = build_weekly_report(data_dir(), SystemClock().now(), STATUS_JSON)
+    path = save_weekly_report(report, data_dir())
+    typer.echo(report.text)
+    typer.echo(f"\nRelatório salvo em {path}")
 
 
 def _job_store(retry_later: bool = True) -> PostgresJobRuns | None:
