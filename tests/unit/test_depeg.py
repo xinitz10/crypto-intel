@@ -219,3 +219,16 @@ def test_kraken_is_a_separate_estimate_timed_by_the_call() -> None:
 def test_odd_kraken_answers_are_errors(payload: object) -> None:
     with pytest.raises(PegFormatError):
         kraken_mid(payload)
+
+
+def test_kraken_is_called_once_even_when_it_fails() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(429)
+
+    c = KrakenClient(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    with pytest.raises(httpx.HTTPStatusError):
+        c.ticker_raw("USDTUSD")
+    assert len(seen) == 1
