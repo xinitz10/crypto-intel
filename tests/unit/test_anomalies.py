@@ -8,6 +8,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from crypto_intel.intelligence.anomalies import (
+    PEG_CLOSED_OFF,
+    PEG_SPIKE,
     Anomaly,
     Level,
     episodes,
@@ -62,16 +64,19 @@ def test_the_first_window_is_not_judged() -> None:
 
 
 def test_peg_levels() -> None:
-    days = [DAY0 + timedelta(days=i) for i in range(4)]
-    lows = [0.9995, 0.993, 0.97, 0.999]
-    highs = [1.0005, 1.001, 1.0, 1.021]
-    found = peg_anomalies(days, lows, highs)
-    assert [(a.day, a.level) for a in found] == [
-        (days[1], Level.WATCH),
-        (days[2], Level.ALERT),
-        (days[3], Level.ALERT),
+    days = [DAY0 + timedelta(days=i) for i in range(5)]
+    lows = [0.9995, 0.993, 0.97, 0.999, 0.20]
+    highs = [1.0005, 1.001, 1.0, 1.021, 1.0]
+    closes = [1.0, 0.994, 0.98, 1.012, 0.999]
+    found = peg_anomalies(days, lows, highs, closes)
+    assert [(a.day, a.level, a.what) for a in found] == [
+        (days[1], Level.WATCH, PEG_CLOSED_OFF),
+        (days[2], Level.ALERT, PEG_CLOSED_OFF),
+        (days[3], Level.ALERT, PEG_CLOSED_OFF),
+        (days[4], Level.WATCH, PEG_SPIKE),  # one stray trade at 0.20, closed at 0.999
     ]
     assert found[1].value == pytest.approx(0.03)
+    assert found[3].value == pytest.approx(0.80)
 
 
 def test_mismatched_lengths() -> None:
@@ -79,7 +84,7 @@ def test_mismatched_lengths() -> None:
     with pytest.raises(ValueError, match="tamanhos"):
         price_volume_anomalies(days, closes[:-1], volumes)
     with pytest.raises(ValueError, match="tamanhos"):
-        peg_anomalies(days, [1.0] * 10, [1.0] * 9)
+        peg_anomalies(days, [1.0] * 10, [1.0] * 10, [1.0] * 9)
 
 
 def test_episodes_join_days_close_together() -> None:
