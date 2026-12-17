@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 from crypto_intel.data.storage import atomic_write_bytes
 from crypto_intel.intelligence.narrative import DIMENSION_NAME, REGIME_TEXT, lower_name
 from crypto_intel.intelligence.snapshot import MarketStateSnapshot
+from crypto_intel.reporting.external_features import external_freshness
 from crypto_intel.reporting.market_state import MarketData, days_available, freshness, snapshot_for
 
 DISPLAY_TZ = ZoneInfo("America/Sao_Paulo")
@@ -77,7 +78,9 @@ def _changes(today: dict[str, Any], before: dict[str, Any]) -> list[str]:
     return out
 
 
-def build_daily_report(data: MarketData, instruments: list[str], now: datetime) -> DailyReport:
+def build_daily_report(
+    data: MarketData, instruments: list[str], now: datetime, root: Path | None = None
+) -> DailyReport:
     days = days_available(data)
     day = days[-1]
     snap = snapshot_for(data, day)
@@ -141,7 +144,9 @@ def build_daily_report(data: MarketData, instruments: list[str], now: datetime) 
             f"- {row['ativo'].split(':')[1]}: última vela {row['ultima_vela'] or '—'},"
             f" {row['status']}"
         )
-    if (fresh["status"] != "em dia").any():
+    outside = external_freshness(now, root)
+    lines += [f"- {label}: {text}" for label, text in outside]
+    if (fresh["status"] != "em dia").any() or any("atrasado" in t for _, t in outside):
         lines += [
             "",
             "**Atenção:** dados atrasados; o relatório pode não refletir o mercado"

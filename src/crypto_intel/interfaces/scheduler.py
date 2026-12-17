@@ -110,7 +110,7 @@ def daily_job(
                 log.error("daily_download_failed", symbol=sym, error=str(exc))
     insts = [f"{EXCHANGE}:{s}" for s in symbols]
     data = load_market(insts, root=root)
-    report = build_daily_report(data, insts, now)
+    report = build_daily_report(data, insts, now, root)
     try:
         save_snapshot(report.snapshot, root)
     except SnapshotMismatchError as exc:

@@ -67,13 +67,20 @@ def test_new_dimensions_in_scores_and_daily_report(tmp_path: Path) -> None:
     sentiment = last.dimensions["sentiment"]
     assert sentiment is not None and -100 <= sentiment.score <= 100
     assert last.dimensions["valuation"] is None and last.dimensions["liquidity"] is None
-    md = build_daily_report(data, INSTS, NOW).markdown
+    md = build_daily_report(data, INSTS, NOW, tmp_path).markdown
     assert "## Dados de fora do preço" in md
     assert "| Ativo | Humor (+ = ganância) | Stablecoins" in md
     btc = next(x for x in md.splitlines() if x.startswith("| BTCUSDT | ") and "n/d" in x)
     assert btc.count("n/d") == 3  # only the mood exists in this test
     assert "Coin Metrics Community Data (licença CC BY-NC 4.0" in md
     assert "valem para o mercado todo" in md and "abril de 2027" in md
+    last_fg = START + timedelta(days=DAYS - 1)
+    assert f"- Medo e Ganância (Alternative.me): último dia medido {last_fg:%d/%m/%Y}, em dia" in md
+    assert "- Blockchain do BTC (Coin Metrics): não baixado (as notas dele ficam n/d)" in md
+    assert "**Atenção:** dados atrasados" not in md
+    late = build_daily_report(data, INSTS, NOW + timedelta(days=3), tmp_path).markdown
+    assert "Medo e Ganância (Alternative.me): último dia medido" in late
+    assert "atrasado: as notas dele ficam n/d" in late
 
 
 def onchain(days: int, inflow: float, outflow: float) -> pl.DataFrame:

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Sequence
+from datetime import datetime
 from pathlib import Path
 
 from crypto_intel.backtest.factor_data import FactorDataError, factor_points
@@ -58,3 +59,34 @@ def attach_external(rows: Sequence[FeatureRow], root: Path | None = None) -> lis
         FeatureRow(r.instrument, r.open_time, r.available_time, {**r.values, **e})
         for r, e in zip(rows, extra, strict=True)
     ]
+
+
+SOURCE_NAMES: tuple[tuple[str, str, str], ...] = (
+    # (label, factor, symbol used to read it)
+    ("Medo e Ganância (Alternative.me)", "medo-ganancia", "BTCUSDT"),
+    ("Stablecoins (DefiLlama)", "stablecoins-30d", "BTCUSDT"),
+    ("Blockchain do BTC (Coin Metrics)", "mvrv", "BTCUSDT"),
+    ("Blockchain do ETH (Coin Metrics)", "mvrv", "ETHUSDT"),
+)
+
+
+def external_freshness(now: datetime, root: Path | None = None) -> list[tuple[str, str]]:
+    """(source, text) per source: last day measured and whether the notes can still use it.
+
+    A value older than ``MAX_AGE`` (from the day it measures) no longer counts, so its
+    notes become n/d: that is "atrasado"."""
+    out: list[tuple[str, str]] = []
+    for label, factor, symbol in SOURCE_NAMES:
+        points = _points(factor, symbol, root)
+        if not points:
+            out.append((label, "não baixado (as notas dele ficam n/d)"))
+            continue
+        last = max(p.event for p in points)
+        late = now - last > MAX_AGE
+        state = (
+            "atrasado: as notas dele ficam n/d até atualizar (ci report daily)"
+            if late
+            else "em dia"
+        )
+        out.append((label, f"último dia medido {last:%d/%m/%Y}, {state}"))
+    return out
