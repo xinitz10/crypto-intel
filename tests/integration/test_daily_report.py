@@ -39,7 +39,7 @@ class FailingClient:
 def test_report_content(tmp_path: Path) -> None:
     setup_data(tmp_path)
     data = load_market(INSTS, root=tmp_path)
-    rep = build_daily_report(data, INSTS, NOW)
+    rep = build_daily_report(data, INSTS, NOW, tmp_path)
     md = rep.markdown
     assert rep.day == f"{LAST:%Y-%m-%d}"
     assert md.startswith(
