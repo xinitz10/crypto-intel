@@ -95,6 +95,11 @@
   "recent": [
     {
       "date": "2026-12-17",
+      "title": "Relatório semanal",
+      "detail": "um resumo da semana em português: como foi o treino, o que o mercado fez, se o USDT ficou perto de 1 dólar, que testes fizemos e o que depende de você. Sai sozinho às segundas, 08:15, ou com o comando ci report semanal"
+    },
+    {
+      "date": "2026-12-17",
       "title": "Dados novos medidos: sem sinal",
       "detail": "Medo e Ganância, dinheiro em stablecoins e MVRV não mostraram antecipar a alta ou a queda do BTC e do ETH em 1, 7 ou 30 dias. Por isso não vamos criar estratégia com eles sozinhos. Também deixamos o estudo mais rigoroso"
     },
@@ -112,11 +117,6 @@
       "date": "2026-12-16",
       "title": "Teste de sorte ainda mais rigoroso",
       "detail": "agora ele soma também as variações testadas de todas as outras ideias (cerca de 180 tentativas no total). Quanto mais tentativas, mais difícil uma ideia passar só por sorte. A fonte de volatilidade das opções (Deribit) ficou em espera: os termos de uso proíbem baixar dados de forma automática"
-    },
-    {
-      "date": "2026-12-16",
-      "title": "M5 testada e abandonada",
-      "detail": "a ideia de comprar BTC ou ETH só quando entra dinheiro novo em stablecoins e sem euforia ganhou pouco: Sharpe (retorno pelo risco) 0,30 contra 0,92 da M1, e o teste de sorte não passou. Também corrigimos o teste de sorte para somar as tentativas de todas as ideias"
     }
   ]
 }
