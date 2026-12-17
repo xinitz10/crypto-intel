@@ -4245,7 +4245,10 @@ def _crisis_lines(
         span = [start_dt + timedelta(days=k) for k in range(4)]
         hit = [a for a in found if start_dt <= a.day <= span[-1]]
         if hit:
-            best = max(hit, key=lambda a: (a.level is AnomalyLevel.ALERT, abs(a.value)))
+            best = max(
+                hit,
+                key=lambda a: (a.level is AnomalyLevel.ALERT, a.what != PEG_SPIKE, abs(a.value)),
+            )
             seen = (
                 f"marcada ({best.level.value}) em {best.day:%d/%m}: {best.what}, {value_of(best)}"
             )
@@ -4257,6 +4260,18 @@ def _crisis_lines(
             seen = "NÃO marcada"
         out.append(f"- {name} ({first:%d/%m/%Y}): {seen}")
     return out
+
+
+def _echo_peg_lists(found: list[Anomaly], value_of: Callable[[Anomaly], str]) -> None:
+    """Stablecoin pair: isolated spikes and days that closed away from 1, 5 largest each."""
+    spikes = [a for a in found if a.what == PEG_SPIKE]
+    typer.echo(f"Picos isolados (fecharam perto de 1, ficam em atenção): {len(spikes)}")
+    for a in sorted(spikes, key=lambda a: -a.value)[:5]:
+        typer.echo(f"  - {a.day:%Y-%m-%d}: {value_of(a)}")
+    closed = [a for a in found if a.what != PEG_SPIKE]
+    typer.echo(f"Dias que fecharam longe de 1: {len(closed)}")
+    for a in sorted(closed, key=lambda a: -a.value)[:5]:
+        typer.echo(f"  - {a.day:%Y-%m-%d}: {value_of(a)} ({a.level.value})")
 
 
 @monitor_app.command("anomalias")
@@ -4327,10 +4342,7 @@ def monitor_anomalies(
         return f"{where} a {pt(a.value * 100, 1)}% de 1"
 
     if stable:
-        spikes = [a for a in found if a.what == PEG_SPIKE]
-        typer.echo(f"Picos isolados (fecharam perto de 1, ficam em atenção): {len(spikes)}")
-        for a in sorted(spikes, key=lambda a: -a.value)[:5]:
-            typer.echo(f"  - {a.day:%Y-%m-%d}: {value_of(a)}")
+        _echo_peg_lists(found, value_of)
 
     typer.echo("")
     typer.echo("Episódios com alerta:")
