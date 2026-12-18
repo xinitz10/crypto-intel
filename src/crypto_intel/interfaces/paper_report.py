@@ -86,6 +86,37 @@ def max_drawdown(values: list[Decimal]) -> Decimal:
     return worst
 
 
+def _strategy_lines(
+    session: Session, status: dict[str, Any], rounds: list[dict[str, Any]]
+) -> list[str]:
+    lines: list[str] = []
+    keys = sorted({k for r in rounds for k in r.get("equity", {})})
+    # the starting money, not the first round in the history: the history file can begin
+    # after the robot already traded (it was added while the training was running)
+    capitals = {
+        str(st["key"]): Decimal(str(st["capital"]))
+        for st in status.get("strategies", [])
+        if "key" in st and "capital" in st
+    }
+    if _at(rounds[0]) - session.start > ROUND_GAP:
+        lines.append(
+            f"O histórico por rodada começa em {_brt(_at(rounds[0]))}; o resultado de cada"
+            " estratégia conta a partir do dinheiro com que ela começou."
+        )
+    for key in keys:
+        series = [Decimal(r["equity"][key]) for r in rounds if key in r.get("equity", {})]
+        if key in capitals:
+            series = [capitals[key], *series]
+        trades = max(int(r.get("trades", {}).get(key, 0)) for r in rounds)
+        first, last = series[0], series[-1]
+        change = (last / first - 1) * 100 if first else Decimal(0)
+        lines.append(
+            f"- {key}: {first:.2f} -> {last:.2f} USDT ({change:+.2f}%), maior queda"
+            f" {max_drawdown(series):.2f}%, operações fechadas: {trades}"
+        )
+    return lines
+
+
 def training_report(
     session: Session, status: dict[str, Any], history: History, now: datetime
 ) -> str:
@@ -131,16 +162,7 @@ def training_report(
     lines += [f"- {_brt(a)} a {_brt(b)} ({_hours(b - a)})" for a, b in stops[:10]]
 
     lines += ["", "## Estratégias"]
-    keys = sorted({k for r in rounds for k in r.get("equity", {})})
-    for key in keys:
-        series = [Decimal(r["equity"][key]) for r in rounds if key in r.get("equity", {})]
-        trades = max(int(r.get("trades", {}).get(key, 0)) for r in rounds)
-        first, last = series[0], series[-1]
-        change = (last / first - 1) * 100 if first else Decimal(0)
-        lines.append(
-            f"- {key}: {first:.2f} -> {last:.2f} USDT ({change:+.2f}%), maior queda"
-            f" {max_drawdown(series):.2f}%, operações fechadas: {trades}"
-        )
+    lines += _strategy_lines(session, status, rounds)
     fills = sum(int(r.get("new_fills", 0)) for r in rounds)
     orders = sum(int(r.get("new_orders", 0)) for r in rounds)
     lines.append(f"Ordens simuladas: {orders}; execuções simuladas: {fills}.")

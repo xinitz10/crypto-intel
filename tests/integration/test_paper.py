@@ -417,6 +417,13 @@ def test_report_verdicts_and_drawdown() -> None:
     early = training_report(session, days, History(rounds), now)  # 14 counted, 4 h real
     assert "14 dias completos só em 29/12 07:00 (Brasília)" in early
     assert "Critério atingido" not in early
+    late = [{**r, "equity": {"t1": "2003.06"}} for r in rounds]
+    late[0]["at"] = (start + timedelta(hours=6)).isoformat()
+    money = {"strategies": [{"key": "t1", "capital": "2000"}]}
+    from_capital = training_report(session, money, History(late), now)
+    assert "- t1: 2000.00 -> 2003.06 USDT (+0.15%)" in from_capital
+    assert "O histórico por rodada começa em" in from_capital
+    assert "O histórico por rodada começa em" not in early
     later = start + timedelta(days=14)
     good = training_report(session, days, History(rounds), later)
     assert "Critério atingido: 14 dias sem falha grave" in good
