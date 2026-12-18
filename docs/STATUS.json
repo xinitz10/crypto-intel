@@ -1,8 +1,8 @@
 {
   "version": 1,
   "title": "Robô de trading",
-  "updated": "2026-12-17",
-  "headline": "O treino sem dinheiro segue no seu PC (dia 3 de 14, nenhuma falha). A L1, regra de longo prazo com faixas, foi reprovada: ajustar os mesmos pesos uma vez por mês é tão bom e mais simples.",
+  "updated": "2026-12-18",
+  "headline": "O treino sem dinheiro segue no seu PC (dia 4 de 14, nenhuma falha; o PC ficou 12 horas desligado em 17/12 e voltou certo). O mapa até o dinheiro real foi atualizado.",
   "current": 4,
   "phases": [
     {
@@ -69,6 +69,10 @@
     }
   ],
   "waiting": [
+    {
+      "title": "Guardar as chaves com segurança",
+      "detail": "há um arquivo de texto com chaves na pasta do projeto no seu PC. O ideal é passar para um gerenciador de senhas e apagar o arquivo. Só você faz isso; eu nunca abro esse arquivo"
+    },
     {
       "title": "Chave gratuita do FRED (sem pressa)",
       "detail": "para baixar juros e dólar do banco central americano. Crie a conta e a chave no site do FRED, coloque no arquivo .env como CI_FRED_API_KEY e avise só com \"chave do FRED feita\". Nunca cole a chave no chat"
