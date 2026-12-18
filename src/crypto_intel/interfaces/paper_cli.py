@@ -152,6 +152,9 @@ def paper_tick() -> None:
         raise typer.Exit(code=2)
 
 
+PAPER_MISFIRE_GRACE = 300  # seconds a late hourly round may still run
+
+
 @paper_app.command("rodar")
 def paper_run() -> None:
     """Deixa o treino rodando: uma rodada agora e depois de hora em hora (aos 5 minutos)."""
@@ -173,7 +176,15 @@ def paper_run() -> None:
 
     job()  # catch up right away (PC was off? the replay recovers everything)
     sched: Any = BlockingScheduler(timezone="UTC")
-    sched.add_job(job, CronTrigger(minute=TICK_MINUTE, timezone="UTC"), max_instances=1)
+    sched.add_job(
+        job,
+        CronTrigger(minute=TICK_MINUTE, timezone="UTC"),
+        max_instances=1,
+        # a clock correction of a few seconds made APScheduler drop the 18/12 08:05 round
+        # (default grace: 1 s); the replay gives the same result a few minutes late
+        misfire_grace_time=PAPER_MISFIRE_GRACE,
+        coalesce=True,
+    )
     typer.echo("Treino rodando. Próxima rodada aos 5 minutos de cada hora. Ctrl+C para parar.")
     try:
         sched.start()
